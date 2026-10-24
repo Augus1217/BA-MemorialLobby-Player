@@ -2735,9 +2735,44 @@ let flashBlurOn = false;
 // DOF 模糊的 filter 掛載點：pixi v8 的 RenderGroup 會忽略 root stage filter，
 // 必須掛 postWrap，且與 baPostFilter 共存（順序 [flashBlur, baPostFilter]＝
 // 先模糊、後 CA/調色，對應 URP 的 DOF-before-post）。所有異動走 syncFlashFilters。
-// URP gaussianMaxRadius 是 UV 單位，換算像素需乘解析度；dofScale 可調（hash dofScale=）。
-const dofScaleHash = Number((/(?:^|&)dofScale=(\d+(?:\.\d+)?)/.exec(location.hash + location.search) || [])[1]) || 8;
-const dofScale = () => dofScaleHash * ((app.renderer && app.renderer.height) / 1080 || 1);
+//
+// ---- 半徑公式（URP 2022.3 DoGaussianDepthOfField 逐行換算）------------------
+// Volume 混合（VolumeManager.OverrideData）：weight 先 Clamp01，float 參數線性內插、
+// enum 取 t>0 ? to : from。intro DOF 的 override 值為 start=0/end=0/maxRadius=1.5，
+// 預設值 start=10/end=30/maxRadius=1，故：
+//   start = 10(1-w)、end = 30(1-w)、maxRadius = 1 + 0.5w、mode = (w>0 ? Gaussian : Off)
+// start==end==0 時 coc = saturate(depth/0) = 1 ⇒ **w=1 這一刻整屏都是遠景半徑**，
+// 第 1 階（全屏 coc=1）在峰值點與遊戲完全一致，差別只在 w<1 的近景（第 3 階處理）。
+// 半徑：wh = W/2（downSample=2）、maxRadiusPx = min(gaussianMaxRadius*(wh/1080), 2)
+//       Blur 的 3-tap offset = ±1.33333 * coc * maxRadiusPx（半解析 texel）
+//       取樣權重 0.35294118 / 0.29411765 / 0.35294118
+// 等效 σ（full-res px）：3-tap 變異數 2*0.35294118*(4/3*o)^2，加上 composite 從
+// 半解析 bilinear 上採樣的 tent 1/6 半解析 texel²（×4 換回 full-res）：
+//   σ² = 2.8235294 * (4/3 * maxRadiusPx)² + 2/3 = 5.019608*maxRadiusPx² + 2/3
+// Pixi BlurFilter（5-tap, GAUSSIAN_VALUES[5]，_applyOptimized 已做變異數歸一化，
+// 故 quality 不改變 σ）：σ = 1.29229 * strength（unit test: tests/dof_psf.html
+// 量到 1.299，差 0.5% 為 8-bit 量化）。
+// filter texel = 容器 local px（Filter.defaultOptions.resolution=1），故 strength 需
+// 除以 renderer resolution 換算。dofScale 僅為校準乘數（預設 1）。
+const DOF_GAUSS_K = 1.29229;       // σ / strength（Pixi 5-tap 逼近）
+const DOF_W_ADJ = 5.019608;        // σ² 係數（URP 3-tap + bilinear)
+const DOF_W_CONST = 2 / 3;
+const dofScaleHash = (() => {
+  const m = /(?:^|[&?#])dofScale=(\d+(?:\.\d+)?)/.exec(location.hash + location.search);
+  return m ? parseFloat(m[1]) : 1;
+})();
+function dofWeight(curveValue) {
+  return clamp(Number(curveValue) || 0, 0, 1);   // VolumeManager: Mathf.Clamp01(weight)
+}
+// URP 等效 σ（full-res px）→ Pixi BlurFilter strength（filter texel）
+function dofBlurStrength(w) {
+  const canvasW = (app.canvas && app.canvas.width) || 0;
+  const res = (app.renderer && app.renderer.resolution) || 1;
+  if (!canvasW) return 0;
+  const maxRadiusPx = Math.min((1 + 0.5 * w) * (canvasW / 2 / 1080), 2);
+  const sigmaPx = Math.sqrt(DOF_W_ADJ * maxRadiusPx * maxRadiusPx + DOF_W_CONST);
+  return (sigmaPx / DOF_GAUSS_K) / res * dofScaleHash;
+}
 let bgBlurFilter = null;
 function syncBgBlur() {
   // 全層模糊（Q&A 實驗：遊戲 DoF 為深度制，本骨架無深度——先以全層近似驗證方向）
@@ -2774,13 +2809,14 @@ function tickWhiteFlash() {
   }
   const c = flashCurves();
   const dof = (c && t >= 0) ? cubicAt(c.dof, t) : 0;
-  const on = dof > 0.01;
+  const w = dofWeight(dof);
+  const on = w > 0.01;
   if (on !== flashBlurOn) {
     flashBlurOn = on;
     if (on) ensurePostWrap();   // flashBlur 需 postWrap（v8 root stage filter 無效）
     syncFlashFilters();
   }
-  if (on) flashBlur.strength = clamp(dof * 1.5 * dofScale(), 0, 200);   // 1.5=game gaussianMaxRadius(UV)，×dofScale 換算像素
+  if (on) flashBlur.strength = dofBlurStrength(w);
 }
 function resetWhiteFlash() {
   lastFlashAlpha = -1;
@@ -3587,6 +3623,11 @@ window.ba_debug = {
     elOpacity: () => lastFlashAlpha,
     blurOn: () => flashBlurOn,
     blurStrength: () => flashBlur.strength,
+    dofWeight: (t) => dofWeight(cubicAt((flashCurves() || {}).dof, t)),
+    dofStrength: (w) => dofBlurStrength(w),
+    dofFormula: () => ({ k: DOF_GAUSS_K, adj: DOF_W_ADJ, c: DOF_W_CONST, scale: dofScaleHash,
+                         canvasW: (app.canvas && app.canvas.width) || 0,
+                         res: (app.renderer && app.renderer.resolution) || 1 }),
     defaultMix: () => (spine ? spine.state.data.defaultMix : null),
     audioFmt: (v) => {   // 音訊格式診斷/測試鉤：無參讀取，'ogg'/'m4a' 強制切換
       if (v === 'ogg' || v === 'm4a') { try { audioExt = v; } catch {} }

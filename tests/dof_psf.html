@@ -1,0 +1,137 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>DoF PSF unit</title>
+<style>html,body{margin:0;background:#111;overflow:hidden}canvas{display:block}</style></head>
+<body>
+<script type="module">
+import { Application, Container, Graphics, BlurFilter } from 'pixi.js';
+
+const W = 1600, H = 900;
+
+async function makeApp() {
+  const app = new Application();
+  await app.init({
+    width: W, height: H, backgroundAlpha: 0, antialias: false,
+    autoDensity: false, resolution: 1, preserveDrawingBuffer: true,
+    preference: 'webgl',
+  });
+  document.body.appendChild(app.canvas);
+  return app;
+}
+
+// 1x1 alpha impulse at (cx,cy)，外加一個全屏透明 rect 撐開 filter bounds
+// （否則容器 bounds = 1x1，filter texture 被裁成 1x1，量不到 kernel）。
+async function runCase(app, strength, quality, resolution = 1) {
+  const cx = Math.round(W / 2), cy = Math.round(H / 2);
+  app.stage.removeChildren();
+  const wrap = new Container();
+  wrap.addChild(new Graphics().rect(0, 0, W, H).fill({ color: 0x000000, alpha: 0 }));
+  wrap.addChild(new Graphics().rect(cx, cy, 1, 1).fill(0xffffff));
+  app.stage.addChild(wrap);
+  const filter = new BlurFilter({ strength, quality, resolution, padding: 0 });
+  if (strength > 0) wrap.filters = [filter];
+  app.renderer.render({ container: app.stage, clear: true });
+
+  const gl = app.renderer.gl;
+  const buf = new Uint8Array(W * H * 4);
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  const alphaAt = (x, y) => buf[(((H - 1 - y) * W) + x) * 4 + 3];
+
+  // 以質心為中心取 1D profile（±48px）
+  const prof = (axis) => {
+    const out = [];
+    for (let d = -48; d <= 48; d++) {
+      const x = axis === 'x' ? cx + d : cx;
+      const y = axis === 'x' ? cy : cy + d;
+      out.push(alphaAt(x, y));
+    }
+    return out;
+  };
+  const moments = (p) => {
+    let s = 0, s1 = 0, s2 = 0, peak = 0, peakIdx = 0;
+    for (let i = 0; i < p.length; i++) {
+      const v = p[i];
+      s += v; s1 += v * i; s2 += v * i * i;
+      if (v > peak) { peak = v; peakIdx = i; }
+    }
+    if (!s) return { sum: 0, mu: 0, sigma: 0, peak: 0, peakOff: 0 };
+    const mu = s1 / s;
+    const varp = (s2 / s) - mu * mu;
+    return {
+      sum: s, mu: +mu.toFixed(3), sigma: +Math.sqrt(Math.max(0, varp)).toFixed(4),
+      peak, peakOff: peakIdx - 48,
+    };
+  };
+  const px = prof('x'), py = prof('y');
+  let aSum = 0, aMax = 0, rSum = 0, nz = 0, minX = 1e9, maxX = -1, minY = 1e9, maxY = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = ((y * W) + x) * 4;
+    const a = buf[i + 3];
+    aSum += a; rSum += buf[i];
+    if (a > aMax) aMax = a;
+    if (a > 0) { nz++; if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+  }
+  // 中心 9x9 alpha 鄰域 + 唯一值直方圖
+  const grid = [];
+  for (let dy = -4; dy <= 4; dy++) {
+    const row = [];
+    for (let dx = -4; dx <= 4; dx++) row.push(alphaAt(cx + dx, cy + dy));
+    grid.push(row);
+  }
+  const hist = {};
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const a = buf[(((y * W) + x) * 4) + 3];
+    if (a) hist[a] = (hist[a] || 0) + 1;
+  }
+  return {
+    strength, quality, resolution, x: moments(px), y: moments(py),
+    profX: px, profY: py,
+    dbg: { aSum, aMax, rSum, nz, bbox: [minX, minY, maxX, maxY], glErr: gl.getError(), grid, hist },
+  };
+}
+
+async function runAll(cases) {
+  const app = await makeApp();
+  const out = [];
+  for (const c of [{ s: 0, q: 1 }, ...cases]) {
+    out.push(await runCase(app, c.s, c.q, c.res ?? 1));
+  }
+  return out;
+}
+
+// ---- 步階邊緣法：alpha 0→1 的垂直邊，縱向平均 500 列後擬合 erf 取 σ ----
+async function stepProfile(app, strength, quality) {
+  const cx = Math.round(W / 2);
+  app.stage.removeChildren();
+  const wrap = new Container();
+  wrap.addChild(new Graphics().rect(0, 0, W, H).fill({ color: 0x000000, alpha: 0 }));
+  wrap.addChild(new Graphics().rect(cx, 0, W - cx, H).fill(0xffffff));
+  app.stage.addChild(wrap);
+  if (strength > 0) wrap.filters = [new BlurFilter({ strength, quality, resolution: 1, padding: 0 })];
+  app.renderer.render({ container: app.stage, clear: true });
+
+  const gl = app.renderer.gl;
+  const buf = new Uint8Array(W * H * 4);
+  gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+  const alphaAt = (x, y) => buf[(((H - 1 - y) * W) + x) * 4 + 3];
+  const prof = new Array(W).fill(0);
+  const y0 = 200, y1 = 700;
+  for (let x = 0; x < W; x++) {
+    let s = 0;
+    for (let y = y0; y < y1; y++) s += alphaAt(x, y);
+    prof[x] = s / (y1 - y0);
+  }
+  return { strength, quality, prof };
+}
+
+window.__psfAll = (cases) => runAll(cases);
+window.__stepAll = async (cases) => {
+  const app = await makeApp();
+  const out = [];
+  for (const c of cases) out.push(await stepProfile(app, c.s, c.q));
+  return out;
+};
+window.__ready = true;
+</script>
+</body>
+</html>
