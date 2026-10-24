@@ -11020,18 +11020,20 @@ function initLobbyParticles(lobbyKey) {
   particleLayer.eventMode = 'none';
   particleLayer.label = 'lobbyParticles';
   spine.addChild(particleLayer);   // 繼承 spine 的相機/縮放變換（遊戲中粒子掛 SkeletonUtility root 下，同空間）
-  // 骨骼跟隨（SkeletonUtility Follow 語意）：遊戲的 All_Layer GO 以 Follow 模式
-  // 跟隨 'All_Layer' 骨骼（position/rotation/scale），星層是它的孫——intro 縮放期
-  // 骨骼被動畫（實測 scale 2.392＝特寫→全景縮放驅動源），遊戲的星跟著走。
-  // 實作＝layer 追蹤骨骼 runtime 變換相對「初始參考狀態」的 delta（參考時刻
-  // 任意——delta 數學自洽）；系統容器 rebase 到骨骼參考位置。骨骼不存在時
-  // 退化為靜態（現行行為）。
+  // 骨骼跟隨（SkeletonUtility Follow 語意，2026-10-25 以 il2cpp+spine-unity 4.2 源碼定案）：
+  // 大廳 350 顆 SkeletonUtilityBone 全部 mode=0(Follow)、無約束 → 只有 UpdateLocal 相位
+  // 訂閱（SkeletonUtility.ResubscribeDependentEvents：無 Override/約束不訂 UpdateWorld）
+  // → GO localPos = bone.X/Y（局部座標）×PositionScale(=1)。GO 樹鏡射骨骼樹，星/boke/dust
+  // 是 All_Layer GO 下的「靜態」孫（無跟隨腳本），移動全數來自 All_Layer 骨骼動畫經
+  // GO 樹傳遞。等價實作＝layer 變換 M(t)M(ref)⁻¹（位置=骨骼世界絕對值、旋轉/縮放=相對
+  // ref），容器 rebase 到 (靜態−ref)：ref 在組合中自消（任意時刻捕捉皆精確），idle
+  // （骨骼=ref）時 layer=恆等＝靜態位置。前提：靜態=骨架 setup 時的世界位置（dump 即此）。
   const boneFollow = { bone: null, ref: null };
-  // boneFollow=1 才啟用（2026-10-24：跟隨已實作但 idle 校準未過——遊戲持續
-  // ✦ (1185,675) 與跟隨前後兩 variant 都不吻合，y 錨點差 ~400px 待遊戲側
-  // 證據定位；預設關閉避免未校準行為進預設路徑）。
-  const bfOn = /(?:[&?#])boneFollow=1/.test(location.hash + location.search);
-  const fb = bfOn && spine.skeleton ? spine.skeleton.findBone('All_Layer') : null;
+  // 2026-10-25 起預設開啟：idle 已驗證與靜態 d=0.0 位精確一致（骨骼靜止在 ref），
+  // intro 期依遊戲機制（All_Layer GO Follow 傳遞給整個 FX 子樹）追蹤縮放。
+  // boneFollow=0 可退回純靜態（診斷用）。
+  const bfOff = /(?:[&?#])boneFollow=0/.test(location.hash + location.search);
+  const fb = !bfOff && spine.skeleton ? spine.skeleton.findBone('All_Layer') : null;
   if (fb) {
     boneFollow.bone = fb;
     boneFollow.ref = { x: fb.worldX, y: fb.worldY,
@@ -11097,12 +11099,13 @@ function initLobbyParticles(lobbyKey) {
 
 function tickLobbyParticles(dt) {
   if (!particleLayer || !spine) return;
-  // 骨骼跟隨：layer 變換＝All_Layer 骨骼 runtime 變換相對參考狀態的 delta
-  // （位置絕對、旋轉/縮放為比值/差值——參考時刻 delta=0＝已驗證的靜態位置）。
+  // 骨骼跟隨：layer 變換＝M(t)M(ref)⁻¹——位置=骨骼世界座標「絕對值」（不是 delta：
+  // delta 配合容器 rebase 會殘留 −ref 常數誤差，2026-10-25 修正）、旋轉/縮放=相對 ref
+  // 的差/比。ref 任意時刻捕捉皆精確（組合中自消）；idle（骨骼靜止在 ref）＝恆等。
   const bf0 = particleSystems.length ? particleSystems[0].boneFollow : null;
   if (bf0 && bf0.bone) {
     const b = bf0.bone, ref = bf0.ref;
-    particleLayer.position.set(b.worldX - ref.x, b.worldY - ref.y);
+    particleLayer.position.set(b.worldX, b.worldY);
     particleLayer.rotation = Math.atan2(b.b, b.a) - ref.rot;
     particleLayer.scale.set(Math.hypot(b.a, b.b) / ref.sx, Math.hypot(b.c, b.d) / ref.sy);
   }
