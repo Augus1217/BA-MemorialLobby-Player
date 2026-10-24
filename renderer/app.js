@@ -2620,11 +2620,37 @@ function normalizeFlashKeys(list) {
   if (!list) return undefined;
   return list.map(k => ({ t: k[0], a: k[1], b: k[2], c: k[3], d: k[4] }));
 }
+// Volume 參數（pppvParams）：原樣帶進 runtime，欄位語意見 dofEffective()。
+function normalizeFlashParams(p) {
+  if (!p || typeof p !== 'object') return undefined;
+  const out = {};
+  if (p.dof) {
+    const d = p.dof;
+    const pv = (n) => (d[n] ? { ov: d[n].ov ? 1 : 0, v: d[n].v } : undefined);
+    out.dof = { active: d.active ? 1 : 0, mode: pv('mode'), start: pv('start'),
+                end: pv('end'), maxRadius: pv('maxRadius'), focus: pv('focus') };
+  }
+  if (p.color) {
+    const c = p.color;
+    const pv = (n) => (c[n] ? { ov: c[n].ov ? 1 : 0, v: c[n].v } : undefined);
+    out.color = { active: c.active ? 1 : 0, postExposure: pv('postExposure'),
+                  contrast: pv('contrast'), filter: pv('filter'),
+                  hueShift: pv('hueShift'), saturation: pv('saturation') };
+  }
+  return (out.dof || out.color) ? out : undefined;
+}
 function normalizeFlashTable(raw) {
   const out = {};
   for (const [name, entry] of Object.entries(raw || {})) {
     const e = {};
     for (const n of ['exposure', 'sprite', 'dof']) e[n] = normalizeFlashKeys(entry[n]);
+    // tint：白閃 sprite 的 m_Color.r/g/b（灰階；tintG/tintB 只在 r/g/b 不同時出現）
+    e.tint = normalizeFlashKeys(entry.tint);
+    e.tintG = normalizeFlashKeys(entry.tintG);
+    e.tintB = normalizeFlashKeys(entry.tintB);
+    // params 的「缺席」與「空」語意不同：缺席＝bundle 沒掃到（退回標準 `_D`）、
+    // 空＝掃到了但沒有 `_C`/`_D`（Volume 不覆寫 → URP 預設、mode=Off）
+    if ('params' in entry) e.params = normalizeFlashParams(entry.params) || {};
     if (entry.body_start != null) e.bodyStart = entry.body_start;
     if (e.exposure || e.sprite || e.dof || e.bodyStart) out[name.toLowerCase()] = e;
   }
@@ -2738,11 +2764,14 @@ let flashBlurOn = false;
 //
 // ---- 半徑公式（URP 2022.3 DoGaussianDepthOfField 逐行換算）------------------
 // Volume 混合（VolumeManager.OverrideData）：weight 先 Clamp01，float 參數線性內插、
-// enum 取 t>0 ? to : from。intro DOF 的 override 值為 start=0/end=0/maxRadius=1.5，
-// 預設值 start=10/end=30/maxRadius=1，故：
+// enum 取 t>0 ? to : from。base profile 的 DepthOfField 一律 active=0（VolumeManager
+// 直接跳過該 component），唯一會動到 DoF 的是 `<X>_D`，其 override 由 flash_curves
+// 的 params.dof 帶入（全庫 248/254 廳是 start=0/end=0/maxRadius=1.5 全 override）：
 //   start = 10(1-w)、end = 30(1-w)、maxRadius = 1 + 0.5w、mode = (w>0 ? Gaussian : Off)
 // start==end==0 時 coc = saturate(depth/0) = 1 ⇒ **w=1 這一刻整屏都是遠景半徑**，
 // 第 1 階（全屏 coc=1）在峰值點與遊戲完全一致，差別只在 w<1 的近景（第 3 階處理）。
+// 其餘廳依 params.dof 的 override 實值混合（例：tsurugi start/end/maxRadius 不 override
+// → 恆為 10/30/1；5 廳 mode=Off → 完全沒有 DoF；19 廳沒有 `_D` → 只有 URP 預設值）。
 // 半徑：wh = W/2（downSample=2）、maxRadiusPx = min(gaussianMaxRadius*(wh/1080), 2)
 //       Blur 的 3-tap offset = ±1.33333 * coc * maxRadiusPx（半解析 texel）
 //       取樣權重 0.35294118 / 0.29411765 / 0.35294118
@@ -2764,12 +2793,48 @@ const dofScaleHash = (() => {
 function dofWeight(curveValue) {
   return clamp(Number(curveValue) || 0, 0, 1);   // VolumeManager: Mathf.Clamp01(weight)
 }
-// URP 等效 σ（full-res px）→ Pixi BlurFilter strength（filter texel）
-function dofBlurStrength(w) {
+// URP DepthOfField 預設值（VolumeParameter 初始值；override=0 的欄位維持此值）
+const DOF_DEFAULTS = { mode: 0, start: 10, end: 30, maxRadius: 1, focus: 10 };
+// 全庫 248/254 廳 `<X>_D` 的 override 值；bundle 不在本地 dump（10 廳）時回退用。
+const DOF_STANDARD_D = { mode: 1, start: 0, end: 0, maxRadius: 1.5, focus: 10 };
+// Volume 混合後的有效 DoF 參數。語意（VolumeManager.OverrideData）：
+//   * 沒有 `<X>_D`（params.dof 缺席）→ 沒有任何 volume 覆寫 → 全預設（mode=Off）
+//   * weight<=0 → 整個 volume 跳過 → 全預設（mode=Off）
+//   * component active=0 → 跳過
+//   * 逐參數 ov ? lerp(default, v, w) : default；mode 是 enum：t>0 ? v : Off
+function dofEffective(w, curves) {
+  const k = dofWeight(w);
+  // p = 該廳的 `<X>_D`：null = 掃過 bundle 但沒有這個 profile；undefined = 沒掃到
+  // （bundle 缺失，10 廳）。
+  const p = (curves && curves.params) ? (curves.params.dof || null) : undefined;
+  const source = p === undefined ? 'fallback' : (p ? 'params' : 'no-volume');
+  if (p === undefined) {
+    // 沒掃到 bundle：退回標準 `_D`（248/254 廳的唯一慣例），否則這些廳的 DoF
+    // 曲線會變成「完全沒有 DoF」，與遊戲落差更大。w<=0 時仍回到 URP 預設。
+    return k > 0 ? { ...DOF_STANDARD_D, source } : { ...DOF_DEFAULTS, source };
+  }
+  // 有 `<X>_D` 但在 w<=0（volume 整組跳過）、或 component active=0（整組跳過）
+  // → 沒有任何覆寫進入 stack → URP 預設值（mode=Off ⇒ 遊戲不跑 DoF pass）。
+  if (!p || !p.active || k <= 0) return { ...DOF_DEFAULTS, source };
+  const lerp = (node, def) => (node && node.ov ? def + ((Number(node.v) || 0) - def) * k : def);
+  return {
+    mode: p.mode && p.mode.ov ? Number(p.mode.v) : DOF_DEFAULTS.mode,  // enum：t>0 ? v : Off
+    start: lerp(p.start, DOF_DEFAULTS.start),
+    end: lerp(p.end, DOF_DEFAULTS.end),
+    maxRadius: lerp(p.maxRadius, DOF_DEFAULTS.maxRadius),
+    focus: lerp(p.focus, DOF_DEFAULTS.focus),
+    source,
+  };
+}
+// URP 等效 σ（full-res px）→ Pixi BlurFilter strength（filter texel）。
+// 第 1 階近似：coc=1（全屏遠景半徑），只與 maxRadius 混合連動。
+function dofBlurStrength(w, curves) {
   const canvasW = (app.canvas && app.canvas.width) || 0;
   const res = (app.renderer && app.renderer.resolution) || 1;
   if (!canvasW) return 0;
-  const maxRadiusPx = Math.min((1 + 0.5 * w) * (canvasW / 2 / 1080), 2);
+  const eff = dofEffective(w, curves === undefined ? flashCurves() : curves);
+  if (eff.mode !== 1) return 0;                  // Off：URP 不執行 DoF pass
+  const maxRadiusPx = Math.min(eff.maxRadius * (canvasW / 2 / 1080), 2);
   const sigmaPx = Math.sqrt(DOF_W_ADJ * maxRadiusPx * maxRadiusPx + DOF_W_CONST);
   return (sigmaPx / DOF_GAUSS_K) / res * dofScaleHash;
 }
@@ -2810,13 +2875,16 @@ function tickWhiteFlash() {
   const c = flashCurves();
   const dof = (c && t >= 0) ? cubicAt(c.dof, t) : 0;
   const w = dofWeight(dof);
-  const on = w > 0.01;
+  // mode Off（5 廳）＝遊戲完全不跑 DoF pass；w 極小時黑閃未起、開了只會多一次
+  // offscreen pass，故與 mode 一起當開關。第 1 階的 coc=1 近似在 w→0+ 會高估
+  // 近景模糊（見上方註解），0.01 死區即為此保留。
+  const on = dofEffective(w, c).mode === 1 && w > 0.01;
   if (on !== flashBlurOn) {
     flashBlurOn = on;
     if (on) ensurePostWrap();   // flashBlur 需 postWrap（v8 root stage filter 無效）
     syncFlashFilters();
   }
-  if (on) flashBlur.strength = dofBlurStrength(w);
+  if (on) flashBlur.strength = dofBlurStrength(w, c);
 }
 function resetWhiteFlash() {
   lastFlashAlpha = -1;
@@ -3624,7 +3692,14 @@ window.ba_debug = {
     blurOn: () => flashBlurOn,
     blurStrength: () => flashBlur.strength,
     dofWeight: (t) => dofWeight(cubicAt((flashCurves() || {}).dof, t)),
-    dofStrength: (w) => dofBlurStrength(w),
+    dofStrength: (w) => dofBlurStrength(w, flashCurves()),
+    dofEffective: (w) => dofEffective(w, flashCurves()),
+    // 合成 `_D` 參數的測試鉤（本地多數廳都是標準 _D，非標準值用這個驗）
+    dofEffectiveFor: (dof, w) => dofEffective(w, { params: { dof } }),
+    dofStrengthFor: (dof, w) => dofBlurStrength(w, { params: { dof } }),
+    dofParams: () => ((flashCurves() || {}).params || {}).dof || null,
+    colorParams: () => ((flashCurves() || {}).params || {}).color || null,
+    tintAt: (t) => cubicAt((flashCurves() || {}).tint, t),
     dofFormula: () => ({ k: DOF_GAUSS_K, adj: DOF_W_ADJ, c: DOF_W_CONST, scale: dofScaleHash,
                          canvasW: (app.canvas && app.canvas.width) || 0,
                          res: (app.renderer && app.renderer.resolution) || 1 }),
