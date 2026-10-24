@@ -10946,6 +10946,23 @@ function teardownLobbyParticles() {
   } catch {}
 }
 
+// __particleDebug：全部粒子系統的螢幕位置（實機對位仲裁用——與遊戲錄影的
+// 閃爍事件比對，定案 pFrame 與 Star 家族歸屬）。
+window.__particleDebug = () => {
+  const out = { stars: [], others: [], iw: window.innerWidth, ih: window.innerHeight };
+  for (const sys of particleSystems) {
+    const gp = sys.container.getGlobalPosition();
+    const rec = { name: sys.def.name, intro: !!sys.intro, x: +gp.x.toFixed(1), y: +gp.y.toFixed(1),
+                  world: sys.def.world, live: sys.parts.length,
+                  parts: sys.parts.slice(0, 24).map((p) => {
+                    const g = p.sp.getGlobalPosition();
+                    return [+g.x.toFixed(0), +g.y.toFixed(0), +p.sp.alpha.toFixed(2)];
+                  }) };
+    (/Star/.test(sys.def.name) ? out.stars : out.others).push(rec);
+  }
+  return out;
+};
+
 function initLobbyParticles(lobbyKey) {
   teardownLobbyParticles();
   // variant 廳（*_teen/*_gl/*_multi）無自己的 prefab——粒子層與本體共用，
@@ -10997,7 +11014,7 @@ function initLobbyParticles(lobbyKey) {
     // 位置（程式化累積）→ 編輯單位；y 符號見 pFrame 註解。
     container.position.set(sys.world[0] * PARTICLE_M2E, ySign * sys.world[1] * PARTICLE_M2E);
     particleLayer.addChild(container);
-    particleSystems.push({ def: sys, texName, pKey, container, parts: [], emitT: 0, rng: Math.random });
+    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, container, parts: [], emitT: 0, rng: Math.random });
   }
   if (!particleSystems.length) { particleLayer.destroy(); particleLayer = null; log(`[particles] ${lobbyKey}: 全系統被濾`); return; }
   log(`[particles] ${lobbyKey}: ${particleSystems.length} 系統（Star=${particleSystems.filter(p=>p.def.name.startsWith('Star')).length} boke=${particleSystems.filter(p=>p.def.name.startsWith('boke')).length} dust=${particleSystems.filter(p=>p.def.name.startsWith('dust')).length}）`);
@@ -11027,6 +11044,15 @@ function tickLobbyParticles(dt) {
   if (!particleLayer || !spine) return;
   for (const sys of particleSystems) {
     const d = sys.def;
+    // intro 旗標系統（intro_fx 家族）只在開場期間渲染——實機錄影聚類比對
+    // 證實遊戲 idle 無此層（2026-10-24）。離開 intro 清空已生成的粒子。
+    if (sys.intro && introFlashTime() < 0) {
+      if (sys.parts.length) {
+        for (const p of sys.parts) p.sp.destroy();
+        sys.parts.length = 0;
+      }
+      continue;
+    }
     // 發射（Unity rateOverTime；無 prewarm，進場後自然累積）
     sys.emitT -= dt;
     const rate = d.emissionRate || 0;
