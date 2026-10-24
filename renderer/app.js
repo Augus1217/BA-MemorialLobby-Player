@@ -2665,13 +2665,66 @@ function flashCurves() {
   return t === null ? FALLBACK_FLASH_KEYS : null;
 }
 
-// Net screen whiteness (0..1): the exposure volume and the white sprite both
-// white-out the frame, so take their max (Unity post-process + sprite overlay).
-function whiteFlashAlpha(t) {
+// ---- 開場白閃，第 3 階語意 ------------------------------------------------
+// 遊戲的開場白閃由兩個獨立來源疊成：
+//   1) Glow sprite（白色四角quad，m_Color 染色）——sprite 曲線＝其 alpha，
+//      tint 曲線＝其 m_Color（灰階；0=黑幕、1=白閃）。這是真「疊層」。
+//   2) `_C` Volume（ColorAdjustments）——weight 曲線（exposure 通道）把
+//      postExposure 從 0 lerp 到 override 值（多數廳 5.5EV）：有效增益
+//      = 2^(v·w)，是線性域的「真正曝光」，不是白紗。全庫 w 峰值 0.1~1.0：
+//      w=1（21 廳）→ 45× 全屏爆白（與白紗 alpha=1 同視覺）；w≤0.5 → 亞白
+//      閃（POST_FRAG 的線性 clamp 讓亮部先爆，比固定白紗忠實）。
+// 曝光增益掛 baPostFilter 的 uIntroExp（lin *= uExp * uIntroExp）：idle 恆 1、
+// 逐位元組不變；intro 中 = 2^(v·w)。post 路徑不可用（POST=0/baPost 關/無 cfg/
+// chain=1）時，exposure 退回舊近似（權重當白紗 alpha，與 sprite 取 max）。
+// Sprite overlay alpha（Glow quad 的 alpha 曲線）。
+function whiteFlashSpriteAlpha(t) {
   if (t < 0) return 0;
   const c = flashCurves();
   if (!c) return 0;
-  return clamp(Math.max(cubicAt(c.sprite, t), cubicAt(c.exposure, t)), 0, 1);
+  return clamp(cubicAt(c.sprite, t), 0, 1);
+}
+// 曝光有效增益（倍率，1=不變）。`_C` 的 postExposure override 值：
+// params.color.postExposure；params 缺席（bundle 沒掃到的 10 廳）退回全庫
+// 主流值 5.5（同 DOF_STANDARD_D 慣例）；掃到但無 `_C` → 遊戲無此 Volume → 1。
+function whiteFlashExpGain(t) {
+  if (t < 0) return 1;
+  const c = flashCurves();
+  if (!c) return 1;
+  const w = clamp(cubicAt(c.exposure, t), 0, 1);
+  if (w <= 0) return 1;
+  const col = c.params ? c.params.color : undefined;
+  let v;
+  if (c.params === undefined) v = 5.5;                        // 沒掃到：標準慣例
+  else if (col && col.postExposure && col.postExposure.ov) v = Number(col.postExposure.v) || 0;
+  else return 1;                                              // 掃到、無 `_C`
+  return Math.pow(2, v * w);
+}
+// 曝光增益是否走真正的線性路徑（uIntroExp）。
+function flashExpGainPath() {
+  return !!(baPostOn && baPostFilter && !HDR_POST.on && currentLobby && baPostCfgFor(currentLobby));
+}
+// 疊層淨 alpha：post 路徑可用 → 只畫 sprite（exposure 已是真增益）；
+// 否則退回舊近似 max(sprite, exposure)。
+function whiteFlashAlpha(t) {
+  const sp = whiteFlashSpriteAlpha(t);
+  if (flashExpGainPath() || t < 0) return sp;
+  const c = flashCurves();
+  if (!c) return sp;
+  return clamp(Math.max(sp, clamp(cubicAt(c.exposure, t), 0, 1)), 0, 1);
+}
+// 疊層顏色：tint 曲線（Glow 的 m_Color，灰階；tintG/tintB 僅在 r/g/b 不同時有）。
+// 回傳 ''＝不設色（維持 CSS #fff）。tint 值 0=黑（ch0310/ch0318 恆黑開場）、
+// 1=白；ch0080 尾段 0→1 由白轉黑。
+function whiteFlashColor(t) {
+  if (t < 0) return '';
+  const c = flashCurves();
+  if (!c || (!c.tint && !c.tintG && !c.tintB)) return '';
+  const r = clamp(cubicAt(c.tint, t), 0, 1);
+  const g = c.tintG ? clamp(cubicAt(c.tintG, t), 0, 1) : r;
+  const b = c.tintB ? clamp(cubicAt(c.tintB, t), 0, 1) : r;
+  const ri = Math.round(r * 255), gi = Math.round(g * 255), bi = Math.round(b * 255);
+  return (ri === 255 && gi === 255 && bi === 255) ? '' : `rgb(${ri},${gi},${bi})`;
 }
 
 // Current intro timeline time, or -1 when the memorial intro is not playing
@@ -2689,7 +2742,7 @@ function introFlashWindow() {
   const c = flashCurves();
   if (!c) return 0;
   let mx = 0;
-  for (const k of ['exposure', 'sprite', 'dof']) {
+  for (const k of ['exposure', 'sprite', 'dof', 'tint']) {
     const arr = c[k];
     if (Array.isArray(arr)) for (const key of arr) {
       if (!key) continue;
@@ -2885,10 +2938,31 @@ function tickWhiteFlash() {
     syncFlashFilters();
   }
   if (on) flashBlur.strength = dofBlurStrength(w, c);
+  // 曝光增益（第 3 階）：離開 intro（t=-1）即回 1，idle 基線逐位元組不變。
+  setFlashExpGain((c && t >= 0) ? whiteFlashExpGain(t) : 1);
+  // 疊層顏色（tint）；''＝回 CSS #fff。
+  const col = (c && t >= 0) ? whiteFlashColor(t) : '';
+  if (col !== lastFlashColor) {
+    lastFlashColor = col;
+    whiteFlashEl.style.backgroundColor = col;
+  }
+}
+let lastFlashGain = 1;      // 目前套用的 uIntroExp（1=無增益）
+let lastFlashColor = '';    // 目前疊層 backgroundColor（''=CSS 預設 #fff）
+function setFlashExpGain(gain) {
+  if (Math.abs(gain - lastFlashGain) < 1e-4) return;
+  lastFlashGain = gain;
+  if (!baPostFilter) return;
+  try {
+    baPostFilter.resources.baPostUniforms.uniforms.uIntroExp = gain;
+    baPostFilter.resources.baPostUniforms.update();
+  } catch {}
 }
 function resetWhiteFlash() {
   lastFlashAlpha = -1;
   whiteFlashEl.style.opacity = '0';
+  setFlashExpGain(1);
+  if (lastFlashColor) { lastFlashColor = ''; whiteFlashEl.style.backgroundColor = ''; }
   if (flashBlurOn) {
     flashBlurOn = false;
     syncFlashFilters();
@@ -3700,6 +3774,10 @@ window.ba_debug = {
     dofParams: () => ((flashCurves() || {}).params || {}).dof || null,
     colorParams: () => ((flashCurves() || {}).params || {}).color || null,
     tintAt: (t) => cubicAt((flashCurves() || {}).tint, t),
+    expGainAt: (t) => whiteFlashExpGain(t),
+    overlayAlphaAt: (t) => whiteFlashAlpha(t),
+    gainNow: () => lastFlashGain,
+    colorNow: () => lastFlashColor,
     dofFormula: () => ({ k: DOF_GAUSS_K, adj: DOF_W_ADJ, c: DOF_W_CONST, scale: dofScaleHash,
                          canvasW: (app.canvas && app.canvas.width) || 0,
                          res: (app.renderer && app.renderer.resolution) || 1 }),
@@ -5594,11 +5672,11 @@ function drawNineSlice(c2, img, boxX, boxY, bw, bh, bs, brd, flip) {
 // 畫一幀白閃（mirror of #whiteflash, drawn into the export canvas like the
 // balloon — readPixels 拍不到 DOM 疊層）。在氣泡之前畫：遊戲的 post-processing
 // 作用於相機畫面，NGUI 對話框在它之上。
-function drawExportWhiteFlash(c2, vw, vh, alpha) {
+function drawExportWhiteFlash(c2, vw, vh, alpha, color) {
   if (alpha <= 0) return;
   c2.save();
   c2.globalAlpha = clamp(alpha, 0, 1);
-  c2.fillStyle = '#fff';
+  c2.fillStyle = color || '#fff';
   c2.fillRect(0, 0, vw, vh);
   c2.restore();
 }
@@ -5833,8 +5911,9 @@ async function startAnimExport() {
       let active = null;
       if (tlIdx > 0) { const prev = timeline[tlIdx - 1]; if (prev.end > T) active = prev; }
       lipActive = !!active;
-      const flashA = whiteFlashAlpha(introFlashTime());
-      drawExportWhiteFlash(c2, vw, vh, flashA);
+      const flashT = introFlashTime();
+      const flashA = whiteFlashAlpha(flashT);
+      drawExportWhiteFlash(c2, vw, vh, flashA, whiteFlashColor(flashT));
       tickWhiteFlash();
       exportBalloonActive = !!(balloonReady && active && active.text);
       if (exportBalloonActive) drawExportBalloon(c2, vw, vh, active);
@@ -6810,6 +6889,7 @@ uniform highp vec4 uInputSize;
 uniform highp vec4 uOutputFrame;
 uniform float uOn;
 uniform float uExp;
+uniform float uIntroExp;   // 開場 _C 曝光增益 2^(v·w)（tickWhiteFlash 驅動；idle 恆 1）
 uniform float uCon;
 uniform float uSat;
 uniform float uChroma;
@@ -6857,7 +6937,8 @@ void main() {
   // === URP LutBuilderHdr（HDR grading）+ UberPost 等價管線 ===
   vec3 lin = vec3(srgb2lin(max(rgb.r, 0.0)), srgb2lin(max(rgb.g, 0.0)), srgb2lin(max(rgb.b, 0.0)));
   // uber：input *= postExposure（線性）；LUT 索引前 saturate(LinearToLogC(input))
-  lin *= uExp;
+  // uIntroExp＝開場 _C Volume 的增益（idle 恆 1，×1.0 位元組精確等價）。
+  lin *= uExp * uIntroExp;
   vec3 lg = vec3(0.241514 * log10f(max(5.555556 * lin.r, 1e-6)) + 0.584878,
                  0.241514 * log10f(max(5.555556 * lin.g, 1e-6)) + 0.584878,
                  0.241514 * log10f(max(5.555556 * lin.b, 1e-6)) + 0.584878);
@@ -6898,6 +6979,7 @@ function ensurePostFilter() {
     const baPostUniforms = new UniformGroup({
       uOn: { value: 0, type: 'f32' },
       uExp: { value: 1, type: 'f32' },
+      uIntroExp: { value: 1, type: 'f32' },
       uCon: { value: 1, type: 'f32' },
       uSat: { value: 1, type: 'f32' },
       uChroma: { value: 0, type: 'f32' },
