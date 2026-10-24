@@ -10973,6 +10973,16 @@ function teardownLobbyParticles() {
 // 閃爍事件比對，定案 pFrame 與 Star 家族歸屬）。
 window.__particleDebug = () => {
   const out = { stars: [], others: [], iw: window.innerWidth, ih: window.innerHeight };
+  try {
+    const gp = (o) => { const p = o.getGlobalPosition(); return [+p.x.toFixed(1), +p.y.toFixed(1)]; };
+    out.spineOrigin = spine ? gp(spine) : null;
+    const b = spine && spine.skeleton ? spine.skeleton.findBone('All_Layer') : null;
+    if (b) {
+      const tmp = new Container(); spine.addChild(tmp); tmp.position.set(b.worldX, b.worldY);
+      out.allLayerBone = gp(tmp); out.allLayerScale = [+b.scaleX.toFixed(3), +b.scaleY.toFixed(3)];
+      tmp.destroy();
+    }
+  } catch (e) { out.frameErr = e.message; }
   for (const sys of particleSystems) {
     const gp = sys.container.getGlobalPosition();
     const rec = { name: sys.def.name, intro: !!sys.intro, x: +gp.x.toFixed(1), y: +gp.y.toFixed(1),
@@ -11116,11 +11126,16 @@ function spawnParticle(sys) {
   // 尺寸/發射範圍縮放：scalingMode 0=Hierarchy（乘全鏈 netScale）1=Local（只乘 GO
   // 自身 scale，不吃 FX 層 0.01）；結果為 Unity 世界單位＝pixi 編輯單位（不再乘 M2E）。
   const sizeScale = d.scalingMode === 1 ? (d.selfScale ?? 1) : (d.fullNet ?? 1);
-  // 發射位置：shape type 5（Box）→ 盒內均勻隨機（m_Scale 為盒尺寸，同尺寸規則＝編輯單位）
+  // 發射位置：shape type 5（Box）→ 盒內均勻隨機。盒尺寸＝m_Scale×netScale×M2E
+  // （父空間公尺→編輯單位；不含系統 GO 自身的 scale——Star 的 ×100 與 FX 的
+  // ×0.01 抵消）。實機錄影裁定（2026-10-24）：遊戲的閃爍是每系統一個固定點
+  // 重複出現（抖動 ±5-20px），舊實作乘 fullNet 散佈 ±86-274px＝寬了 10-50 倍。
+  // 尺寸仍乘 fullNet（48px 星已驗證）——兩者不對稱是遊戲的可觀測行為。
   let ox = 0, oy = 0;
   if (d.shape && d.shape.type === 5) {
-    ox = (sys.rng() - 0.5) * (d.shape.scale[0] || 0) * sizeScale;
-    oy = (sys.rng() - 0.5) * (d.shape.scale[1] || 0) * sizeScale;
+    const boxScale = (d.netScale ?? 1) * PARTICLE_M2E;
+    ox = (sys.rng() - 0.5) * (d.shape.scale[0] || 0) * boxScale;
+    oy = (sys.rng() - 0.5) * (d.shape.scale[1] || 0) * boxScale;
   }
   sp.position.set(ox, -oy);
   const life = mmcAt(d.startLifetime, 0, sys.rng);
