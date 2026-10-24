@@ -2648,11 +2648,14 @@ function normalizeFlashTable(raw) {
     e.tint = normalizeFlashKeys(entry.tint);
     e.tintG = normalizeFlashKeys(entry.tintG);
     e.tintB = normalizeFlashKeys(entry.tintB);
+    // flourish（目前僅 nonomi）：eyeframe_1/2 的 scale-y（眼簾開合）
+    e.eyeframe1 = normalizeFlashKeys(entry.eyeframe1);
+    e.eyeframe2 = normalizeFlashKeys(entry.eyeframe2);
     // params 的「缺席」與「空」語意不同：缺席＝bundle 沒掃到（退回標準 `_D`）、
     // 空＝掃到了但沒有 `_C`/`_D`（Volume 不覆寫 → URP 預設、mode=Off）
     if ('params' in entry) e.params = normalizeFlashParams(entry.params) || {};
     if (entry.body_start != null) e.bodyStart = entry.body_start;
-    if (e.exposure || e.sprite || e.dof || e.bodyStart) out[name.toLowerCase()] = e;
+    if (e.exposure || e.sprite || e.dof || e.bodyStart || e.eyeframe1 || e.eyeframe2) out[name.toLowerCase()] = e;
   }
   return out;
 }
@@ -2661,8 +2664,29 @@ function normalizeFlashTable(raw) {
 // than force-fitting the shared template); FALLBACK only if the file never loaded.
 function flashCurves() {
   const t = FLASH_TABLE;
-  if (t && currentLobby) return t[currentLobby.toLowerCase()] || null;
+  if (t && currentLobby) {
+    const e = t[currentLobby.toLowerCase()];
+    if (e) return withInheritedFlashParams(e, currentLobby.toLowerCase());
+    return null;
+  }
   return t === null ? FALLBACK_FLASH_KEYS : null;
+}
+// variant 廳（*_teen/*_gl/*_multi）沒有自己的 bundle——rig 與本體共用（曲線
+// 逐字相同實證 2026-10-24），params（_C/_D override 真值）由本體條目繼承，
+// 後綴剝離順序同 baPostCfgFor。淺拷貝避免污染表。
+function withInheritedFlashParams(e, key) {
+  if (e.params !== undefined) return e;
+  let b = key;
+  for (;;) {
+    let next = null;
+    for (const suf of ['_gl', '_teen', '_multi', '_home']) {
+      if (b.endsWith(suf) && b.length > suf.length) { next = b.slice(0, -suf.length); break; }
+    }
+    if (!next) return e;
+    const base = FLASH_TABLE[next];
+    if (base && base.params !== undefined) return Object.assign({}, e, { params: base.params });
+    b = next;
+  }
 }
 
 // ---- 開場白閃，第 3 階語意 ------------------------------------------------
@@ -2725,6 +2749,45 @@ function whiteFlashColor(t) {
   const b = c.tintB ? clamp(cubicAt(c.tintB, t), 0, 1) : r;
   const ri = Math.round(r * 255), gi = Math.round(g * 255), bi = Math.round(b * 255);
   return (ri === 255 && gi === 255 && bi === 255) ? '' : `rgb(${ri},${gi},${bi})`;
+}
+// flourish 眼簾（目前僅 nonomi）：eyeframe_1/2 白簾從閉到開（scale-y 曲線）。
+// 座標＝spine 編輯單位（畫面 2800×1575，與 fitScene 同源）；nonomi prefab
+// 序列化實測：簾中心 y=±950、quad 高 5.12 單位、x-scale 600×5.12=3072>2800
+// ＝全寬。Sprite 為軟邊漸層，此處以硬邊全寬矩形近似——可見段（0~0.77s）與
+// 白閃高度重疊，邊緣差異大部分被白閃蓋住。排序在 Square_1 之上（6>5）→
+// z-index 高於 #whiteflash。
+let eyeframeEls = null;       // [top, bottom]
+let lastEyeframe = '';
+function updateEyeframes(sTop, sBottom) {
+  if (sTop <= 0 && sBottom <= 0) {
+    if (lastEyeframe !== '0') {
+      lastEyeframe = '0';
+      if (eyeframeEls) for (const el of eyeframeEls) el.style.height = '0';
+    }
+    return;
+  }
+  if (!eyeframeEls) {
+    eyeframeEls = [0, 1].map((i) => {
+      const el = document.createElement('div');
+      el.style.cssText = 'position:fixed;left:0;right:0;background:#fff;z-index:7;' +
+        `pointer-events:none;height:0;will-change:height;${i ? 'top:auto;bottom:0;' : 'top:0;'}`;
+      document.body.appendChild(el);
+      return el;
+    });
+  }
+  const vh = window.innerHeight || 0;
+  if (!vh) return;
+  const k = vh / 1575, vc = vh / 2;
+  // top 簾（中心 y=+950）：底緣 edit yb = 950 − 2.56·s → 高度 = vc − yb·k
+  const hTop = Math.max(0, Math.min(vh, vc - (950 - 2.56 * sTop) * k));
+  // bottom 簾（中心 y=−950）：頂緣 edit yt = −950 + 2.56·s → 高度 = vc + yt·k
+  const hBot = Math.max(0, Math.min(vh, vc + (-950 + 2.56 * sBottom) * k));
+  const sig = `${hTop.toFixed(1)}|${hBot.toFixed(1)}`;
+  if (sig !== lastEyeframe) {
+    lastEyeframe = sig;
+    eyeframeEls[0].style.height = `${hTop.toFixed(1)}px`;
+    eyeframeEls[1].style.height = `${hBot.toFixed(1)}px`;
+  }
 }
 
 // Current intro timeline time, or -1 when the memorial intro is not playing
@@ -2963,8 +3026,27 @@ function tickWhiteFlash() {
     syncFlashFilters();
   }
   if (on) flashBlur.strength = dofBlurStrength(w, c);
-  // 曝光增益（第 3 階）：離開 intro（t=-1）即回 1，idle 基線逐位元組不變。
-  setFlashExpGain((c && t >= 0) ? whiteFlashExpGain(t) : 1);
+  // intro 期間的 _C 動態分級（第 3 階）：增益 2^(v·w_C)＋contrast/colorFilter
+  // 加權 lerp(1, v, w_C)。contrast 的 v 為 URP 原值（乘數＝1+v×0.01，恰為
+  // lobby_post_config 的 c 換算）。僅 gain path（mild）套用；faithful/chain
+  // 視為 idle 已在全值（模型一致，見 DOF 註解）。離開 intro 全部回 1。
+  let gain = 1, con = 1, cf = [1, 1, 1];
+  if (c && t >= 0 && flashExpGainPath()) {
+    const wC = clamp(cubicAt(c.exposure, t), 0, 1);
+    gain = whiteFlashExpGain(t);
+    const colP = c.params ? c.params.color : undefined;
+    if (colP && wC > 0) {
+      if (colP.contrast && colP.contrast.ov) con = 1 + (Number(colP.contrast.v) || 0) * 0.01 * wC;
+      if (colP.filter && colP.filter.ov) {
+        const v = colP.filter.v || [];
+        cf = [0, 1, 2].map((i) => 1 + ((Number(v[i]) || 1) - 1) * wC);
+      }
+    }
+  }
+  setFlashPostIntro(gain, con, cf);
+  // 眼簾（flourish，目前僅 nonomi）
+  updateEyeframes((c && t >= 0) ? cubicAt(c.eyeframe2, t) : 0,
+                  (c && t >= 0) ? cubicAt(c.eyeframe1, t) : 0);
   // 疊層顏色（tint）；''＝回 CSS #fff。
   const col = (c && t >= 0) ? whiteFlashColor(t) : '';
   if (col !== lastFlashColor) {
@@ -2973,20 +3055,31 @@ function tickWhiteFlash() {
   }
 }
 let lastFlashGain = 1;      // 目前套用的 uIntroExp（1=無增益）
+let lastFlashGrade = '';    // uIntroCon/uIntroCF 快取簽章
 let lastFlashColor = '';    // 目前疊層 backgroundColor（''=CSS 預設 #fff）
-function setFlashExpGain(gain) {
-  if (Math.abs(gain - lastFlashGain) < 1e-4) return;
-  lastFlashGain = gain;
-  if (!baPostFilter) return;
-  try {
-    baPostFilter.resources.baPostUniforms.uniforms.uIntroExp = gain;
-    baPostFilter.resources.baPostUniforms.update();
-  } catch {}
+function setFlashPostIntro(gain, con, cf) {
+  let dirty = false;
+  const u = baPostFilter ? baPostFilter.resources.baPostUniforms.uniforms : null;
+  if (Math.abs(gain - lastFlashGain) >= 1e-4) {
+    lastFlashGain = gain;
+    if (u) u.uIntroExp = gain;
+    dirty = true;
+  }
+  const sig = `${con.toFixed(4)}|${cf.map((v) => v.toFixed(3)).join(',')}`;
+  if (sig !== lastFlashGrade) {
+    lastFlashGrade = sig;
+    if (u) { u.uIntroCon = con; u.uIntroCF = cf; }
+    dirty = true;
+  }
+  if (dirty && u) {
+    try { baPostFilter.resources.baPostUniforms.update(); } catch {}
+  }
 }
 function resetWhiteFlash() {
   lastFlashAlpha = -1;
   whiteFlashEl.style.opacity = '0';
-  setFlashExpGain(1);
+  setFlashPostIntro(1, 1, [1, 1, 1]);
+  updateEyeframes(0, 0);
   if (lastFlashColor) { lastFlashColor = ''; whiteFlashEl.style.backgroundColor = ''; }
   if (flashBlurOn) {
     flashBlurOn = false;
@@ -3801,7 +3894,10 @@ window.ba_debug = {
     tintAt: (t) => cubicAt((flashCurves() || {}).tint, t),
     expGainAt: (t) => whiteFlashExpGain(t),
     overlayAlphaAt: (t) => whiteFlashAlpha(t),
+    eyeframeAt: (t) => { const c = flashCurves();
+      return [cubicAt(c && c.eyeframe1, t), cubicAt(c && c.eyeframe2, t)]; },
     gainNow: () => lastFlashGain,
+    gradeNow: () => lastFlashGrade,
     colorNow: () => lastFlashColor,
     dofFormula: () => ({ k: DOF_GAUSS_K, adj: DOF_W_ADJ, c: DOF_W_CONST, scale: dofScaleHash,
                          canvasW: (app.canvas && app.canvas.width) || 0,
@@ -6915,6 +7011,8 @@ uniform highp vec4 uOutputFrame;
 uniform float uOn;
 uniform float uExp;
 uniform float uIntroExp;   // 開場 _C 曝光增益 2^(v·w)（tickWhiteFlash 驅動；idle 恆 1）
+uniform float uIntroCon;   // 開場 _C contrast 加權乘數（1+v×0.01×w）；idle 恆 1
+uniform vec3 uIntroCF;     // 開場 _C colorFilter 加權 lerp(1,v,w)；idle 恆 (1,1,1)
 uniform float uCon;
 uniform float uSat;
 uniform float uChroma;
@@ -6968,13 +7066,14 @@ void main() {
                  0.241514 * log10f(max(5.555556 * lin.g, 1e-6)) + 0.584878,
                  0.241514 * log10f(max(5.555556 * lin.b, 1e-6)) + 0.584878);
   lg = clamp(lg, 0.0, 1.0);
-  // LUT builder：contrast（LogC 空間）
-  lg = (lg - MIDGRAY) * uCon + MIDGRAY;
+  // LUT builder：contrast（LogC 空間）；uIntroCon＝開場 _C 加權（idle 恆 1）
+  lg = (lg - MIDGRAY) * uCon * uIntroCon + MIDGRAY;
   lin = vec3((pow(10.0, (lg.r - 0.584878) / 0.241514) - 0.047995) / 5.555556,
              (pow(10.0, (lg.g - 0.584878) / 0.241514) - 0.047995) / 5.555556,
              (pow(10.0, (lg.b - 0.584878) / 0.241514) - 0.047995) / 5.555556);
   // LUT builder：colorFilter → max(0) → Lift/Gamma/Gain → saturation
-  lin *= uCF;
+  // uIntroCF＝開場 _C 加權 lerp(1,v,w)（idle 恆 1，逐位元組等價）
+  lin *= uCF * uIntroCF;
   lin = max(lin, 0.0);
   lin = lin * uGain + uLift;
   lin = sign(lin) * pow(abs(lin), uGam);
@@ -7005,6 +7104,8 @@ function ensurePostFilter() {
       uOn: { value: 0, type: 'f32' },
       uExp: { value: 1, type: 'f32' },
       uIntroExp: { value: 1, type: 'f32' },
+      uIntroCon: { value: 1, type: 'f32' },
+      uIntroCF: { value: [1, 1, 1], type: 'vec3<f32>' },
       uCon: { value: 1, type: 'f32' },
       uSat: { value: 1, type: 'f32' },
       uChroma: { value: 0, type: 'f32' },
