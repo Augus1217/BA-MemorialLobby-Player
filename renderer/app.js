@@ -11020,6 +11020,25 @@ function initLobbyParticles(lobbyKey) {
   particleLayer.eventMode = 'none';
   particleLayer.label = 'lobbyParticles';
   spine.addChild(particleLayer);   // 繼承 spine 的相機/縮放變換（遊戲中粒子掛 SkeletonUtility root 下，同空間）
+  // 骨骼跟隨（SkeletonUtility Follow 語意）：遊戲的 All_Layer GO 以 Follow 模式
+  // 跟隨 'All_Layer' 骨骼（position/rotation/scale），星層是它的孫——intro 縮放期
+  // 骨骼被動畫（實測 scale 2.392＝特寫→全景縮放驅動源），遊戲的星跟著走。
+  // 實作＝layer 追蹤骨骼 runtime 變換相對「初始參考狀態」的 delta（參考時刻
+  // 任意——delta 數學自洽）；系統容器 rebase 到骨骼參考位置。骨骼不存在時
+  // 退化為靜態（現行行為）。
+  const boneFollow = { bone: null, ref: null };
+  // boneFollow=1 才啟用（2026-10-24：跟隨已實作但 idle 校準未過——遊戲持續
+  // ✦ (1185,675) 與跟隨前後兩 variant 都不吻合，y 錨點差 ~400px 待遊戲側
+  // 證據定位；預設關閉避免未校準行為進預設路徑）。
+  const bfOn = /(?:[&?#])boneFollow=1/.test(location.hash + location.search);
+  const fb = bfOn && spine.skeleton ? spine.skeleton.findBone('All_Layer') : null;
+  if (fb) {
+    boneFollow.bone = fb;
+    boneFollow.ref = { x: fb.worldX, y: fb.worldY,
+                       sx: Math.hypot(fb.a, fb.b) || 1, sy: Math.hypot(fb.c, fb.d) || 1,
+                       rot: Math.atan2(fb.b, fb.a) };
+    log(`[particles] 骨骼跟隨：All_Layer ref=(${fb.worldX.toFixed(1)},${fb.worldY.toFixed(1)}) scale=${boneFollow.ref.sx.toFixed(3)}`);
+  }
   // psOnly=<regex>：單系統隔離（診斷用——一次只看一個 ParticleSystem 的視覺）
   const psOnlyRe = /(?:[&?#])psOnly=([^&\s]+)/.exec(location.hash + location.search)?.[1];
   const psOnly = psOnlyRe ? new RegExp(psOnlyRe, 'i') : null;
@@ -11045,9 +11064,12 @@ function initLobbyParticles(lobbyKey) {
     container.eventMode = 'none';
     // 系統原點：dump world＝<X>_home 系 GO 鏈相對 SkeletonUtility root 的米制
     // 位置（程式化累積）→ 編輯單位；y 符號見 pFrame 註解。
-    container.position.set(sys.world[0] * PARTICLE_M2E, ySign * sys.world[1] * PARTICLE_M2E);
+    // 骨骼跟隨時 rebase：容器＝絕對位置−骨骼參考位置（layer 每幀補回骨骼 delta）。
+    const bx0 = sys.world[0] * PARTICLE_M2E, by0 = ySign * sys.world[1] * PARTICLE_M2E;
+    if (boneFollow.bone) container.position.set(bx0 - boneFollow.ref.x, by0 - boneFollow.ref.y);
+    else container.position.set(bx0, by0);
     particleLayer.addChild(container);
-    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, container, parts: [], emitT: 0, rng: Math.random });
+    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, boneFollow, container, parts: [], emitT: 0, rng: Math.random });
   }
   if (!particleSystems.length) { particleLayer.destroy(); particleLayer = null; log(`[particles] ${lobbyKey}: 全系統被濾`); return; }
   log(`[particles] ${lobbyKey}: ${particleSystems.length} 系統（Star=${particleSystems.filter(p=>p.def.name.startsWith('Star')).length} boke=${particleSystems.filter(p=>p.def.name.startsWith('boke')).length} dust=${particleSystems.filter(p=>p.def.name.startsWith('dust')).length}）`);
@@ -11075,6 +11097,15 @@ function initLobbyParticles(lobbyKey) {
 
 function tickLobbyParticles(dt) {
   if (!particleLayer || !spine) return;
+  // 骨骼跟隨：layer 變換＝All_Layer 骨骼 runtime 變換相對參考狀態的 delta
+  // （位置絕對、旋轉/縮放為比值/差值——參考時刻 delta=0＝已驗證的靜態位置）。
+  const bf0 = particleSystems.length ? particleSystems[0].boneFollow : null;
+  if (bf0 && bf0.bone) {
+    const b = bf0.bone, ref = bf0.ref;
+    particleLayer.position.set(b.worldX - ref.x, b.worldY - ref.y);
+    particleLayer.rotation = Math.atan2(b.b, b.a) - ref.rot;
+    particleLayer.scale.set(Math.hypot(b.a, b.b) / ref.sx, Math.hypot(b.c, b.d) / ref.sy);
+  }
   for (const sys of particleSystems) {
     const d = sys.def;
     // intro 旗標系統（intro_fx 家族）只在開場期間渲染——實機錄影聚類比對
