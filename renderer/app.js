@@ -2822,7 +2822,11 @@ let flashBlurOn = false;
 // 的 params.dof 帶入（全庫 248/254 廳是 start=0/end=0/maxRadius=1.5 全 override）：
 //   start = 10(1-w)、end = 30(1-w)、maxRadius = 1 + 0.5w、mode = (w>0 ? Gaussian : Off)
 // start==end==0 時 coc = saturate(depth/0) = 1 ⇒ **w=1 這一刻整屏都是遠景半徑**，
-// 第 1 階（全屏 coc=1）在峰值點與遊戲完全一致，差別只在 w<1 的近景（第 3 階處理）。
+// 第 1 階（全屏 coc=1）在峰值點與遊戲完全一致。w<1 的 ramp 期間 coc 由場景深度
+// 決定——URP Gaussian 是 far blur only（官方 FragCoC：saturate((depth-FarStart)/
+// (FarEnd-FarStart))，start/end 為絕對深度、不讀 focusDistance），而 lobby prefab
+// 全元素 z=0＝單一深度平面（無分層可言）→ ramp 形狀由整幕深度 D 決定，見
+// 下方 DOF_SCENE_DEPTH（dofDepth 校準旋鈕，預設 off＝coc=1）。
 // 其餘廳依 params.dof 的 override 實值混合（例：tsurugi start/end/maxRadius 不 override
 // → 恆為 10/30/1；5 廳 mode=Off → 完全沒有 DoF；19 廳沒有 `_D` → 只有 URP 預設值）。
 // 半徑：wh = W/2（downSample=2）、maxRadiusPx = min(gaussianMaxRadius*(wh/1080), 2)
@@ -2881,13 +2885,34 @@ function dofEffective(w, curves) {
 }
 // URP 等效 σ（full-res px）→ Pixi BlurFilter strength（filter texel）。
 // 第 1 階近似：coc=1（全屏遠景半徑），只與 maxRadius 混合連動。
+// 場景深度校準旋鈕（dofDepth=<D>，公尺）。URP Gaussian DoF 官方語意
+// （2022.3 GaussianDepthOfField.shader FragCoC）＝far blur only：
+//   coc = saturate((eyeDepth - FarStart) / (FarEnd - FarStart))
+// FarStart/FarEnd＝volume 的 start/end（絕對深度，Gaussian 不讀 focusDistance）；
+// 標準 _D 混合後 start=10(1-w)、end=30(1-w)。lobby prefab 全元素 z=0（單一
+// 深度平面，spine/BG/互動區同層）→ 遊戲的 intro DoF 是整幕統一 coc，沒有
+// 分層。D 未錨定（相機不在 lobby prefab 內）→ 預設 off＝coc=1（第 1 階近似，
+// 峰值 w=1 時精確）；帶 dofDepth 時 ramp 期間 coc 縮放模糊半徑，供遊戲截圖
+// 校準（Q&A 協議）。
+const DOF_SCENE_DEPTH = (() => {
+  const m = /(?:^|[&?#])dofDepth=(\d+(?:\.\d+)?)/.exec(location.hash + location.search);
+  return m ? parseFloat(m[1]) : NaN;
+})();
 function dofBlurStrength(w, curves) {
   const canvasW = (app.canvas && app.canvas.width) || 0;
   const res = (app.renderer && app.renderer.resolution) || 1;
   if (!canvasW) return 0;
   const eff = dofEffective(w, curves === undefined ? flashCurves() : curves);
   if (eff.mode !== 1) return 0;                  // Off：URP 不執行 DoF pass
-  const maxRadiusPx = Math.min(eff.maxRadius * (canvasW / 2 / 1080), 2);
+  let coc = 1;                                   // 預設（dofDepth 未設）：全屏 coc=1
+  if (!Number.isNaN(DOF_SCENE_DEPTH)) {
+    const denom = eff.end - eff.start;
+    // start==end==0（w=1）時 URP＝除以零 → depth>start 全取 1（FragCoC saturate）
+    coc = denom > 0
+      ? clamp((DOF_SCENE_DEPTH - eff.start) / denom, 0, 1)
+      : (DOF_SCENE_DEPTH > eff.start ? 1 : 0);
+  }
+  const maxRadiusPx = Math.min(eff.maxRadius * (canvasW / 2 / 1080), 2) * coc;
   const sigmaPx = Math.sqrt(DOF_W_ADJ * maxRadiusPx * maxRadiusPx + DOF_W_CONST);
   return (sigmaPx / DOF_GAUSS_K) / res * dofScaleHash;
 }
