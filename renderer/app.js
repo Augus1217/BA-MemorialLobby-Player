@@ -10837,15 +10837,19 @@ function makePlaceholderTex(name) {
   return t;
 }
 
-function particleTex(lobbyKey, matId, name) {
-  const key = `${lobbyKey}/${name}`;
+function particleTex(lobbyKey, texName) {
+  const key = `${lobbyKey}/${texName}`;
   if (!particleTexCache[key]) {
-    // 真貼圖優先（extractor 抽出的 PNG）；缺檔才用佔位（開發期）
-    const url = assetUrl(`assets/particles/${lobbyKey}/${name}.png`);
-    particleTexUrl[key] = url;
-    particleTexCache[key] = Assets.load(url)
+    // 貼圖解析順序：assets/particles/common/<tex>.png（2026-10-24 批次 dump，
+    // 材質名命名，全廳共用）→ assets/particles/<lobby>/<tex>.png（舊 per-lobby
+    // 慣例，Hanako 的 star_a/boke_a 等）→ 佔位貼圖（開發期）。
+    const urls = [assetUrl(`assets/particles/common/${texName}.png`),
+                  assetUrl(`assets/particles/${lobbyKey}/${texName}.png`)];
+    particleTexUrl[key] = urls[0];
+    particleTexCache[key] = Assets.load(urls[0])
+      .catch(() => Assets.load(urls[1]))
       .then((t) => (particleTexCache[key] = t))
-      .catch(() => (particleTexCache[key] = makePlaceholderTex(name)));
+      .catch(() => (particleTexCache[key] = makePlaceholderTex(texName)));
     return null;   // 首幀未就緒，下一幀起用
   }
   const v = particleTexCache[key];
@@ -10918,7 +10922,19 @@ function teardownLobbyParticles() {
   // texture 的話 Assets 的 URL 快取還留著已銷毀的貼圖，下次進同一大廳會壞）。
   try {
     for (const key of Object.keys(particleTexCache)) {
-      if (key.startsWith(currentLobby + '/')) continue;
+      const bases = [currentLobby.toLowerCase()];
+      {
+        let b = bases[0];
+        for (;;) {
+          let nx = null;
+          for (const suf of ['_gl', '_teen', '_multi', '_home']) {
+            if (b.endsWith(suf) && b.length > suf.length) { nx = b.slice(0, -suf.length); break; }
+          }
+          if (!nx) break;
+          bases.push(nx); b = nx;
+        }
+      }
+      if (bases.some((bx) => key.startsWith(bx + '/'))) continue;
       if (particleTexCache[key] && typeof particleTexCache[key].then === 'function') continue;
       const url = particleTexUrl[key];
       delete particleTexCache[key];
@@ -10932,7 +10948,23 @@ function teardownLobbyParticles() {
 
 function initLobbyParticles(lobbyKey) {
   teardownLobbyParticles();
-  const def = LOBBY_PARTICLES?.[lobbyKey];
+  // variant 廳（*_teen/*_gl/*_multi）無自己的 prefab——粒子層與本體共用，
+  // 後綴剝離 fallback（同 flashCurves/baPostCfgFor 慣例）。
+  let def = LOBBY_PARTICLES?.[lobbyKey];
+  let pKey = lobbyKey;
+  if (!def) {
+    let b = (lobbyKey || '').toLowerCase();
+    for (;;) {
+      let next = null;
+      for (const suf of ['_gl', '_teen', '_multi', '_home']) {
+        if (b.endsWith(suf) && b.length > suf.length) { next = b.slice(0, -suf.length); break; }
+      }
+      if (!next) break;
+      if (LOBBY_PARTICLES?.[next]) { def = LOBBY_PARTICLES[next]; pKey = next; break; }
+      if (LOBBY_PARTICLES?.[next + '_home']) { def = LOBBY_PARTICLES[next + '_home']; pKey = next + '_home'; break; }
+      b = next;
+    }
+  }
   if (!def?.systems?.length || !spine) { log(`[particles] ${lobbyKey}: 跳過（def=${def ? def.systems?.length ?? 0 : 'null'} spine=${!!spine}）`); return; }
   particleLayer = new Container();
   particleLayer.eventMode = 'none';
@@ -10941,22 +10973,31 @@ function initLobbyParticles(lobbyKey) {
   // psOnly=<regex>：單系統隔離（診斷用——一次只看一個 ParticleSystem 的視覺）
   const psOnlyRe = /(?:[&?#])psOnly=([^&\s]+)/.exec(location.hash + location.search)?.[1];
   const psOnly = psOnlyRe ? new RegExp(psOnlyRe, 'i') : null;
-  // 用戶裁定（2026-10-11）：Hanako_home 的四芒星閃爍（Star_01-04）移除。
-  // 做在程式層而非改 lobby_particles.json——assets/data 由 private Assets repo 的
-  // core pack 串流，改資料檔會在下次同步被覆寫。
+  // pFrame：GO 空間 ↔ spine 空間的 y 符號。靜態資料無法定案（SkeletonUtility
+  // 的映射方向未證實）——legacy（預設）＝舊慣例 −y；flip＝另一候選 +y。
+  // 待一張遊戲截圖以 psOnly 對位仲裁（Q&A 協議）。
+  const PF = /(?:[&?#])pFrame=(\w+)/.exec(location.hash + location.search)?.[1] || 'legacy';
+  const ySign = PF === 'flip' ? 1 : -1;
+  // 用戶裁定（2026-10-11）：四芒星閃爍（Star_01-04）移除——做在程式層而非改
+  // lobby_particles.json（assets/data 由 private pack 串流，改資料檔會被同步
+  // 覆寫）。starOk=1 解除封鎖做視覺預覽（重建輪：座標鏈已程式化重算）。
+  const starOk = /(?:[&?#])starOk=1/.test(location.hash + location.search);
   const PARTICLE_BLOCKED = /^Star_/;
   for (const sys of def.systems) {
-    if (!sys.material || sys.material.m_PathID === 0) continue;   // FX/intro_fx 無材質引用，遊戲端亦非本層視覺
-    if (PARTICLE_BLOCKED.test(sys.name)) continue;
-    const texName = PARTICLE_TEX_BY_MAT[String(sys.material.m_PathID)];
+    if (!sys.material || Number(sys.material.m_PathID) === 0) continue;   // FX/intro_fx 無材質引用（JSON 內 m_PathID 為字串）
+    if (PARTICLE_BLOCKED.test(sys.name) && !starOk) continue;
+    // 貼圖：sys.tex（2026-10-24 批次 dump，材質名＝common/ 檔名）→ 舊映射
+    // PARTICLE_TEX_BY_MAT（per-lobby 舊檔）→ 跳過。
+    const texName = sys.tex || PARTICLE_TEX_BY_MAT[String(sys.material.m_PathID)];
     if (!texName) { log(`[particles] 無貼圖映射: ${sys.name} mat=${sys.material.m_PathID}`); continue; }
     if (psOnly && !psOnly.test(sys.name)) continue;
     const container = new Container();
     container.eventMode = 'none';
-    // 系統原點：prefab 米制 world（Unity y-up、SkeletonUtility root 原點）→ 編輯單位 → pixi y-down
-    container.position.set(sys.world[0] * PARTICLE_M2E, -sys.world[1] * PARTICLE_M2E);
+    // 系統原點：dump world＝<X>_home 系 GO 鏈相對 SkeletonUtility root 的米制
+    // 位置（程式化累積）→ 編輯單位；y 符號見 pFrame 註解。
+    container.position.set(sys.world[0] * PARTICLE_M2E, ySign * sys.world[1] * PARTICLE_M2E);
     particleLayer.addChild(container);
-    particleSystems.push({ def: sys, texName, container, parts: [], emitT: 0, rng: Math.random });
+    particleSystems.push({ def: sys, texName, pKey, container, parts: [], emitT: 0, rng: Math.random });
   }
   if (!particleSystems.length) { particleLayer.destroy(); particleLayer = null; log(`[particles] ${lobbyKey}: 全系統被濾`); return; }
   log(`[particles] ${lobbyKey}: ${particleSystems.length} 系統（Star=${particleSystems.filter(p=>p.def.name.startsWith('Star')).length} boke=${particleSystems.filter(p=>p.def.name.startsWith('boke')).length} dust=${particleSystems.filter(p=>p.def.name.startsWith('dust')).length}）`);
@@ -11018,7 +11059,7 @@ function tickLobbyParticles(dt) {
 
 function spawnParticle(sys) {
   const d = sys.def;
-  let tex = particleTex(currentLobby, d.material.m_PathID, sys.texName);
+  let tex = particleTex(sys.pKey, sys.texName);
   if (!tex) { sys.emitT = 0.25; return; }   // 貼圖載入中，稍後再發
   const sp = new Sprite(tex);
   sp.anchor.set(0.5);
