@@ -10837,8 +10837,12 @@ function makePlaceholderTex(name) {
   return t;
 }
 
-function particleTex(lobbyKey, texName) {
-  const key = `${lobbyKey}/${texName}`;
+function particleTex(lobbyKey, texName, matColor) {
+  // DSFX/FX_SHADER_Additive_0 的 _Color HDR 倍率（dust ×4、Star_02 ×3.686…）
+  // 烘進貼圖：LDR 下乘倍率 clamp＝過曝核心＋壓縮光暈（加法合成的遊戲觀感）。
+  const cKey = matColor && (matColor[0] !== 1 || matColor[1] !== 1 || matColor[2] !== 1)
+    ? `${texName}@${matColor.join(',')}` : texName;
+  const key = `${lobbyKey}/${cKey}`;
   if (!particleTexCache[key]) {
     // 貼圖解析順序：assets/particles/common/<tex>.png（2026-10-24 批次 dump，
     // 材質名命名，全廳共用）→ assets/particles/<lobby>/<tex>.png（舊 per-lobby
@@ -10848,6 +10852,25 @@ function particleTex(lobbyKey, texName) {
     particleTexUrl[key] = urls[0];
     particleTexCache[key] = Assets.load(urls[0])
       .catch(() => Assets.load(urls[1]))
+      .then((t) => {
+        if (!matColor || (matColor[0] === 1 && matColor[1] === 1 && matColor[2] === 1)) return t;
+        try {
+          const cv = document.createElement('canvas');
+          cv.width = t.width; cv.height = t.height;
+          const cx = cv.getContext('2d');
+          cx.drawImage(t.source.resource, 0, 0);
+          const id = cx.getImageData(0, 0, cv.width, cv.height);
+          for (let i = 0; i < id.data.length; i += 4) {
+            id.data[i] = Math.min(255, id.data[i] * matColor[0]);
+            id.data[i + 1] = Math.min(255, id.data[i + 1] * matColor[1]);
+            id.data[i + 2] = Math.min(255, id.data[i + 2] * matColor[2]);
+          }
+          cx.putImageData(id, 0, 0);
+          const t2 = Texture.from(cv);
+          t2.source.label = 'lobby-particle-hdr-' + cKey;
+          return t2;
+        } catch (e) { log('[particles] _Color 烘焙失敗: ' + e.message); return t; }
+      })
       .then((t) => (particleTexCache[key] = t))
       .catch(() => (particleTexCache[key] = makePlaceholderTex(texName)));
     return null;   // 首幀未就緒，下一幀起用
@@ -11085,7 +11108,7 @@ function tickLobbyParticles(dt) {
 
 function spawnParticle(sys) {
   const d = sys.def;
-  let tex = particleTex(sys.pKey, sys.texName);
+  let tex = particleTex(sys.pKey, sys.texName, d.matColor);
   if (!tex) { sys.emitT = 0.25; return; }   // 貼圖載入中，稍後再發
   const sp = new Sprite(tex);
   sp.anchor.set(0.5);
@@ -11102,10 +11125,12 @@ function spawnParticle(sys) {
   sp.position.set(ox, -oy);
   const life = mmcAt(d.startLifetime, 0, sys.rng);
   const size = mmcAt(d.startSize, 0, sys.rng) * sizeScale;
-  const speed = mmcAt(d.startSpeed, 0, sys.rng) * sizeScale;
-  // 速度方向：startSpeed 沿 -Y（Unity 粒子預設朝上無錐角時沿 +Z 螢幕外；
-  // 本層 speed≈0~1 且無 VelocityModule，視覺近似靜止微漂——先取微小向下漂移）
-  const p = { sp, age: 0, life: Math.max(0.05, life), baseSize: size, baseAlpha: 1, rgb: [1,1,1], x: ox, y: -oy, vx: 0, vy: speed * 0.2 };
+  // startRotation：Unity CCW 正、pixi CW 正 → 取負（dust 為 0~2π 隨機）
+  sp.rotation = -mmcAt(d.startRotation, 0, sys.rng);
+  // 速度：box 形狀發射方向＝+Z（朝相機）；本層無 VelocityModule、gravity 全 0，
+  // z 向運動在 2D 正視圖無 x/y 投影 → 靜態。舊 vy=speed×0.2 為無出處猜測值，
+  // 移除（2026-10-24 逐行審計）。
+  const p = { sp, age: 0, life: Math.max(0.05, life), baseSize: size, baseAlpha: 1, rgb: [1,1,1], x: ox, y: -oy, vx: 0, vy: 0 };
   if (d.startColor?.mode === 'two-constants') {
     const c = d.startColor, u = sys.rng();
     p.rgb = [0,1,2].map((j) => c.min[j] + (c.max[j] - c.min[j]) * u);
