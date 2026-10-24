@@ -11126,16 +11126,15 @@ function spawnParticle(sys) {
   // 尺寸/發射範圍縮放：scalingMode 0=Hierarchy（乘全鏈 netScale）1=Local（只乘 GO
   // 自身 scale，不吃 FX 層 0.01）；結果為 Unity 世界單位＝pixi 編輯單位（不再乘 M2E）。
   const sizeScale = d.scalingMode === 1 ? (d.selfScale ?? 1) : (d.fullNet ?? 1);
-  // 發射位置：shape type 5（Box）→ 盒內均勻隨機。盒尺寸＝m_Scale×netScale×M2E
-  // （父空間公尺→編輯單位；不含系統 GO 自身的 scale——Star 的 ×100 與 FX 的
-  // ×0.01 抵消）。實機錄影裁定（2026-10-24）：遊戲的閃爍是每系統一個固定點
-  // 重複出現（抖動 ±5-20px），舊實作乘 fullNet 散佈 ±86-274px＝寬了 10-50 倍。
-  // 尺寸仍乘 fullNet（48px 星已驗證）——兩者不對稱是遊戲的可觀測行為。
+  // 發射位置：shape type 5（Box）→ 盒內均勻隨機（m_Scale 為盒尺寸，同尺寸規則
+  // ＝編輯單位）。曾誤改為 netScale×M2E 的「緊簇盒」——判別實驗（我們的 app
+  // starOk=0 純 spine 錄 30s 掃描）證實 A/B/C 緊簇重複是 spine light_effect
+  // 槽位脈衝（粒子全關照樣出現），非粒子行為；粒子的事件在遊戲 39 筆裡是
+  // 分散單發（寬盒）——2026-10-24 回退。
   let ox = 0, oy = 0;
   if (d.shape && d.shape.type === 5) {
-    const boxScale = (d.netScale ?? 1) * PARTICLE_M2E;
-    ox = (sys.rng() - 0.5) * (d.shape.scale[0] || 0) * boxScale;
-    oy = (sys.rng() - 0.5) * (d.shape.scale[1] || 0) * boxScale;
+    ox = (sys.rng() - 0.5) * (d.shape.scale[0] || 0) * sizeScale;
+    oy = (sys.rng() - 0.5) * (d.shape.scale[1] || 0) * sizeScale;
   }
   sp.position.set(ox, -oy);
   const life = mmcAt(d.startLifetime, 0, sys.rng);
