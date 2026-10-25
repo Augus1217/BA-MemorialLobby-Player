@@ -10801,6 +10801,13 @@ let particleTickerFn = null;
 // 單位是 spine 編輯單位（.skel 原始座標，fitScene charScale=vw/2800 證實未套 0.01）
 // →米制 ×100＝編輯單位。
 const PARTICLE_M2E = 100;
+// Local 模式粒子的尺寸/發射盒額外乘數——僅作用於已校準的結構家族
+// （scalingMode=1 且 netScale=0.01 且 selfScale=1，即 Hanako 式「FX 0.01 鏈下
+// own=1」的 boke）。官方文件語意（×自身 scale）與遊戲實況矛盾：遊戲 boke 為
+// ~130-200px 大軟圓，×1 算出 0.1-0.3px。校準：同徑向剖面法對拍，遊戲 144px vs
+// 我們 psLocal=450 時 162px → 450×144/162 ≈ 400（2026-10-25；詳見記憶 ⑯）。
+// 跨廳鏈結構不統一（startSize 與 fullNet 無反比關係），其他結構不套。
+const PSLOCAL_DEFAULT = 400;
 
 // 材質 path_id → 貼圖資產名（assets/particles/{lobbyKey}/<name>.png）。
 // 貼圖抽自遊戲共用特效材質的 _MainTex；對應關係以材質 dump 為準。
@@ -11159,7 +11166,17 @@ function spawnParticle(sys) {
   sp.blendMode = 'add';
   // 尺寸/發射範圍縮放：scalingMode 0=Hierarchy（乘全鏈 netScale）1=Local（只乘 GO
   // 自身 scale，不吃 FX 層 0.01）；結果為 Unity 世界單位＝pixi 編輯單位（不再乘 M2E）。
-  const sizeScale = d.scalingMode === 1 ? (d.selfScale ?? 1) : (d.fullNet ?? 1);
+  // PSLOCAL=<mult>：Local 模式的額外乘數。2026-10-25 實證：官方文件語意（×自身
+  // scale=1）算出 Hanako boke 0.1-0.3px，但遊戲 idle 的 boke 是 ~130-200px 大軟圓
+  // （右緣/上緣兩處位置+貼圖形狀吻合；DoF idle 權重=0 已排除；粒子中心離容器
+  // 119px 也證明發射盒同步被放大）＝UNRESOLVED#2（native 乘法時機）的實證反例。
+  // 校準：同徑向剖面法對拍，遊戲 144px vs 我們 psLocal=450 時 162px → 400。
+  // 套用範圍＝已校準的結構家族（scalingMode=1 且 netScale=0.01 且 selfScale=1，
+  // 即「FX 0.01 鏈下 own=1」的 boke——跨廳鏈結構不統一（startSize 與 fullNet 無
+  // 反比關係，全域乘數假設已否證），其他結構等各自遊戲證據再校準。
+  const PSLOCAL = Number(/(?:[&?#])psLocal=([\d.]+)/.exec(location.search + location.hash)?.[1]) || PSLOCAL_DEFAULT;
+  const localCal = d.scalingMode === 1 && Math.abs((d.netScale ?? 1) - 0.01) < 1e-4 && Math.abs((d.selfScale ?? 1) - 1) < 1e-4;
+  const sizeScale = (d.scalingMode === 1 ? (d.selfScale ?? 1) : (d.fullNet ?? 1)) * (localCal ? PSLOCAL : 1);
   // 發射位置：shape type 5（Box）→ 盒內均勻隨機（m_Scale 為盒尺寸，同尺寸規則
   // ＝編輯單位）。曾誤改為 netScale×M2E 的「緊簇盒」——判別實驗（我們的 app
   // starOk=0 純 spine 錄 30s 掃描）證實 A/B/C 緊簇重複是 spine light_effect
