@@ -10944,6 +10944,27 @@ function gradRgbAt(grad, t, fallback) {
   }
   return ks[ks.length-1].rgb;
 }
+// colorOverLifetime 的 MinMaxGradient 語意（state 3=TwoGradients）：每顆粒子以出生時
+// 固定的隨數 u 在 min/max 兩條梯度間插值（ParticleSystemStructs.cs Evaluate：
+// Lerp(min.Evaluate(t), max.Evaluate(t), rnd)）。boke 的 max＝雙閃爍、min＝單長閃＋回光；
+// dust 的 max＝單閃、min＝三連閃——per-particle 插值＝遊戲的有機明滅（2026-10-25 修：
+// 舊版只讀 max＝全部粒子同一節奏的機械感）。
+function colAlphaAt(col, t, u) {
+  if (!col || col.mode === 'scalar' || col.mode === 'constant') return 1;
+  if (col.mode === 'two-gradients' && col.min) {
+    const mn = gradAlphaAt(col.min, t), mx = gradAlphaAt(col.max, t);
+    return mn + (mx - mn) * u;
+  }
+  return gradAlphaAt(col.max, t);
+}
+function colRgbAt(col, t, u, fallback) {
+  if (!col || col.mode === 'scalar' || col.mode === 'constant') return fallback;
+  if (col.mode === 'two-gradients' && col.min) {
+    const mn = gradRgbAt(col.min, t, fallback), mx = gradRgbAt(col.max, t, fallback);
+    return [0,1,2].map((j) => mn[j] + (mx[j] - mn[j]) * u);
+  }
+  return gradRgbAt(col.max, t, fallback);
+}
 
 function teardownLobbyParticles() {
   if (particleTickerFn) { app.ticker.remove(particleTickerFn); particleTickerFn = null; }
@@ -11152,8 +11173,8 @@ function tickLobbyParticles(dt) {
       const sizeOL = d.sizeOverLifetime?.length ? mmcAt({mode:'curve', keys:d.sizeOverLifetime}, t, sys.rng) : 1;
       // 目標編輯單位寬＝baseSize×sizeOL；sprite scale＝目標寬/貼圖像素寬
       p.sp.scale.set((p.baseSize * sizeOL) / (p.sp.texture?.width || 128));
-      const a = p.baseAlpha * gradAlphaAt(d.colorOverLifetime?.max, t) * (d.colorOverLifetime?.mode === 'curve' ? 1 : 1);
-      const rgb = gradRgbAt(d.colorOverLifetime?.max, t, p.rgb);
+      const a = p.baseAlpha * colAlphaAt(d.colorOverLifetime, t, p.gradU);
+      const rgb = colRgbAt(d.colorOverLifetime, t, p.gradU, p.rgb);
       p.sp.alpha = Math.max(0, Math.min(1, a));
       p.sp.tint = rgbTint(rgb);
     }
@@ -11198,7 +11219,8 @@ function spawnParticle(sys) {
   // 速度：box 形狀發射方向＝+Z（朝相機）；本層無 VelocityModule、gravity 全 0，
   // z 向運動在 2D 正視圖無 x/y 投影 → 靜態。舊 vy=speed×0.2 為無出處猜測值，
   // 移除（2026-10-24 逐行審計）。
-  const p = { sp, age: 0, life: Math.max(0.05, life), baseSize: size, baseAlpha: 1, rgb: [1,1,1], x: ox, y: -oy, vx: 0, vy: 0 };
+  const p = { sp, age: 0, life: Math.max(0.05, life), baseSize: size, baseAlpha: 1, rgb: [1,1,1], x: ox, y: -oy, vx: 0, vy: 0,
+              gradU: sys.rng() };   // TwoGradients 插值用的 per-particle 隨數（出生時固定，Unity Evaluate 語意）
   if (d.startColor?.mode === 'two-constants') {
     const c = d.startColor, u = sys.rng();
     p.rgb = [0,1,2].map((j) => c.min[j] + (c.max[j] - c.min[j]) * u);
