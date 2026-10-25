@@ -11128,7 +11128,7 @@ function initLobbyParticles(lobbyKey) {
   // 略過——steady state 數秒內自然到達）。
   for (const sys of particleSystems) {
     const d = sys.def;
-    if (!d.prewarm || !(d.emissionRate > 0)) continue;
+    if (!d.prewarm || d.looping === false || !(d.emissionRate > 0)) continue;   // 非循環系統 Unity 不做 prewarm
     let life = 1;
     const sl = d.startLifetime;
     if (sl?.mode === 'scalar' || sl?.mode === 'constant') life = sl.v ?? 1;
