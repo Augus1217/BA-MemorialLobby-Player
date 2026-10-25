@@ -7128,6 +7128,10 @@ function ensurePostFilter() {
 }
 
 const POST_CONFIG = {};
+// lobby_post_components.json：夜車 Agent volumes.json 的後製元件資料真值
+// （LGG gain/gamma、panini active、CA intensity）。與 legacy lobby_post_config
+// 零重疊（legacy g 的廳 ↔ 非 identity LGG 的廳互斥，2026-10-25 檢查）＝並存不雙套。
+const POST_COMPONENTS = {};
 let POST_CONFIG_LOAD = null;
 function loadPostConfig() {
   if (POST_CONFIG_LOAD) return POST_CONFIG_LOAD;
@@ -7198,6 +7202,22 @@ window.__grabMean = () => {
   }
   return [Math.round(r/n), Math.round(g/n), Math.round(b/n)];
 };
+// 後製元件資料真值（LGG/panini；與 legacy cfg 並存——零重疊已驗證）
+const postComponentsFor = (lobby) => {
+  if (/(?:[&?#])lgg=0/.test(location.search + location.hash)) return null;   // 診斷開關：關閉 LGG/panini 資料層
+  const key = (lobby || '').toLowerCase();
+  if (POST_COMPONENTS[key]) return POST_COMPONENTS[key];
+  let b = key;
+  for (;;) {
+    let next = null;
+    for (const suf of ['_gl', '_home', '_teen', '_multi']) {
+      if (b.endsWith(suf) && b.length > suf.length) { next = b.slice(0, -suf.length); break; }
+    }
+    if (!next) return null;
+    if (POST_COMPONENTS[next]) return POST_COMPONENTS[next];
+    b = next;
+  }
+};
 const baPostCfgFor = (lobby) => {
   const key = (lobby || '').toLowerCase();
   if (POST_CONFIG[key]) return POST_CONFIG[key];
@@ -7251,6 +7271,10 @@ function applyPostGrade(lobby) {
       const lift = Number.isNaN(HDR_POST.liftOverride) ? (cfg.l || [0, 0, 0]) : [HDR_POST.liftOverride, HDR_POST.liftOverride, HDR_POST.liftOverride];
       const gam = Number.isNaN(HDR_POST.gamOverride) ? (cfg.gm || [1, 1, 1]) : [HDR_POST.gamOverride, HDR_POST.gamOverride, HDR_POST.gamOverride];
       const cf = cfg.cf || [1, 1, 1];
+      const pc = postComponentsFor(lobby);
+      if (pc?.lg) {
+        for (let i = 0; i < 3; i++) { gain[i] *= pc.lg.gain[i]; gam[i] *= pc.lg.gamma[i]; }
+      }
       setVec3InPlace(p.uGain, gain); setVec3InPlace(p.uLift, lift);
       setVec3InPlace(p.uGam, gam); setVec3InPlace(p.uCF, cf);
       p.uChain = 1; p.uExp = ex; p.uCon = con; p.uSat = sat; p.uTone = HDR_POST.tm;
@@ -7267,11 +7291,17 @@ function applyPostGrade(lobby) {
   u.uCon = HDR_POST.on ? 1 : (cfg.c ?? 1);
   u.uSat = HDR_POST.on ? 1 : (cfg.s ?? 1);
   u.uChroma = cfg.ch ?? 0;
-  u.uGain = HDR_POST.on ? [1, 1, 1] : (cfg.g || [1, 1, 1]);
+  const pc = postComponentsFor(lobby);
+  const lggGain = pc?.lg?.gain || [1, 1, 1], lggGam = pc?.lg?.gamma || [1, 1, 1];
+  u.uGain = HDR_POST.on ? [1, 1, 1] : (cfg.g || [1, 1, 1]).map((v, i) => v * lggGain[i]);
   u.uLift = HDR_POST.on ? [0, 0, 0] : (cfg.l || [0, 0, 0]);
-  u.uGam = HDR_POST.on ? [1, 1, 1] : (cfg.gm || [1, 1, 1]);
+  u.uGam = HDR_POST.on ? [1, 1, 1] : (cfg.gm || [1, 1, 1]).map((v, i) => v * lggGam[i]);
   u.uCF = HDR_POST.on ? [1, 1, 1] : (cfg.cf || [1, 1, 1]);
   u.uPanini = postPaniniParams(cfg);
+  {
+    const pc = postComponentsFor(lobby);
+    if (pc?.panini && !pc.panini.active) u.uPanini = postPaniniParams({});   // d=0＝線性投影恆等（xy 仍需視口半徑）
+  }
   baPostFilter.resources.baPostUniforms.update();
   syncFlashFilters();   // flashBlur（DOF）需與 baPostFilter 共存，統一走 sync
   return { lobby, mode: POST_MODE };
@@ -8755,7 +8785,7 @@ async function loadBootData() {
   const [camera, idx, transforms, icons, chat, touch, zones, schedule, voiceIdx,
          timelines, clipMix, clipGraph, spineMix, titleVoices, flash,
          bgmCsv, studentsCsv, subtitles, dialogTypes, postConfig, charProfiles, lobbyParticles,
-         pools] = await Promise.all([
+         pools, postComponents] = await Promise.all([
     settle(json('assets/data/lobby_camera_config.json')),
     settle(json('assets/data/lobby_index.json').catch(() => json('assets/lobby_index.json'))),
     settle(json('assets/data/lobby_transforms.json')),
@@ -8779,11 +8809,13 @@ async function loadBootData() {
     settle(json('assets/data/char_profiles.json')),
     settle(json('assets/data/lobby_particles.json')),
     settle(json('assets/data/lobby_spine_pools.json')),
+    settle(json('assets/data/lobby_post_components.json')),
   ]);
 
   if (camera?.MaxScale != null) CAMERA.maxScale = camera.MaxScale;
   if (camera?.Weight != null) CAMERA.weight = camera.Weight;
   if (idx) { LOBBY_INDEX = idx; ORDER = Object.keys(idx); }
+  if (postComponents) Object.assign(POST_COMPONENTS, postComponents);
   LOBBY_TRANSFORMS = transforms;
   STUDENT_ICONS = icons || {};
   CHAT_ANCHORS = chat || {};
@@ -9291,6 +9323,10 @@ async function init() {
       const lift = Number.isNaN(HDR_POST.liftOverride) ? (cfg.l || [0, 0, 0]) : [HDR_POST.liftOverride, HDR_POST.liftOverride, HDR_POST.liftOverride];
       const gam = Number.isNaN(HDR_POST.gamOverride) ? (cfg.gm || [1, 1, 1]) : [HDR_POST.gamOverride, HDR_POST.gamOverride, HDR_POST.gamOverride];
       const cf = cfg.cf || [1, 1, 1];
+      const pc = postComponentsFor(lobby);
+      if (pc?.lg) {
+        for (let i = 0; i < 3; i++) { gain[i] *= pc.lg.gain[i]; gam[i] *= pc.lg.gamma[i]; }
+      }
       setVec3InPlace(p.uGain, gain); setVec3InPlace(p.uLift, lift);
       setVec3InPlace(p.uGam, gam); setVec3InPlace(p.uCF, cf);
       p.uChain = 1; p.uExp = ex; p.uCon = con; p.uSat = sat; p.uTone = HDR_POST.tm;
@@ -11200,9 +11236,10 @@ function tickLobbyParticles(dt) {
     // ＝dust 快閃 3.3 倍（2026-10-25 用戶指認「dust 一直在各處閃爍，遊戲沒有」）。
     const sdt = dt * (d.simulationSpeed ?? 1);
     // looping=False＝一次性系統（audit #5）：播完 duration（模擬秒）停發；
-    // 已生粒子繼續老化至消失（Unity 語意）。
+    // 已生粒子繼續老化至消失（Unity 語意）。startDelay：延遲後才開始發射。
     sys.clock = (sys.clock || 0) + sdt;
-    const oneShotDone = d.looping === false && sys.clock > (d.duration ?? 5);
+    const delayed = sys.clock < (d.startDelay || 0);
+    const oneShotDone = delayed || (d.looping === false && sys.clock > (d.duration ?? 5) + (d.startDelay || 0));
     sys.emitT -= sdt;
     const rate = oneShotDone ? 0 : (d.emissionRate || 0);
     while (sys.emitT <= 0) {
