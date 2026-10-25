@@ -10833,7 +10833,10 @@ if (BA_DEBUG.probe && BA_DEBUG.probeBeam) {
 // local 累積（Unity 米制、與 spine ×0.01 後同空間），掛 spine child 繼承
 // 相機/縮放變換；y 以 spine child 實測方向（遊戲截圖對位校準）。
 let LOBBY_PARTICLES = {};   // lobbyKey -> { systems: [...] }
-let particleLayer = null;   // Spine 的 child；裝各系統的 Container
+let particleLayer = null;   // Spine 的 child；裝各系統的 Container（前景，z≥0）
+let particleBehind = null; // spine 的前一個 sibling；z<0 的系統（透明佇列 back-to-front：
+                           // 遊戲裡 z<0 的粒子排序在角色後→被角色蓋住。airi boke_R_3(4)
+                           // z=−0.9m 壓在 Airi 裙子上＝遊戲看不到的原因，2026-10-25）
 let particleSystems = [];   // { def, container, parts:[{sp, age, life, vx, vy, spin}], emitT }
 let particleTickerFn = null;
 // prefab 粒子資料是 Unity 米制（SkeletonData scale 0.01 後）；pixi spine 的 local
@@ -11028,6 +11031,7 @@ function colRgbAt(col, t, u, fallback) {
 
 function teardownLobbyParticles() {
   if (particleTickerFn) { app.ticker.remove(particleTickerFn); particleTickerFn = null; }
+  if (particleBehind) { try { particleBehind.destroy({ children: true }); } catch {} particleBehind = null; }
   if (particleLayer) { particleLayer.destroy({ children: true }); particleLayer = null; }
   particleSystems = [];
   destroyLobbyWater();
@@ -11111,6 +11115,14 @@ function initLobbyParticles(lobbyKey) {
   particleLayer.eventMode = 'none';
   particleLayer.label = 'lobbyParticles';
   spine.addChild(particleLayer);   // 繼承 spine 的相機/縮放變換（遊戲中粒子掛 SkeletonUtility root 下，同空間）
+  // 背景宿主：spine 的前一個 sibling（畫在角色之下、bg 之上），變換每幀同步 spine
+  if (spine.parent) {
+    particleBehind = new Container();
+    particleBehind.eventMode = 'none';
+    particleBehind.label = 'lobbyParticlesBehind';
+    spine.parent.addChild(particleBehind);
+    spine.parent.setChildIndex(particleBehind, spine.parent.getChildIndex(spine));
+  }
   // 骨骼跟隨（SkeletonUtility Follow 語意，2026-10-25 以 il2cpp+spine-unity 4.2 源碼定案）：
   // 大廳 350 顆 SkeletonUtilityBone 全部 mode=0(Follow)、無約束 → 只有 UpdateLocal 相位
   // 訂閱（SkeletonUtility.ResubscribeDependentEvents：無 Override/約束不訂 UpdateWorld）
@@ -11174,7 +11186,11 @@ function initLobbyParticles(lobbyKey) {
     }
     if (boneFollow.bone) container.position.set(bx0 - boneFollow.ref.x, by0 - boneFollow.ref.y);
     else container.position.set(bx0, by0);
-    particleLayer.addChild(container);
+    // 透明佇列 back-to-front：z<−0.05m 的系統排序在角色之後（被蓋住）；
+    // z≥0（含 z=0 同平面）照舊前景。hanako 全系統 z≈0→行為不變（迴歸安全）。
+    const zWorld = w3 ? (w3[2] || 0) : 0;
+    if (zWorld < -0.05 && particleBehind) particleBehind.addChild(container);
+    else particleLayer.addChild(container);
     particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, boneFollow, container, parts: [], emitT: 0, rng: Math.random, kz,
                            burstState: (sys.bursts || []).map((b) => ({ ...b, next: b.t, firedLoop: -1 })) });
   }
@@ -11231,6 +11247,13 @@ function tickLobbyParticles(dt) {
     particleLayer.position.set(b.worldX, b.worldY);
     particleLayer.rotation = Math.atan2(b.b, b.a) - ref.rot;
     particleLayer.scale.set(Math.hypot(b.a, b.b) / ref.sx, Math.hypot(b.c, b.d) / ref.sy);
+  }
+  if (particleBehind && particleLayer) {
+    // 複製「前景層的局部變換」（含 bone-follow）——behind 是 spine 的 sibling，
+    // 父變換同為 spine 的那套（layerRoot 內 spine 變換），子座標系因此與前景層一致
+    particleBehind.position.copyFrom(particleLayer.position);
+    particleBehind.scale.copyFrom(particleLayer.scale);
+    particleBehind.rotation = particleLayer.rotation;
   }
   for (const sys of particleSystems) {
     const d = sys.def;
