@@ -10909,14 +10909,14 @@ function frameTexture(sys, fi) {
 const particleTexCache = {};
 const particleTexUrl = {};   // key → URL（Assets.unload 用；釋放時需要原 URL）
 
-// Unity MinMaxCurve 常數取樣（支援 scalar / two-constants / curve with keys）
+// Unity MinMaxCurve 常數取樣（支援 scalar / two-constants / curve with keys /
+// two-curves——state 2：兩條曲線以隨數插值，Evaluate: Lerp(min,max,rnd)）
 function mmcAt(mm, t, rng) {
   if (!mm) return 1;
   if (mm.mode === 'scalar' || mm.mode === 'constant') return mm.v ?? 1;
   if (mm.mode === 'two-constants') return mm.min + (mm.max - mm.min) * rng();
-  if (mm.mode === 'curve') {
-    const k = mm.keys || [];
-    const s = mm.mul ?? 1;
+  const curveAt = (keys, s) => {
+    const k = keys || [];
     if (!k.length) return s;
     if (t <= k[0].t) return k[0].v * s;
     for (let i = 1; i < k.length; i++) {
@@ -10928,7 +10928,13 @@ function mmcAt(mm, t, rng) {
       }
     }
     return k[k.length-1].v * s;
+  };
+  if (mm.mode === 'two-curves') {
+    const s = mm.mul ?? 1;
+    const mn = curveAt(mm.min, 1), mx = curveAt(mm.max, 1);
+    return (mn + (mx - mn) * rng()) * s;
   }
+  if (mm.mode === 'curve') return curveAt(mm.keys, mm.mul ?? 1);
   return 1;
 }
 function gradAlphaAt(grad, t) {
@@ -11120,7 +11126,8 @@ function initLobbyParticles(lobbyKey) {
     if (boneFollow.bone) container.position.set(bx0 - boneFollow.ref.x, by0 - boneFollow.ref.y);
     else container.position.set(bx0, by0);
     particleLayer.addChild(container);
-    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, boneFollow, container, parts: [], emitT: 0, rng: Math.random });
+    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, boneFollow, container, parts: [], emitT: 0, rng: Math.random,
+                           burstState: (sys.bursts || []).map((b) => ({ ...b, next: b.t, firedLoop: -1 })) });
   }
   if (!particleSystems.length) { particleLayer.destroy(); particleLayer = null; log(`[particles] ${lobbyKey}: 全系統被濾`); return; }
   // prewarm（Unity looping+prewarm=True＝開場已播完一個迴圈）：近似＝穩態人口
@@ -11204,6 +11211,31 @@ function tickLobbyParticles(dt) {
       const live = sys.parts.length;
       if (live < (d.maxParticles || 1000)) spawnParticle(sys);
     }
+    // Bursts（爆發發射——3626 系統 58%，2026-10-25 第二輪挖）：cycles=0 無限重複
+    // （每 repeat 模擬秒一次；airi 櫻花/SUN_Flare 全靠此發射＝舊版一顆都不發）；
+    // cycles>=1 每個 loop 週期在 t 時發（looping），一次性系統只發首輪。
+    if (d.bursts && !oneShotDone) {
+      const cap = d.maxParticles || 1000;
+      const dur = d.duration ?? 5;
+      for (const bs of sys.burstState) {
+        if (bs.cycles === 0) {
+          let guard = 0;
+          while (sys.clock >= bs.next && guard++ < 64) {
+            const n = Math.round(mmcAt(bs.count, 0, sys.rng));
+            for (let i = 0; i < n && sys.parts.length < cap; i++) spawnParticle(sys);
+            bs.next += Math.max(bs.repeat || 0.01, 0.01);
+          }
+        } else {
+          const loopIdx = d.looping === false ? 0 : Math.floor(sys.clock / dur);
+          const tt = sys.clock - loopIdx * dur;
+          if (tt >= bs.t && bs.firedLoop !== loopIdx) {
+            bs.firedLoop = loopIdx;
+            const n = Math.round(mmcAt(bs.count, 0, sys.rng));
+            for (let i = 0; i < n && sys.parts.length < cap; i++) spawnParticle(sys);
+          }
+        }
+      }
+    }
     // 更新
     for (let i = sys.parts.length - 1; i >= 0; i--) {
       const p = sys.parts[i];
@@ -11213,6 +11245,8 @@ function tickLobbyParticles(dt) {
       // 運動：velocityOverLifetime 漂移（spawn 取樣，勻速近似）＋重力（audit #2/#7）。
       // GO 空間 y-up → pixi y 向下取負。
       if (p.grav) p.vy += p.grav * sdt;
+      if (p.fx) p.vx += p.fx * sdt;
+      if (p.fy) p.vy += p.fy * sdt;
       p.x += p.vx * sdt; p.y += p.vy * sdt;
       const sizeOL = d.sizeOverLifetime?.length ? mmcAt({mode:'curve', keys:d.sizeOverLifetime}, t, sys.rng) : 1;
       // UVModule 貼圖集幀（audit #1）：grid 依生命進度換幀（cycles 圈）。
@@ -11288,12 +11322,36 @@ function spawnParticle(sys) {
   // velocityOverLifetime（audit #2：2141 系統 x/y 非零——boke vy=-0.05 下沉、
   // airi 櫻花 vx=20 橫飛；舊版硬編 0。速度縮放同尺寸規則（×sizeScale→編輯單位）。
   // 重力（audit #7）：gravityModifier×9.81，GO 空間向下 → pixi vy 正向累加。
-  let vx = 0, vy = 0, grav = 0;
+  let vx = 0, vy = 0, grav = 0, fx = 0, fy = 0;
   if (d.velocityOL) {
     vx = mmcAt(d.velocityOL.x, 0, sys.rng) * velMul;
     vy = -mmcAt(d.velocityOL.y, 0, sys.rng) * velMul;
   }
   if (d.gravity) grav = d.gravity * 9.81 * velMul;
+  // ForceModule（564 系統非零——hanako Star fx=−0.5、atsuko fx=500）：常量力
+  // 近似（GO 空間 y-up；pixi vy 取負）。
+  if (d.forceOL) {
+    fx = mmcAt(d.forceOL.x, 0, sys.rng) * velMul;
+    fy = -mmcAt(d.forceOL.y, 0, sys.rng) * velMul;
+  }
+  // startSpeed 的 2D 投影（audit 尾項）：Box/Circle/Edge 發射方向＝+Z（正視無
+  // 投影）；Cone 系＝半角展開的徑向 XY（v_xy=speed·tan(half·u)）；Sphere＝
+  // 徑向投影。
+  {
+    const spd = mmcAt(d.startSpeed, 0, sys.rng);
+    if (spd > 1e-9) {
+      if (st === 4 || st === 8 || st === 9) {
+        const half = (sh.angle ?? 25) * Math.PI / 180;
+        const phi = sys.rng() * Math.PI * 2;
+        const m = spd * Math.tan(half * sys.rng()) * velMul;
+        vx += Math.cos(phi) * m; vy -= Math.sin(phi) * m;
+      } else if (st === 0 || st === 2) {
+        const phi = sys.rng() * Math.PI * 2;
+        const m = spd * Math.sqrt(sys.rng()) * velMul;
+        vx += Math.cos(phi) * m; vy -= Math.sin(phi) * m;
+      }
+    }
+  }
   // HDR _Color（audit #4）：均勻色（全庫慣例）改疊加繪製——舊版烘進 8-bit 貼圖
   // clip 在 1.0（dust ×4 變硬白點＋加法亮度剩 ×1）。k 拆 floor+frac 層，各層
   // alpha×權重，加法累加＝k×亮度且保留光暈衰減。非均勻色退回烘焙（罕見）。
@@ -11318,7 +11376,7 @@ function spawnParticle(sys) {
     return sp;
   }
   const p = { sp: layers[0].sp, layers, age: 0, life: Math.max(0.05, life), baseSize: size, baseAlpha: 1, rgb: [1,1,1],
-              x: ox, y: -oy, vx, vy, grav, rot0, frame: 0,
+              x: ox, y: -oy, vx, vy, grav, fx, fy, rot0, frame: 0,
               gradU: sys.rng() };   // TwoGradients/rotOL 插值用 per-particle 隨數（Unity Evaluate 語意）
   if (d.startColor?.mode === 'two-constants') {
     const c = d.startColor, u = sys.rng();
