@@ -11248,12 +11248,16 @@ function tickLobbyParticles(dt) {
     particleLayer.rotation = Math.atan2(b.b, b.a) - ref.rot;
     particleLayer.scale.set(Math.hypot(b.a, b.b) / ref.sx, Math.hypot(b.c, b.d) / ref.sy);
   }
-  if (particleBehind && particleLayer) {
-    // 複製「前景層的局部變換」（含 bone-follow）——behind 是 spine 的 sibling，
-    // 父變換同為 spine 的那套（layerRoot 內 spine 變換），子座標系因此與前景層一致
-    particleBehind.position.copyFrom(particleLayer.position);
-    particleBehind.scale.copyFrom(particleLayer.scale);
-    particleBehind.rotation = particleLayer.rotation;
+  if (particleBehind && particleLayer && spine) {
+    // 世界變換＝spine 變換 ∘ 前景層局部變換（含 bone-follow）。behind 是 spine 的
+    // sibling（父=layerRoot），必須把 spine 的 position/scale 一併組合進來——
+    // 舊版只複製局部變換＝漏掉 spine 的 0.6857 縮放與原點位移，背後層系統以
+    // 全尺寸渲染在錯誤位置（airi 頂部巨圓殘留，2026-10-25 抓包）。
+    particleBehind.position.set(
+      spine.x + particleLayer.x * spine.scale.x,
+      spine.y + particleLayer.y * spine.scale.y);
+    particleBehind.scale.set(spine.scale.x * particleLayer.scale.x, spine.scale.y * particleLayer.scale.y);
+    particleBehind.rotation = spine.rotation + particleLayer.rotation;
   }
   for (const sys of particleSystems) {
     const d = sys.def;
