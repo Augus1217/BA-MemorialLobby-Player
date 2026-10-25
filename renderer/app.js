@@ -11105,6 +11105,24 @@ function initLobbyParticles(lobbyKey) {
     particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, boneFollow, container, parts: [], emitT: 0, rng: Math.random });
   }
   if (!particleSystems.length) { particleLayer.destroy(); particleLayer = null; log(`[particles] ${lobbyKey}: 全系統被濾`); return; }
+  // prewarm（Unity looping+prewarm=True＝開場已播完一個迴圈）：近似＝穩態人口
+  // rate×平均壽命（上限 maxParticles），出生時間均勻撒在生命週期（貼圖未載入時
+  // 略過——steady state 數秒內自然到達）。
+  for (const sys of particleSystems) {
+    const d = sys.def;
+    if (!d.prewarm || !(d.emissionRate > 0)) continue;
+    let life = 1;
+    const sl = d.startLifetime;
+    if (sl?.mode === 'scalar' || sl?.mode === 'constant') life = sl.v ?? 1;
+    else if (sl?.mode === 'two-constants') life = (sl.min + sl.max) / 2;
+    const n = Math.min(d.maxParticles || 1000, Math.ceil(d.emissionRate * life));
+    for (let i = 0; i < n; i++) {
+      spawnParticle(sys);
+      const p = sys.parts[sys.parts.length - 1];
+      if (!p) break;
+      p.age = sys.rng() * p.life;
+    }
+  }
   log(`[particles] ${lobbyKey}: ${particleSystems.length} 系統（Star=${particleSystems.filter(p=>p.def.name.startsWith('Star')).length} boke=${particleSystems.filter(p=>p.def.name.startsWith('boke')).length} dust=${particleSystems.filter(p=>p.def.name.startsWith('dust')).length}）`);
   // 診斷：3.5s 後回報各系統活粒子數與樣本螢幕位置（定位座標/可見性問題用）
   setTimeout(() => {
@@ -11151,8 +11169,12 @@ function tickLobbyParticles(dt) {
       }
       continue;
     }
-    // 發射（Unity rateOverTime；無 prewarm，進場後自然累積）
-    sys.emitT -= dt;
+    // 發射（Unity rateOverTime；prewarm=True 的系統在 init 已預填滿編）。
+    // simulationSpeed：Unity 粒子模擬時鐘倍率——dust=0.3、Star_04=0.8、全庫分佈
+    // 0.01~5.0（2229 顆 0.5×、463 顆 0.15×）＝明滅節奏的資料真值；舊版恆用 1.0×
+    // ＝dust 快閃 3.3 倍（2026-10-25 用戶指認「dust 一直在各處閃爍，遊戲沒有」）。
+    const sdt = dt * (d.simulationSpeed ?? 1);
+    sys.emitT -= sdt;
     const rate = d.emissionRate || 0;
     while (sys.emitT <= 0) {
       sys.emitT += rate > 0 ? 1 / rate : Infinity;
@@ -11163,7 +11185,7 @@ function tickLobbyParticles(dt) {
     // 更新
     for (let i = sys.parts.length - 1; i >= 0; i--) {
       const p = sys.parts[i];
-      p.age += dt;
+      p.age += sdt;
       const t = p.age / p.life;
       if (t >= 1) { p.sp.destroy(); sys.parts.splice(i, 1); continue; }
       p.x += p.vx * dt; p.y += p.vy * dt;
