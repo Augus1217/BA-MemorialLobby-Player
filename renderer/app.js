@@ -1,7 +1,7 @@
 // CSP 不含 'unsafe-eval'：Pixi 8 預設用 new Function 產生 shader/UBO 同步程式碼，
 // 這裡改載入官方 polyfill 版（純 JS 實作），否則 WebGLRenderer 直接拒絕啟動。
 import 'pixi.js/unsafe-eval';
-import { Application, Assets, Texture, Sprite, MeshSimple, Container, BlurFilter, ColorMatrixFilter, Cache, UniformGroup, GlProgram, Filter, BufferImageSource, RenderTexture, Mesh, MeshGeometry, Shader, UPDATE_PRIORITY } from 'pixi.js';
+import { Application, Assets, Texture, Sprite, MeshSimple, Container, BlurFilter, ColorMatrixFilter, Cache, UniformGroup, GlProgram, Filter, BufferImageSource, RenderTexture, Mesh, MeshGeometry, Shader, UPDATE_PRIORITY, Rectangle } from 'pixi.js';
 import { Spine, ScaleTimeline, SpineTexture } from '@esotericsoftware/spine-pixi-v8';
 import { BatchableSpineSlot } from '@esotericsoftware/spine-pixi-v8/dist/BatchableSpineSlot.js';
 import { Vector2 } from '@esotericsoftware/spine-core';
@@ -10848,9 +10848,11 @@ function makePlaceholderTex(name) {
 }
 
 function particleTex(lobbyKey, texName, matColor) {
-  // DSFX/FX_SHADER_Additive_0 的 _Color HDR 倍率（dust ×4、Star_02 ×3.686…）
-  // 烘進貼圖：LDR 下乘倍率 clamp＝過曝核心＋壓縮光暈（加法合成的遊戲觀感）。
-  const cKey = matColor && (matColor[0] !== 1 || matColor[1] !== 1 || matColor[2] !== 1)
+  // DSFX/FX_SHADER_Additive_0 的 _Color HDR 倍率：**均勻色（r=g=b，全庫慣例）
+  // 不烘焙**——改由 spawnParticle 疊加繪製（audit #4：烘進 8-bit 會 clip 在 1.0，
+  // dust ×4 變硬白點＋加法亮度剩 ×1）。非均勻色才烘焙（罕見 fallback）。
+  const uniform = matColor && matColor[0] === matColor[1] && matColor[1] === matColor[2];
+  const cKey = (!uniform && matColor && (matColor[0] !== 1 || matColor[1] !== 1 || matColor[2] !== 1))
     ? `${texName}@${matColor.join(',')}` : texName;
   const key = `${lobbyKey}/${cKey}`;
   if (!particleTexCache[key]) {
@@ -10863,7 +10865,7 @@ function particleTex(lobbyKey, texName, matColor) {
     particleTexCache[key] = Assets.load(urls[0])
       .catch(() => Assets.load(urls[1]))
       .then((t) => {
-        if (!matColor || (matColor[0] === 1 && matColor[1] === 1 && matColor[2] === 1)) return t;
+        if (uniform || !matColor || (matColor[0] === 1 && matColor[1] === 1 && matColor[2] === 1)) return t;
         try {
           const cv = document.createElement('canvas');
           cv.width = t.width; cv.height = t.height;
@@ -10886,7 +10888,23 @@ function particleTex(lobbyKey, texName, matColor) {
     return null;   // 首幀未就緒，下一幀起用
   }
   const v = particleTexCache[key];
-  return (v && v.source) ? v : null;
+  return v && typeof v.then === 'function' ? null : v || null;
+}
+// UVModule 貼圖集幀貼圖（audit #1）：base 貼圖切 grid 幀（row-major）。
+const particleFrameTexCache = new Map();
+function frameTexture(sys, fi) {
+  const base = particleTex(sys.pKey, sys.texName, sys.def.matColor);
+  if (!base) return null;
+  const key = `${sys.pKey}/${sys.texName}@f${fi}`;
+  let ft = particleFrameTexCache.get(key);
+  if (!ft) {
+    const tx = sys.def.uvTiles[0], ty = sys.def.uvTiles[1];
+    const fw = base.width / tx, fh = base.height / ty;
+    const col = fi % tx, row = Math.floor(fi / tx);
+    ft = new Texture({ source: base.source, frame: new Rectangle(col * fw, row * fh, fw, fh) });
+    particleFrameTexCache.set(key, ft);
+  }
+  return ft;
 }
 const particleTexCache = {};
 const particleTexUrl = {};   // key → URL（Assets.unload 用；釋放時需要原 URL）
@@ -11164,7 +11182,7 @@ function tickLobbyParticles(dt) {
     // 證實遊戲 idle 無此層（2026-10-24）。離開 intro 清空已生成的粒子。
     if (sys.intro && introFlashTime() < 0) {
       if (sys.parts.length) {
-        for (const p of sys.parts) p.sp.destroy();
+        for (const p of sys.parts) destroyParts(p);
         sys.parts.length = 0;
       }
       continue;
@@ -11174,8 +11192,12 @@ function tickLobbyParticles(dt) {
     // 0.01~5.0（2229 顆 0.5×、463 顆 0.15×）＝明滅節奏的資料真值；舊版恆用 1.0×
     // ＝dust 快閃 3.3 倍（2026-10-25 用戶指認「dust 一直在各處閃爍，遊戲沒有」）。
     const sdt = dt * (d.simulationSpeed ?? 1);
+    // looping=False＝一次性系統（audit #5）：播完 duration（模擬秒）停發；
+    // 已生粒子繼續老化至消失（Unity 語意）。
+    sys.clock = (sys.clock || 0) + sdt;
+    const oneShotDone = d.looping === false && sys.clock > (d.duration ?? 5);
     sys.emitT -= sdt;
-    const rate = d.emissionRate || 0;
+    const rate = oneShotDone ? 0 : (d.emissionRate || 0);
     while (sys.emitT <= 0) {
       sys.emitT += rate > 0 ? 1 / rate : Infinity;
       if (rate <= 0) break;
@@ -11187,62 +11209,117 @@ function tickLobbyParticles(dt) {
       const p = sys.parts[i];
       p.age += sdt;
       const t = p.age / p.life;
-      if (t >= 1) { p.sp.destroy(); sys.parts.splice(i, 1); continue; }
-      p.x += p.vx * dt; p.y += p.vy * dt;
-      // 位置要每幀寫回 sprite：舊版只在生成時 set 一次，粒子全部黏在出生點
-      // （p.x/p.y 的漂移算了卻沒套用）。
-      p.sp.position.set(p.x, p.y);
+      if (t >= 1) { destroyParts(p); sys.parts.splice(i, 1); continue; }
+      // 運動：velocityOverLifetime 漂移（spawn 取樣，勻速近似）＋重力（audit #2/#7）。
+      // GO 空間 y-up → pixi y 向下取負。
+      if (p.grav) p.vy += p.grav * sdt;
+      p.x += p.vx * sdt; p.y += p.vy * sdt;
       const sizeOL = d.sizeOverLifetime?.length ? mmcAt({mode:'curve', keys:d.sizeOverLifetime}, t, sys.rng) : 1;
-      // 目標編輯單位寬＝baseSize×sizeOL；sprite scale＝目標寬/貼圖像素寬
-      p.sp.scale.set((p.baseSize * sizeOL) / (p.sp.texture?.width || 128));
+      // UVModule 貼圖集幀（audit #1）：grid 依生命進度換幀（cycles 圈）。
+      const uvN = d.uvTiles ? (d.uvTiles[0] * d.uvTiles[1]) : 0;
+      if (uvN > 1) {
+        const fi = Math.min(uvN - 1, Math.floor(t * (d.uvAnim?.cycles ?? 1) * uvN)) % uvN;
+        if (fi !== p.frame) {
+          p.frame = fi;
+          const ft = frameTexture(sys, fi);
+          if (ft) for (const L of p.layers) L.sp.texture = ft;
+        }
+      }
+      const rotOL = d.rotationOL ? rotOLAt(d.rotationOL, t, p.gradU) : 0;
       const a = p.baseAlpha * colAlphaAt(d.colorOverLifetime, t, p.gradU);
       const rgb = colRgbAt(d.colorOverLifetime, t, p.gradU, p.rgb);
-      p.sp.alpha = Math.max(0, Math.min(1, a));
-      p.sp.tint = rgbTint(rgb);
+      const tint = rgbTint(rgb);
+      const texW = p.layers[0].sp.texture?.width || 128;
+      const scale = (p.baseSize * sizeOL) / texW;
+      for (const L of p.layers) {
+        const sp = L.sp;
+        sp.position.set(p.x, p.y);
+        sp.scale.set(scale);
+        sp.rotation = -(p.rot0 + rotOL);
+        sp.alpha = Math.max(0, Math.min(1, a * L.w));
+        sp.tint = tint;
+      }
     }
   }
 }
 
 function spawnParticle(sys) {
   const d = sys.def;
-  let tex = particleTex(sys.pKey, sys.texName, d.matColor);
+  const tex = particleTex(sys.pKey, sys.texName, d.matColor);
   if (!tex) { sys.emitT = 0.25; return; }   // 貼圖載入中，稍後再發
-  const sp = new Sprite(tex);
-  sp.anchor.set(0.5);
-  sp.blendMode = 'add';
-  // 尺寸/發射範圍縮放：scalingMode 0=Hierarchy（乘全鏈 netScale）1=Local（只乘 GO
-  // 自身 scale，不吃 FX 層 0.01）；結果為 Unity 世界單位＝pixi 編輯單位（不再乘 M2E）。
-  // PSLOCAL=<mult>：Local 模式的額外乘數。2026-10-25 實證：官方文件語意（×自身
-  // scale=1）算出 Hanako boke 0.1-0.3px，但遊戲 idle 的 boke 是 ~130-200px 大軟圓
-  // （右緣/上緣兩處位置+貼圖形狀吻合；DoF idle 權重=0 已排除；粒子中心離容器
-  // 119px 也證明發射盒同步被放大）＝UNRESOLVED#2（native 乘法時機）的實證反例。
-  // 校準：同徑向剖面法對拍，遊戲 144px vs 我們 psLocal=450 時 162px → 400。
-  // 套用範圍＝已校準的結構家族（scalingMode=1 且 netScale=0.01 且 selfScale=1，
-  // 即「FX 0.01 鏈下 own=1」的 boke——跨廳鏈結構不統一（startSize 與 fullNet 無
-  // 反比關係，全域乘數假設已否證），其他結構等各自遊戲證據再校準。
+  // 尺寸/發射範圍縮放（scalingMode 三模式，Unity 語意見 game_semantics §1）：
+  // 0=Hierarchy（全鏈）→ size/shape/vel 全乘 fullNet；1=Local（只乘自身）→ 全乘
+  // selfScale（×PSLOCAL 校準家族）；**2=Shape（audit 後新修）→ 只縮放發射形狀
+  // （×selfScale），size 與 velocity 不縮放**——airi 花瓣（mode2）曾誤乘 fullNet
+  // =217：尺寸放大 217 倍＋雲寬 ±677px。PSLOCAL 詳見 PSLOCAL_DEFAULT 註。
   const PSLOCAL = Number(/(?:[&?#])psLocal=([\d.]+)/.exec(location.search + location.hash)?.[1]) || PSLOCAL_DEFAULT;
   const localCal = d.scalingMode === 1 && Math.abs((d.netScale ?? 1) - 0.01) < 1e-4 && Math.abs((d.selfScale ?? 1) - 1) < 1e-4;
-  const sizeScale = (d.scalingMode === 1 ? (d.selfScale ?? 1) : (d.fullNet ?? 1)) * (localCal ? PSLOCAL : 1);
-  // 發射位置：shape type 5（Box）→ 盒內均勻隨機（m_Scale 為盒尺寸，同尺寸規則
-  // ＝編輯單位）。曾誤改為 netScale×M2E 的「緊簇盒」——判別實驗（我們的 app
-  // starOk=0 純 spine 錄 30s 掃描）證實 A/B/C 緊簇重複是 spine light_effect
-  // 槽位脈衝（粒子全關照樣出現），非粒子行為；粒子的事件在遊戲 39 筆裡是
-  // 分散單發（寬盒）——2026-10-24 回退。
+  const lc = localCal ? PSLOCAL : 1;
+  const sizeMul = d.scalingMode === 1 ? (d.selfScale ?? 1) * lc : d.scalingMode === 2 ? 1 : (d.fullNet ?? 1);
+  const shapeMul = d.scalingMode === 0 ? (d.fullNet ?? 1) : (d.selfScale ?? 1) * lc;
+  const velMul = sizeMul;
+  const sizeScale = shapeMul;   // 下方發射取樣用（shape 空間）
+  // 發射位置：shape 各型取樣（audit #3——舊版只做 Box，Cone 1081/Circle 86/Edge 66
+  // 等非 Box 系統全落原點）。2D 正視圖等價：Cone 取底圓、Circle/Edge 取圓、
+  // Edge 取線段、Rectangle/BoxShell/BoxEdge 併 Box；Mesh/Donut 罕見型退原點。
+  const sh = d.shape || {};
+  const st = sh.type ?? 5;
+  const rng = sys.rng;
   let ox = 0, oy = 0;
-  if (d.shape && d.shape.type === 5) {
-    ox = (sys.rng() - 0.5) * (d.shape.scale[0] || 0) * sizeScale;
-    oy = (sys.rng() - 0.5) * (d.shape.scale[1] || 0) * sizeScale;
+  const rr = (sh.radius ?? 1) * sizeScale;
+  if (st === 5 || st === 15 || st === 16 || st === 18) {
+    ox = (rng() - 0.5) * (sh.scale?.[0] || 0) * sizeScale;
+    oy = (rng() - 0.5) * (sh.scale?.[1] || 0) * sizeScale;
+  } else if (st === 10 || st === 11 || st === 0 || st === 2 || st === 4 || st === 8 || st === 9) {
+    const a2 = rng() * Math.PI * 2;
+    const rad = (st === 11 ? rr : rr * Math.sqrt(rng()));
+    ox = Math.cos(a2) * rad; oy = Math.sin(a2) * rad;
+  } else if (st === 12) {
+    ox = (rng() * 2 - 1) * rr; oy = 0;
   }
-  sp.position.set(ox, -oy);
+  // shape 局部偏移（audit #8）＋z 旋轉（34 系統）
+  const spx = (sh.pos?.[0] || 0) * sizeScale, spy = (sh.pos?.[1] || 0) * sizeScale;
+  ox += spx; oy += spy;
+  const rz = (sh.rotZ || 0) * Math.PI / 180;
+  if (rz) { const c = Math.cos(rz), s2 = Math.sin(rz); const nx = ox * c - oy * s2, ny = ox * s2 + oy * c; ox = nx; oy = ny; }
   const life = mmcAt(d.startLifetime, 0, sys.rng);
-  const size = mmcAt(d.startSize, 0, sys.rng) * sizeScale;
-  // startRotation：Unity CCW 正、pixi CW 正 → 取負（dust 為 0~2π 隨機）
-  sp.rotation = -mmcAt(d.startRotation, 0, sys.rng);
-  // 速度：box 形狀發射方向＝+Z（朝相機）；本層無 VelocityModule、gravity 全 0，
-  // z 向運動在 2D 正視圖無 x/y 投影 → 靜態。舊 vy=speed×0.2 為無出處猜測值，
-  // 移除（2026-10-24 逐行審計）。
-  const p = { sp, age: 0, life: Math.max(0.05, life), baseSize: size, baseAlpha: 1, rgb: [1,1,1], x: ox, y: -oy, vx: 0, vy: 0,
-              gradU: sys.rng() };   // TwoGradients 插值用的 per-particle 隨數（出生時固定，Unity Evaluate 語意）
+  const size = mmcAt(d.startSize, 0, sys.rng) * sizeMul;
+  const rot0 = mmcAt(d.startRotation, 0, sys.rng);
+  // velocityOverLifetime（audit #2：2141 系統 x/y 非零——boke vy=-0.05 下沉、
+  // airi 櫻花 vx=20 橫飛；舊版硬編 0。速度縮放同尺寸規則（×sizeScale→編輯單位）。
+  // 重力（audit #7）：gravityModifier×9.81，GO 空間向下 → pixi vy 正向累加。
+  let vx = 0, vy = 0, grav = 0;
+  if (d.velocityOL) {
+    vx = mmcAt(d.velocityOL.x, 0, sys.rng) * velMul;
+    vy = -mmcAt(d.velocityOL.y, 0, sys.rng) * velMul;
+  }
+  if (d.gravity) grav = d.gravity * 9.81 * velMul;
+  // HDR _Color（audit #4）：均勻色（全庫慣例）改疊加繪製——舊版烘進 8-bit 貼圖
+  // clip 在 1.0（dust ×4 變硬白點＋加法亮度剩 ×1）。k 拆 floor+frac 層，各層
+  // alpha×權重，加法累加＝k×亮度且保留光暈衰減。非均勻色退回烘焙（罕見）。
+  const mc = d.matColor;
+  const k = (mc && mc[0] === mc[1] && mc[1] === mc[2] && mc[0] > 0) ? mc[0] : 1;
+  const nFull = Math.max(1, Math.floor(k + 1e-6));
+  const frac = Math.max(0, k - nFull);
+  // UVModule 幀貼圖（audit #1）
+  const uvN = d.uvTiles ? (d.uvTiles[0] * d.uvTiles[1]) : 0;
+  const tex0 = uvN > 1 ? (frameTexture(sys, 0) || tex) : tex;
+  const layers = [];
+  for (let i = 0; i < nFull; i++) layers.push({ sp: makeLayerSprite(tex0), w: 1 });
+  if (frac > 0.02) layers.push({ sp: makeLayerSprite(tex0), w: frac });
+  if (!layers.length) layers.push({ sp: makeLayerSprite(tex0), w: 1 });
+  function makeLayerSprite(t0) {
+    const sp = new Sprite(t0);
+    sp.anchor.set(0.5);
+    sp.blendMode = 'add';
+    sp.position.set(ox, -oy);
+    sp.rotation = -rot0;
+    sys.container.addChild(sp);
+    return sp;
+  }
+  const p = { sp: layers[0].sp, layers, age: 0, life: Math.max(0.05, life), baseSize: size, baseAlpha: 1, rgb: [1,1,1],
+              x: ox, y: -oy, vx, vy, grav, rot0, frame: 0,
+              gradU: sys.rng() };   // TwoGradients/rotOL 插值用 per-particle 隨數（Unity Evaluate 語意）
   if (d.startColor?.mode === 'two-constants') {
     const c = d.startColor, u = sys.rng();
     p.rgb = [0,1,2].map((j) => c.min[j] + (c.max[j] - c.min[j]) * u);
@@ -11250,9 +11327,20 @@ function spawnParticle(sys) {
   } else if (d.startColor?.mode === 'constant') {
     p.rgb = d.startColor.rgba.slice(0, 3); p.baseAlpha = d.startColor.rgba[3];
   }
-  sp.tint = rgbTint(p.rgb);
-  sys.container.addChild(sp);
+  const tint = rgbTint(p.rgb);
+  for (const L of layers) { L.sp.tint = tint; L.sp.alpha = p.baseAlpha * L.w; }
   sys.parts.push(p);
+}
+function destroyParts(p) {
+  for (const L of p.layers) L.sp.destroy();
+}
+// rotationOverLifetime：僅 dump state 0/3（scalar/two-constants）；state 3 以
+// 出生時 gradU 插值（常量自旋近似）。
+function rotOLAt(mm, t, u) {
+  if (!mm) return 0;
+  if (mm.mode === 'scalar' || mm.mode === 'constant') return (mm.v ?? 0) * t;
+  if (mm.mode === 'two-constants') return (mm.min + (mm.max - mm.min) * u) * t;
+  return 0;
 }
 
 // ---- 大廳水面波光層（waterMesh）-------------------------------------------
