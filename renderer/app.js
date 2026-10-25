@@ -1,3 +1,6 @@
+// CSP 不含 'unsafe-eval'：Pixi 8 預設用 new Function 產生 shader/UBO 同步程式碼，
+// 這裡改載入官方 polyfill 版（純 JS 實作），否則 WebGLRenderer 直接拒絕啟動。
+import 'pixi.js/unsafe-eval';
 import { Application, Assets, Texture, Sprite, MeshSimple, Container, BlurFilter, ColorMatrixFilter, Cache, UniformGroup, GlProgram, Filter, BufferImageSource, RenderTexture, Mesh, MeshGeometry, Shader, UPDATE_PRIORITY } from 'pixi.js';
 import { Spine, ScaleTimeline, SpineTexture } from '@esotericsoftware/spine-pixi-v8';
 import { BatchableSpineSlot } from '@esotericsoftware/spine-pixi-v8/dist/BatchableSpineSlot.js';
