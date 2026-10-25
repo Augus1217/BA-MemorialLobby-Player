@@ -11146,6 +11146,7 @@ function initLobbyParticles(lobbyKey) {
   const starOk = /(?:[&?#])starOk=1/.test(location.hash + location.search);
   const PARTICLE_BLOCKED = /^Star_/;
   for (const sys of def.systems) {
+    if (sys.goActive === false) continue;   // GO active=False：遊戲 idle 不渲染（airi particle_Idle 族——2026-10-25 用戶截圖抓包）
     if (!sys.material || Number(sys.material.m_PathID) === 0) continue;   // FX/intro_fx 無材質引用（JSON 內 m_PathID 為字串）
     if (PARTICLE_BLOCKED.test(sys.name) && !starOk) continue;
     // 貼圖：sys.tex（2026-10-24 批次 dump，材質名＝common/ 檔名）→ 舊映射
