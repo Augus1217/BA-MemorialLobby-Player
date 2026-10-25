@@ -11159,11 +11159,23 @@ function initLobbyParticles(lobbyKey) {
     // 系統原點：dump world＝<X>_home 系 GO 鏈相對 SkeletonUtility root 的米制
     // 位置（程式化累積）→ 編輯單位；y 符號見 pFrame 註解。
     // 骨骼跟隨時 rebase：容器＝絕對位置−骨骼參考位置（layer 每幀補回骨骼 delta）。
-    const bx0 = sys.world[0] * PARTICLE_M2E, by0 = ySign * sys.world[1] * PARTICLE_M2E;
+    // 位置：world3d（3D 鏈累積，含 All_Layer/particle 的旋轉與非均勻縮放）
+    // 優先；透視 kz=D/(D−z)（D=120m=12000 spine px，fitScene 反解值）——z 朝相機
+    // 放大、遠離縮小（airi 櫻花樹 z=−248m＝遠景）。無 world3d 時退回 2D world。
+    const w3 = sys.world3d;
+    let bx0, by0, kz = 1;
+    if (w3) {
+      kz = 12000 / Math.max(500, 12000 - (w3[2] || 0) * PARTICLE_M2E);
+      bx0 = w3[0] * PARTICLE_M2E * kz;
+      by0 = -(w3[1]) * PARTICLE_M2E * kz;
+    } else {
+      bx0 = sys.world[0] * PARTICLE_M2E;
+      by0 = ySign * sys.world[1] * PARTICLE_M2E;
+    }
     if (boneFollow.bone) container.position.set(bx0 - boneFollow.ref.x, by0 - boneFollow.ref.y);
     else container.position.set(bx0, by0);
     particleLayer.addChild(container);
-    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, boneFollow, container, parts: [], emitT: 0, rng: Math.random,
+    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, boneFollow, container, parts: [], emitT: 0, rng: Math.random, kz,
                            burstState: (sys.bursts || []).map((b) => ({ ...b, next: b.t, firedLoop: -1 })) });
   }
   if (!particleSystems.length) { particleLayer.destroy(); particleLayer = null; log(`[particles] ${lobbyKey}: 全系統被濾`); return; }
@@ -11327,8 +11339,9 @@ function spawnParticle(sys) {
   const PSLOCAL = Number(/(?:[&?#])psLocal=([\d.]+)/.exec(location.search + location.hash)?.[1]) || PSLOCAL_DEFAULT;
   const localCal = d.scalingMode === 1 && Math.abs((d.netScale ?? 1) - 0.01) < 1e-4 && Math.abs((d.selfScale ?? 1) - 1) < 1e-4;
   const lc = localCal ? PSLOCAL : 1;
-  const sizeMul = d.scalingMode === 1 ? (d.selfScale ?? 1) * lc : d.scalingMode === 2 ? 1 : (d.fullNet ?? 1);
-  const shapeMul = d.scalingMode === 0 ? (d.fullNet ?? 1) : (d.selfScale ?? 1) * lc;
+  const kz = sys.kz ?? 1;   // 透視：z 朝相機放大（world3d，見 initLobbyParticles）
+  const sizeMul = (d.scalingMode === 1 ? (d.selfScale ?? 1) * lc : d.scalingMode === 2 ? 1 : (d.fullNet ?? 1)) * kz;
+  const shapeMul = (d.scalingMode === 0 ? (d.fullNet ?? 1) : (d.selfScale ?? 1) * lc) * kz;
   const velMul = sizeMul;
   const sizeScale = shapeMul;   // 下方發射取樣用（shape 空間）
   // 發射位置：shape 各型取樣（audit #3——舊版只做 Box，Cone 1081/Circle 86/Edge 66
