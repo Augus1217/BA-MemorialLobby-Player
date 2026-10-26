@@ -4921,6 +4921,8 @@ function syncSettingsEffectCks() {
   if (setClickFxStyle) setClickFxStyle.value = settingsStr('ba_clickfx_style', 'legacy');
   if (setJpOnlyCk) setJpOnlyCk.checked = settingsPref('ba_jpOnly', true);
   if (setStatsCk) setStatsCk.checked = statsEnabled();
+  const pck = document.getElementById('setParticlesCk');
+  if (pck) pck.checked = particlesFxEnabled();
 }
 
 // ---- 管理空間（已下載資源包檢視 + 刪除 + 完整性 + 孤兒／BGM 清理）----
@@ -5443,7 +5445,7 @@ function syncRotateHint() {
 }
 // ---- 設定／關於／管理空間分頁（共用視窗）----
 function switchSettingsTab(tab) {
-  for (const k of ['Main', 'Wall', 'Space', 'Rank', 'About']) {
+  for (const k of ['Main', 'Wall', 'Space', 'Rank', 'Exp', 'About']) {
     document.getElementById('setTab' + k).style.display = tab === k.toLowerCase() ? '' : 'none';
     document.getElementById('setTabBtn' + k)?.classList.toggle('on', tab === k.toLowerCase());
   }
@@ -9658,6 +9660,7 @@ async function init() {
   document.getElementById('setTabBtnMain')?.addEventListener('click', () => switchSettingsTab('main'));
   document.getElementById('setTabBtnSpace')?.addEventListener('click', () => switchSettingsTab('space'));
   document.getElementById('setTabBtnRank')?.addEventListener('click', () => switchSettingsTab('rank'));
+  document.getElementById('setTabBtnExp')?.addEventListener('click', () => switchSettingsTab('exp'));
   document.getElementById('setRankSegs')?.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -9853,6 +9856,16 @@ async function onSpaceVerify() {
   if (setClickFxStyle) setClickFxStyle.addEventListener('change', () => {
     try { localStorage.setItem('ba_clickfx_style', setClickFxStyle.value); } catch {}
     showToast(t('set.restartHint'));
+  });
+  // 實驗性：環境粒子（大廳特殊效果）——切換立即套用於目前大廳（免重啟）
+  const setParticlesCk = document.getElementById('setParticlesCk');
+  if (setParticlesCk) setParticlesCk.addEventListener('change', () => {
+    try { localStorage.setItem('ba_particles', setParticlesCk.checked ? '1' : '0'); } catch {}
+    if (currentLobby) {
+      if (setParticlesCk.checked) initLobbyParticles(currentLobby);
+      else teardownLobbyParticles();
+    }
+    log(`[particles] 特殊效果 ${setParticlesCk.checked ? '開啟' : '關閉'}（實驗性設定）`);
   });
   if (setJpOnlyCk) setJpOnlyCk.addEventListener('change', () => {
     try { localStorage.setItem('ba_jpOnly', setJpOnlyCk.checked ? '1' : '0'); } catch {}
@@ -10829,8 +10842,9 @@ if (BA_DEBUG.probe && BA_DEBUG.probeBeam) {
 // 遊戲大廳 = spine（場景+角色+水效靜態層）+ Unity ParticleSystem 層（來源
 // ui-uilobbyelement-_mxload-prefabs bundle 的 lobby prefab；Hanako 原始 15 個
 // ParticleSystem：Star_01-04 四芒星閃爍 ×7、boke 前景散景 ×4、dust 灰塵 ×2、
-// FX/intro_fx_3 無材質引用不重建。**Star 四芒星已依用戶裁定移除**（下方
-// PARTICLE_BLOCKED；assets/data 由 private pack 串流，不能只改資料檔）。參數由 bundle typetree dump，資料驅動：
+// FX/intro_fx_3 無材質引用不重建。Star 家族曾依用戶裁定封鎖、2026-10-26 核可
+// 解禁——現在與其他粒子統一由實驗性設定（ba_particles，預設關閉）管理。
+// 參數由 bundle typetree dump，資料驅動：
 // assets/data/lobby_particles.json[lobbyKey].systems[]。座標為 prefab 骨架
 // local 累積（Unity 米制、與 spine ×0.01 後同空間），掛 spine child 繼承
 // 相機/縮放變換；y 以 spine child 實測方向（遊戲截圖對位校準）。
@@ -11101,8 +11115,18 @@ window.__particleDebug = () => {
   return out;
 };
 
+// 實驗性設定：大廳環境粒子（特殊效果）總開關——預設關閉（2026-10-26 用戶
+// 核可上架設定分頁；Star 家族同日解禁，由本開關統一管理）。URL fx=1/0 可強制
+// 覆寫（probe/開發用）。
+function particlesFxEnabled() {
+  const m = /(?:[&?#])fx=([01])/.exec(location.hash + location.search);
+  if (m) return m[1] === '1';
+  return settingsPref('ba_particles', false);
+}
+
 function initLobbyParticles(lobbyKey) {
   teardownLobbyParticles();
+  if (!particlesFxEnabled()) { log(`[particles] ${lobbyKey}: 特殊效果未啟用（實驗性設定，預設關閉）`); return; }
   // variant 廳（*_teen/*_gl/*_multi）無自己的 prefab——粒子層與本體共用，
   // 後綴剝離 fallback（同 flashCurves/baPostCfgFor 慣例）。
   let def = LOBBY_PARTICLES?.[lobbyKey];
@@ -11164,13 +11188,11 @@ function initLobbyParticles(lobbyKey) {
   const ySign = PF === 'flip' ? 1 : -1;
   // 用戶裁定（2026-10-11）：四芒星閃爍（Star_01-04）移除——做在程式層而非改
   // lobby_particles.json（assets/data 由 private pack 串流，改資料檔會被同步
-  // 覆寫）。starOk=1 解除封鎖做視覺預覽（重建輪：座標鏈已程式化重算）。
-  const starOk = /(?:[&?#])starOk=1/.test(location.hash + location.search);
-  const PARTICLE_BLOCKED = /^Star_/;
+  // 覆寫）。Star 家族 2026-10-26 用戶核可解禁——與其他粒子統一由實驗性
+  // 開關（ba_particles）管理，不再個別封鎖。
   for (const sys of def.systems) {
     if (sys.goActive === false) continue;   // GO active=False：遊戲 idle 不渲染（airi particle_Idle 族——2026-10-25 用戶截圖抓包）
     if (!sys.material || Number(sys.material.m_PathID) === 0) continue;   // FX/intro_fx 無材質引用（JSON 內 m_PathID 為字串）
-    if (PARTICLE_BLOCKED.test(sys.name) && !starOk) continue;
     // 貼圖：sys.tex（2026-10-24 批次 dump，材質名＝common/ 檔名）→ 舊映射
     // PARTICLE_TEX_BY_MAT（per-lobby 舊檔）→ 跳過。
     const texName = sys.tex || PARTICLE_TEX_BY_MAT[String(sys.material.m_PathID)];

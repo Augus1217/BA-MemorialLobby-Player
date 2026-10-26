@@ -2,6 +2,10 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
+  <!-- CSP：index.html 的兩段 inline script 以 sha256 白名單放行，雜湊由
+       vite.config.js 的 inject-csp-hashes 在 dev/build 時填入。
+       直接開檔（不經 Vite）會留下佔位符，屬不支援的用法。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' file: __CSP_SCRIPT_SRC__; style-src 'self' 'unsafe-inline' file:; img-src 'self' file: app: data: blob: https://play.google.com https://toolbox.marketingtools.apple.com; media-src 'self' file: app: blob: data:; font-src 'self' file: app: data:; connect-src 'self' file: app: https://ba-assets.imlindora.workers.dev https://ba-assets.linaugus499.workers.dev https://ba-assets.cihaolin.workers.dev https://ba-assets.imdorami.workers.dev ws://127.0.0.1:5173 ws://localhost:5173; frame-src https://store.steampowered.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'" />
   <!-- viewport-fit=cover：讓 env(safe-area-inset-*) 生效（瀏海/home indicator）；
        touch-action 由 CSS 控制，不禁用縮放（無障礙考量） -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -952,6 +956,7 @@
       <button id="setTabBtnWall" data-i18n="set.wall.tab">桌布</button>
       <button id="setTabBtnSpace" data-i18n="set.space.title">管理空間</button>
       <button id="setTabBtnRank" data-i18n="set.rankTitle">人氣排行</button>
+      <button id="setTabBtnExp" data-i18n="set.exp.tab">實驗性</button>
       <button id="setTabBtnAbout" data-i18n="set.about">關於</button>
     </div>
 
@@ -1084,6 +1089,14 @@
         <button id="setRankJoin" class="btnTxt" data-i18n="set.rankJoin">去開啟</button>
       </div>
     </div>
+
+    <div id="setTabExp" style="display:none;">
+      <div class="set-section">
+        <div class="set-head" data-i18n="set.exp.head">實驗性功能</div>
+        <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setParticlesCk"> <span data-i18n="set.exp.fx">特殊效果（環境粒子）</span></label>
+        <div style="font-size: 14px; color:#c6d2f5; margin-top:2px; line-height:1.7;" data-i18n="set.exp.fxDesc">依遊戲資料重建的紀念大廳環境粒子（boke 光斑、塵埃、櫻花、星芒等）。仍在實驗階段，預設關閉；切換立即套用於目前大廳。</div>
+      </div>
+    </div><!-- /setTabExp -->
 
     <div id="setTabAbout" style="display:none;">
       <div style="font-size: 14px; color:#dbe4ff; line-height:2;" data-i18n="set.aboutDesc">BA Memorial Lobby 回憶大廳播放器。</div>
