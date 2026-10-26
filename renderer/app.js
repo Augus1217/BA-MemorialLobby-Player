@@ -11425,63 +11425,90 @@ function spawnParticle(sys) {
   const sizeMul = (d.scalingMode === 1 ? (d.selfScale ?? 1) * lc : d.scalingMode === 2 ? 1 : (d.fullNet ?? 1)) * kz;
   const shapeMul = (d.scalingMode === 0 ? (d.fullNet ?? 1) : (d.selfScale ?? 1) * lc) * kz;
   const velMul = sizeMul;
-  const sizeScale = shapeMul;   // 下方發射取樣用（shape 空間）
+  // GO→螢幕（pixi）空間變換（vAxes＝dump 端 GO 三軸的世界 xy 投影，2026-10-26）：
+  // mode0(Hierarchy) 用原始軸——長度積 s3×100≡fullNet（全庫 <X>_home ×100 補償
+  // 結構恆等式），配 kz 即現行 velMul 量綱；mode1/2 用正規化軸（純方向）配現行
+  // velMul（Local=×selfScale 的 native 語意不含鏈積）。修正：airi particle 鏈
+  // （−90°X 非均勻 (2.17,.005,2.17)）下 GO y=深度軸＝舊 2D 假設把深度速度畫成
+  // 向下漂——巨圓飄進畫面的真凶；hanako dust 的 66° 鏈旋轉、boke_L_2 的 23°
+  // 同步修正。fallback（無 vAxes 舊條目）＝恆等＝舊行為。
+  const VA = Array.isArray(d.vAxes) && d.vAxes.length === 3 ? d.vAxes : null;
+  let AXx = [1, 0], AXy = [0, 1], AXz = [0, 0];
+  let vScale = velMul, sScale = shapeMul;
+  if (VA) {
+    if (d.scalingMode === 0) {
+      AXx = [VA[0][0] * 100, VA[0][1] * 100];
+      AXy = [VA[1][0] * 100, VA[1][1] * 100];
+      AXz = [VA[2][0] * 100, VA[2][1] * 100];
+      vScale = sScale = kz;
+    } else {
+      const nrm = (a) => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
+      AXx = nrm(VA[0]); AXy = nrm(VA[1]); AXz = nrm(VA[2]);
+    }
+  }
+  // GO 空間向量 → pixi 位移/速度（編輯 y-up → pixi y-down 於此翻轉）
+  const goVec = (gx, gy, gz, sc) => [
+    (gx * AXx[0] + gy * AXy[0] + gz * AXz[0]) * sc,
+    -(gx * AXx[1] + gy * AXy[1] + gz * AXz[1]) * sc,
+  ];
   // 發射位置：shape 各型取樣（audit #3——舊版只做 Box，Cone 1081/Circle 86/Edge 66
-  // 等非 Box 系統全落原點）。2D 正視圖等價：Cone 取底圓、Circle/Edge 取圓、
-  // Edge 取線段、Rectangle/BoxShell/BoxEdge 併 Box；Mesh/Donut 罕見型退原點。
+  // 等非 Box 系統全落原點）。GO 空間 3D 取樣（box 三軸；circle/cone 平面徑向）
+  // 後經 goVec 投影——box 的 GO y 在空間鏈下常為深度（螢幕近零）、z 才是高度。
   const sh = d.shape || {};
   const st = sh.type ?? 5;
   const rng = sys.rng;
-  let ox = 0, oy = 0;
-  const rr = (sh.radius ?? 1) * sizeScale;
+  let gx0 = 0, gy0 = 0, gz0 = 0;
+  const rr = sh.radius ?? 1;
   if (st === 5 || st === 15 || st === 16 || st === 18) {
-    ox = (rng() - 0.5) * (sh.scale?.[0] || 0) * sizeScale;
-    oy = (rng() - 0.5) * (sh.scale?.[1] || 0) * sizeScale;
+    gx0 = (rng() - 0.5) * (sh.scale?.[0] || 0);
+    gy0 = (rng() - 0.5) * (sh.scale?.[1] || 0);
+    gz0 = (rng() - 0.5) * (sh.scale?.[2] || 0);
   } else if (st === 10 || st === 11 || st === 0 || st === 2 || st === 4 || st === 8 || st === 9) {
     const a2 = rng() * Math.PI * 2;
     const rad = (st === 11 ? rr : rr * Math.sqrt(rng()));
-    ox = Math.cos(a2) * rad; oy = Math.sin(a2) * rad;
+    gx0 = Math.cos(a2) * rad; gy0 = Math.sin(a2) * rad;
   } else if (st === 12) {
-    ox = (rng() * 2 - 1) * rr; oy = 0;
+    gx0 = (rng() * 2 - 1) * rr;
   }
-  // shape 局部偏移（audit #8）＋z 旋轉（34 系統）
-  const spx = (sh.pos?.[0] || 0) * sizeScale, spy = (sh.pos?.[1] || 0) * sizeScale;
-  ox += spx; oy += spy;
+  // shape 局部偏移（audit #8）＋z 旋轉（GO 空間 XY 平面內，34 系統）
+  gx0 += sh.pos?.[0] || 0; gy0 += sh.pos?.[1] || 0; gz0 += sh.pos?.[2] || 0;
   const rz = (sh.rotZ || 0) * Math.PI / 180;
-  if (rz) { const c = Math.cos(rz), s2 = Math.sin(rz); const nx = ox * c - oy * s2, ny = ox * s2 + oy * c; ox = nx; oy = ny; }
+  if (rz) { const c = Math.cos(rz), s2 = Math.sin(rz); const nx = gx0 * c - gy0 * s2, ny = gx0 * s2 + gy0 * c; gx0 = nx; gy0 = ny; }
+  const [ox, oy] = goVec(gx0, gy0, gz0, sScale);
   const life = mmcAt(d.startLifetime, 0, sys.rng);
   const size = mmcAt(d.startSize, 0, sys.rng) * sizeMul;
   const rot0 = mmcAt(d.startRotation, 0, sys.rng);
-  // velocityOverLifetime（audit #2：2141 系統 x/y 非零——boke vy=-0.05 下沉、
-  // airi 櫻花 vx=20 橫飛；舊版硬編 0。速度縮放同尺寸規則（×sizeScale→編輯單位）。
-  // 重力（audit #7）：gravityModifier×9.81，GO 空間向下 → pixi vy 正向累加。
+  // velocityOverLifetime（audit #2：2141 系統 x/y 非零；z 分量 2026-10-26 補抽）
+  // 與 ForceModule（564 系統非零——hanako Star fx=−0.5、atsuko fx=500）：GO 空間
+  // 三分量經 goVec 投影（空間鏈方向真值）。重力為世界空間向下（非 GO 空間），
+  // pixi vy 正向累加（量綱維持舊式 velMul 近似——已驗收系統零回歸）。
   let vx = 0, vy = 0, grav = 0, fx = 0, fy = 0;
   if (d.velocityOL) {
-    vx = mmcAt(d.velocityOL.x, 0, sys.rng) * velMul;
-    vy = -mmcAt(d.velocityOL.y, 0, sys.rng) * velMul;
+    [vx, vy] = goVec(mmcAt(d.velocityOL.x, 0, sys.rng), mmcAt(d.velocityOL.y, 0, sys.rng), mmcAt(d.velocityOL.z, 0, sys.rng), vScale);
   }
   if (d.gravity) grav = d.gravity * 9.81 * velMul;
-  // ForceModule（564 系統非零——hanako Star fx=−0.5、atsuko fx=500）：常量力
-  // 近似（GO 空間 y-up；pixi vy 取負）。
   if (d.forceOL) {
-    fx = mmcAt(d.forceOL.x, 0, sys.rng) * velMul;
-    fy = -mmcAt(d.forceOL.y, 0, sys.rng) * velMul;
+    [fx, fy] = goVec(mmcAt(d.forceOL.x, 0, sys.rng), mmcAt(d.forceOL.y, 0, sys.rng), mmcAt(d.forceOL.z, 0, sys.rng), vScale);
   }
-  // startSpeed 的 2D 投影（audit 尾項）：Box/Circle/Edge 發射方向＝+Z（正視無
-  // 投影）；Cone 系＝半角展開的徑向 XY（v_xy=speed·tan(half·u)）；Sphere＝
-  // 徑向投影。
+  // startSpeed 的 2D 投影（audit 尾項；2026-10-26 改經 goVec）：Box/Circle/Edge
+  // 發射方向＝+Z（正視無投影）；Cone 系＝半角展開的徑向；Sphere＝徑向投影。
   {
     const spd = mmcAt(d.startSpeed, 0, sys.rng);
     if (spd > 1e-9) {
+      let sx0 = 0, sy0 = 0;
       if (st === 4 || st === 8 || st === 9) {
         const half = (sh.angle ?? 25) * Math.PI / 180;
         const phi = sys.rng() * Math.PI * 2;
-        const m = spd * Math.tan(half * sys.rng()) * velMul;
-        vx += Math.cos(phi) * m; vy -= Math.sin(phi) * m;
+        const m = spd * Math.tan(half * sys.rng());
+        sx0 = Math.cos(phi) * m; sy0 = Math.sin(phi) * m;
       } else if (st === 0 || st === 2) {
         const phi = sys.rng() * Math.PI * 2;
-        const m = spd * Math.sqrt(sys.rng()) * velMul;
-        vx += Math.cos(phi) * m; vy -= Math.sin(phi) * m;
+        const m = spd * Math.sqrt(sys.rng());
+        sx0 = Math.cos(phi) * m; sy0 = Math.sin(phi) * m;
+      }
+      if (sx0 || sy0) {
+        const [dvx, dvy] = goVec(sx0, sy0, 0, vScale);
+        vx += dvx; vy += dvy;
       }
     }
   }
@@ -11509,7 +11536,7 @@ function spawnParticle(sys) {
     return sp;
   }
   const p = { sp: layers[0].sp, layers, age: 0, life: Math.max(0.05, life), baseSize: size, baseAlpha: 1, rgb: [1,1,1],
-              x: ox, y: -oy, vx, vy, grav, fx, fy, rot0, frame: 0,
+              x: ox, y: oy, vx, vy, grav, fx, fy, rot0, frame: 0,
               gradU: sys.rng() };   // TwoGradients/rotOL 插值用 per-particle 隨數（Unity Evaluate 語意）
   if (d.startColor?.mode === 'two-constants') {
     const c = d.startColor, u = sys.rng();
