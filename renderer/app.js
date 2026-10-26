@@ -8785,7 +8785,7 @@ async function loadBootData() {
   const [camera, idx, transforms, icons, chat, touch, zones, schedule, voiceIdx,
          timelines, clipMix, clipGraph, spineMix, titleVoices, flash,
          bgmCsv, studentsCsv, subtitles, dialogTypes, postConfig, charProfiles, lobbyParticles,
-         pools, postComponents] = await Promise.all([
+         pools, postComponents, activationWins] = await Promise.all([
     settle(json('assets/data/lobby_camera_config.json')),
     settle(json('assets/data/lobby_index.json').catch(() => json('assets/lobby_index.json'))),
     settle(json('assets/data/lobby_transforms.json')),
@@ -8810,6 +8810,7 @@ async function loadBootData() {
     settle(json('assets/data/lobby_particles.json')),
     settle(json('assets/data/lobby_spine_pools.json')),
     settle(json('assets/data/lobby_post_components.json')),
+    settle(json('assets/data/activation_windows.json')),
   ]);
 
   if (camera?.MaxScale != null) CAMERA.maxScale = camera.MaxScale;
@@ -8835,6 +8836,7 @@ async function loadBootData() {
   CHAR_PROFILES = charProfiles || null;
   if (postConfig) Object.assign(POST_CONFIG, postConfig);
   LOBBY_PARTICLES = lobbyParticles || {};
+  ACTIVATION_WINDOWS = activationWins || {};
 
   // BGM mapping（CSV → object）
   if (bgmCsv) {
@@ -10833,6 +10835,13 @@ if (BA_DEBUG.probe && BA_DEBUG.probeBeam) {
 // local 累積（Unity 米制、與 spine ×0.01 後同空間），掛 spine child 繼承
 // 相機/縮放變換；y 以 spine child 實測方向（遊戲截圖對位校準）。
 let LOBBY_PARTICLES = {};   // lobbyKey -> { systems: [...] }
+// activation 窗（activation_windows.json，derive_activation_windows.py 產出）：
+// lobbyKey -> { path_id -> [[t0,t1],…] }。t1=1e9 表開到 ∞；無條目=常駐。
+// 資料源＝Recorded m_IsActive 曲線（kayoko boke_start [0,4]／boke_ing [4,∞) 交叉）
+// ＋control track 開窗（hanako intro_fx_3 [0,4]）。t 以 intro flash 時鐘近似
+// （Glow 曲線與 Recorded 同一 director 時間軸）；flash 結束/skip 後 t=∞——
+// 「clip 末保持最後值」的遊戲語意（recorded 不回滾）。
+let ACTIVATION_WINDOWS = {};
 let particleLayer = null;   // Spine 的 child；裝各系統的 Container（前景，z≥0）
 let particleBehind = null; // spine 的前一個 sibling；z<0 的系統（透明佇列 back-to-front：
                            // 遊戲裡 z<0 的粒子排序在角色後→被角色蓋住。airi boke_R_3(4)
@@ -10843,12 +10852,13 @@ let particleTickerFn = null;
 // 單位是 spine 編輯單位（.skel 原始座標，fitScene charScale=vw/2800 證實未套 0.01）
 // →米制 ×100＝編輯單位。
 const PARTICLE_M2E = 100;
-// Local 模式粒子的尺寸/發射盒額外乘數——僅作用於已校準的結構家族
-// （scalingMode=1 且 netScale=0.01 且 selfScale=1，即 Hanako 式「FX 0.01 鏈下
-// own=1」的 boke）。官方文件語意（×自身 scale）與遊戲實況矛盾：遊戲 boke 為
-// ~130-200px 大軟圓，×1 算出 0.1-0.3px。校準：同徑向剖面法對拍，遊戲 144px vs
-// 我們 psLocal=450 時 162px → 450×144/162 ≈ 400（2026-10-25；詳見記憶 ⑯）。
-// 跨廳鏈結構不統一（startSize 與 fullNet 無反比關係），其他結構不套。
+// Local 模式粒子的尺寸/發射盒額外乘數＝400。語意已由夜班工單 2 以 libunity.so
+// 反彙編釘死（FORMULA.md 公式 1）：kLocal=×|自身 localScale|、kHierarchy=×|lossy|；
+// 大廳 prefab 之上存在場景父層縮放 S*=0.0025——kHierarchy 的 lossy 含 S* 自相消
+// （×100 不變）、kLocal 的自身 scale 不含（編輯px 係數=1/S*=400）。400 從「boke
+// 家族校準值」升格為全量 kLocal 規則（2026-10-26）：全庫 323 顆 kLocal 系統
+// selfScale 全=1、fullNet∈{1,0.01}——與舊啟發式（netScale==0.01 && selfScale==1）
+// 在現有庫等價（視覺零變化），但對未來新角色自動正確。
 const PSLOCAL_DEFAULT = 400;
 
 // 材質 path_id → 貼圖資產名（assets/particles/{lobbyKey}/<name>.png）。
@@ -11172,12 +11182,14 @@ function initLobbyParticles(lobbyKey) {
     // 位置（程式化累積）→ 編輯單位；y 符號見 pFrame 註解。
     // 骨骼跟隨時 rebase：容器＝絕對位置−骨骼參考位置（layer 每幀補回骨骼 delta）。
     // 位置：world3d（3D 鏈累積，含 All_Layer/particle 的旋轉與非均勻縮放）
-    // 優先；透視 kz=D/(D−z)（D=120m=12000 spine px，fitScene 反解值）——z 朝相機
-    // 放大、遠離縮小（airi 櫻花樹 z=−248m＝遠景）。無 world3d 時退回 2D world。
+    // 優先；透視 kz=D/(D−z)——z 朝相機放大、遠離縮小（airi 櫻花樹 z=−248m＝遠景）。
+    // D=21.8 世界單位＝8720 spine px：fov 10°＋1 spine px=0.0025 單位（S* 推導，
+    // 夜班工單 2 native/FORMULA.md 公式 1 副產物）取代舊 fitScene 擬合值 12000；
+    // hanako 全系統 z≈0（kz≤1.0013）→ 行為不變。無 world3d 時退回 2D world。
     const w3 = sys.world3d;
     let bx0, by0, kz = 1;
     if (w3) {
-      kz = 12000 / Math.max(500, 12000 - (w3[2] || 0) * PARTICLE_M2E);
+      kz = 8720 / Math.max(500, 8720 - (w3[2] || 0) * PARTICLE_M2E);
       bx0 = w3[0] * PARTICLE_M2E * kz;
       by0 = -(w3[1]) * PARTICLE_M2E * kz;
     } else {
@@ -11191,27 +11203,17 @@ function initLobbyParticles(lobbyKey) {
     const zWorld = w3 ? (w3[2] || 0) : 0;
     if (zWorld < -0.05 && particleBehind) particleBehind.addChild(container);
     else particleLayer.addChild(container);
-    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, boneFollow, container, parts: [], emitT: 0, rng: Math.random, kz,
+    // activation 窗（timeline m_IsActive/control track 真值；無條目=常駐）。
+    // 窗表 key＝小寫（dump 慣例，如 kayoko_home）。
+    const actWin = ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)] || null;
+    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, actWin, wasInWin: true, boneFollow, container, parts: [], emitT: 0, rng: Math.random, kz,
                            burstState: (sys.bursts || []).map((b) => ({ ...b, next: b.t, firedLoop: -1 })) });
   }
   if (!particleSystems.length) { particleLayer.destroy(); particleLayer = null; log(`[particles] ${lobbyKey}: 全系統被濾`); return; }
-  // prewarm（Unity looping+prewarm=True＝開場已播完一個迴圈）：近似＝穩態人口
-  // rate×平均壽命（上限 maxParticles），出生時間均勻撒在生命週期（貼圖未載入時
-  // 略過——steady state 數秒內自然到達）。
+  // prewarm 填充（見下方模組級 prewarmRefill）：init 只對 t=0 在窗內者填。
   for (const sys of particleSystems) {
-    const d = sys.def;
-    if (!d.prewarm || d.looping === false || !(d.emissionRate > 0)) continue;   // 非循環系統 Unity 不做 prewarm
-    let life = 1;
-    const sl = d.startLifetime;
-    if (sl?.mode === 'scalar' || sl?.mode === 'constant') life = sl.v ?? 1;
-    else if (sl?.mode === 'two-constants') life = (sl.min + sl.max) / 2;
-    const n = Math.min(d.maxParticles || 1000, Math.ceil(d.emissionRate * life));
-    for (let i = 0; i < n; i++) {
-      spawnParticle(sys);
-      const p = sys.parts[sys.parts.length - 1];
-      if (!p) break;
-      p.age = sys.rng() * p.life;
-    }
+    if (sys.actWin && !sys.actWin.some(([a, b]) => 0 >= a && 0 < b)) continue;
+    prewarmRefill(sys);
   }
   log(`[particles] ${lobbyKey}: ${particleSystems.length} 系統（Star=${particleSystems.filter(p=>p.def.name.startsWith('Star')).length} boke=${particleSystems.filter(p=>p.def.name.startsWith('boke')).length} dust=${particleSystems.filter(p=>p.def.name.startsWith('dust')).length}）`);
   // 診斷：3.5s 後回報各系統活粒子數與樣本螢幕位置（定位座標/可見性問題用）
@@ -11234,6 +11236,48 @@ function initLobbyParticles(lobbyKey) {
   };
   initLobbyWater(lobbyKey);
   app.ticker.add(particleTickerFn, null, UPDATE_PRIORITY.LOW);
+}
+
+// prewarm 填充（Unity looping+prewarm=True＝開場已播完一個迴圈）：近似＝穩態
+// 人口 rate×平均壽命（上限 maxParticles），出生時間均勻撒在生命週期。bursts 補
+// t=0 無限批殘留（native 公式 5＝夜班工單 2：prewarm 模擬一個 duration，cycles=0
+// burst 每 repeat 發一次含 t=0 → 穩態殘留=最後 ceil(life/repeat) 批共存；boke
+// 開場一波，舊版缺此）。模組級＝activation 窗開啟瞬間（tickLobbyParticles
+// gating 轉入）也要重填；貼圖未載入時略過——steady state 數秒內自然到達。
+function prewarmRefill(sys) {
+  const d = sys.def;
+  if (!d.prewarm || d.looping === false) return;   // 非循環系統 Unity 不做 prewarm
+  let life = 1;
+  const sl = d.startLifetime;
+  if (sl?.mode === 'scalar' || sl?.mode === 'constant') life = sl.v ?? 1;
+  else if (sl?.mode === 'two-constants') life = (sl.min + sl.max) / 2;
+  const cap = d.maxParticles || 1000;
+  if (d.emissionRate > 0) {
+    const n = Math.min(cap, Math.ceil(d.emissionRate * life));
+    for (let i = 0; i < n; i++) {
+      spawnParticle(sys);
+      const p = sys.parts[sys.parts.length - 1];
+      if (!p) break;
+      p.age = sys.rng() * p.life;
+    }
+  }
+  for (const bs of (d.bursts || [])) {
+    if (bs.cycles !== 0 || (bs.t ?? 0) > 0) continue;   // 僅 t=0 無限批（boke 實況）
+    const rep = Math.max(bs.repeat || 0.01, 0.01);
+    const nPer = Math.round(mmcAt(bs.count, 0, sys.rng));
+    const nB = Math.max(1, Math.ceil(life / rep));
+    const span = Math.min(life, nB * rep);
+    for (let i = 0; i < nB * nPer && sys.parts.length < cap; i++) {
+      spawnParticle(sys);
+      const p = sys.parts[sys.parts.length - 1];
+      if (!p) break;
+      p.age = sys.rng() * Math.min(p.life, span);
+    }
+    // t=0 那發已含在殘留：burst clock 跳到下一週期，避免首幀重發
+    for (const st of sys.burstState) {
+      if (st.cycles === 0 && (st.t ?? 0) <= 0) st.next = rep;
+    }
+  }
 }
 
 function tickLobbyParticles(dt) {
@@ -11261,14 +11305,25 @@ function tickLobbyParticles(dt) {
   }
   for (const sys of particleSystems) {
     const d = sys.def;
-    // intro 旗標系統（intro_fx 家族）只在開場期間渲染——實機錄影聚類比對
-    // 證實遊戲 idle 無此層（2026-10-24）。離開 intro 清空已生成的粒子。
-    if (sys.intro && introFlashTime() < 0) {
-      if (sys.parts.length) {
-        for (const p of sys.parts) destroyParts(p);
-        sys.parts.length = 0;
+    // activation 窗 gating（activation_windows.json＝timeline m_IsActive/control
+    // track 真值）：t=intro flash 時鐘（skip/結束後=∞——recorded 曲線「clip 末保持
+    // 最後值」語意，kayoko boke_ing [4,∞) 正是 idle 常開）。窗外清空；剛轉入窗內
+    // → prewarm 重填（GO 開啟瞬間＝已播一個 loop 的穩態）。舊 intro 旗標（dump
+    // 祖先 inactive 啟發式，2026-10-24 錄影聚類）保留為無窗條目的 fallback。
+    {
+      const ft = introFlashTime();
+      const t = ft >= 0 ? ft : Infinity;
+      const inWin = !sys.actWin || sys.actWin.some(([a, b]) => t >= a && t < b);
+      if (!inWin || (sys.intro && !sys.actWin && ft < 0)) {
+        if (sys.parts.length) {
+          for (const p of sys.parts) destroyParts(p);
+          sys.parts.length = 0;
+        }
+        sys.wasInWin = false;
+        continue;
       }
-      continue;
+      if (sys.actWin && !sys.wasInWin) prewarmRefill(sys);
+      sys.wasInWin = true;
     }
     // 發射（Unity rateOverTime；prewarm=True 的系統在 init 已預填滿編）。
     // simulationSpeed：Unity 粒子模擬時鐘倍率——dust=0.3、Star_04=0.8、全庫分佈
@@ -11358,14 +11413,14 @@ function spawnParticle(sys) {
   const d = sys.def;
   const tex = particleTex(sys.pKey, sys.texName, d.matColor);
   if (!tex) { sys.emitT = 0.25; return; }   // 貼圖載入中，稍後再發
-  // 尺寸/發射範圍縮放（scalingMode 三模式，Unity 語意見 game_semantics §1）：
-  // 0=Hierarchy（全鏈）→ size/shape/vel 全乘 fullNet；1=Local（只乘自身）→ 全乘
-  // selfScale（×PSLOCAL 校準家族）；**2=Shape（audit 後新修）→ 只縮放發射形狀
-  // （×selfScale），size 與 velocity 不縮放**——airi 花瓣（mode2）曾誤乘 fullNet
-  // =217：尺寸放大 217 倍＋雲寬 ±677px。PSLOCAL 詳見 PSLOCAL_DEFAULT 註。
+  // 尺寸/發射範圍縮放（scalingMode 三模式，native 語意＝libunity 0x94ceac 三路
+  // 分支，夜班工單 2 公式 1）：0=Hierarchy（×|lossy|）→ size/shape/vel 全乘
+  // fullNet（S* 自相消後=prefab 鏈積）；1=Local（×|自身 localScale|）→ 全乘
+  // selfScale×PSLOCAL（1/S*，見 PSLOCAL_DEFAULT 註）——全量規則，不再限家族；
+  // 2=Shape（尺寸寫死 1）→ 只縮放發射形狀（×selfScale）。airi 花瓣（mode2）曾誤乘
+  // fullNet=217：尺寸放大 217 倍＋雲寬 ±677px。
   const PSLOCAL = Number(/(?:[&?#])psLocal=([\d.]+)/.exec(location.search + location.hash)?.[1]) || PSLOCAL_DEFAULT;
-  const localCal = d.scalingMode === 1 && Math.abs((d.netScale ?? 1) - 0.01) < 1e-4 && Math.abs((d.selfScale ?? 1) - 1) < 1e-4;
-  const lc = localCal ? PSLOCAL : 1;
+  const lc = d.scalingMode === 1 ? PSLOCAL : 1;
   const kz = sys.kz ?? 1;   // 透視：z 朝相機放大（world3d，見 initLobbyParticles）
   const sizeMul = (d.scalingMode === 1 ? (d.selfScale ?? 1) * lc : d.scalingMode === 2 ? 1 : (d.fullNet ?? 1)) * kz;
   const shapeMul = (d.scalingMode === 0 ? (d.fullNet ?? 1) : (d.selfScale ?? 1) * lc) * kz;
