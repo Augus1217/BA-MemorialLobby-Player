@@ -1,5 +1,8 @@
 # Memory Index
-- [2026-10-31 大輪狀態](ba-session-20261031-state.md) — **壓縮前快照**：9 家族全接＋14 bug 修完＋發佈鏈三件＋bundle 依賴圖；**Player repo 混著 Qoder agent 的未完成 WIP（用戶要查）**；四個背景 agent 待回報（相機/軸模型、285 廳完整度、未實作 shader、貼圖完整性）
+- [2026-10-31 大輪狀態](ba-session-20261031-state.md) — **狀態快照**：9 家族全接＋14 bug 修完＋發佈鏈自動化＋bundle 依賴圖；**Qoder WIP 已審查並全部落地（安全硬化／GPL／electron 45）**；**release v2026.1031.0 已驗 PASS**；**夜班 10（16 題、464 行）已派出**
+- [工單 10 定稿範圍](ba-workorder10-scope.md) — **16 題、12 小時**（初版被使用者兩輪打回：先否決「影片主導」，再說「量還是客氣」）；T1 突破口＝`lobby_transforms.json` 每廳有 `pos[0,-962]`＋`scale 100`（962 正是寫死的 cameraTargetY）；含派工提示詞
+- [UI Kit v2：用遊戲貼圖當材質](ba-ui-theme-kit-v2.md) — 使用者「不要因為 UI 醜被扣分」；**v1 只換顏色、形狀仍是 CSS 模擬的卡片 → 看起來還是網頁**；v2 用四張遊戲 UI 貼圖＋BA 選單語彙；**貼圖名字會騙人（Popup_Image_Bg 是三角形、Btn_stroke 是加號）**；**CSS 相對路徑在打包版指錯 → 用 `assetUrl()` 設變數**；索引 966 張
+- [UI Kit v3：NGUI atlas 真 sprite](ba-ui-theme-kit-v3.md) — v2 被「還是不像」打回；v3 直接解析 **NGUI Common atlas（488 sprite 含 9-slice mBorder，top-origin）**＋**MemoryLobbyAni 908 個可讀 widget（遊戲自己的設定窗，尺寸/tint/字級直出）**；坑：**prolog 的 Common_Btn_BG 被相鄰 sprite 污染**（新版 atlas 才是好的）、**border-image 無法上色 → 資產端預乘遊戲 mColor tint**、**換皮要 reset 基礎層 clip-path**；CSS=NGUI×0.5；Player fc8ca1a／Assets 23930f2
 
 - [Unity 材質/粒子序列化陷阱](unity-material-particle-serialization-traps.md) — shader 名在 `m_ParsedForm.m_Name`；**`_Texture` tiling (0,0)＝換 shader 殘留（`m_InvalidKeywords`＋Standard 屬性表是線索，照傳會塌成單一 texel）**；粒子 `TEXCOORD3`=UV／`TEXCOORD4`=custom data；DSFX shader JSON 的 `programs[]` 變體與 `stage` 是字串
 - [序列化值≠執行期值：錄影裁決法](ba-serialization-vs-runtime-adjudication.md) — 資料與畫面矛盾時用錄影的空間＋時間特徵（固定閃爍／徑向剖面／加法符號）裁決，再把結論寫成顯式歸一化並引用錄影；同輪教訓：先量覆蓋率再改架構（4 硬編材質只涵蓋 390/4,784 顆）
@@ -11,8 +14,8 @@
 - [使用者只有三廳（範圍界定）](ba-user-lobbies-scope.md) — **Hanako／Kayoko／Yuuka 三廳 100% 是 Additive_0（32 顆），沒有 CD／fudge／trail／anchorRoll**；新接的 6 家族（317 顆）對他零收益；**粒子層預設關閉（設定→實驗性 或 URL `fx=1`），直接 `npm run dev` 看不到任何特效**；**側邊列表＝本地 lobby_index（30 廳，已裝 spine），277 廳的資料在 lobby_particles 但不是可載入清單 → dev 只看得到 30**；**使用者已要求「讓 dev 列全部」，串流零件（ensureLobby／runEnsureLobby／lobbies 表）都在，但本機兩個遠端入口 403／404 拿不到格式而卡住**；回歸基準＝console 的 `DSFX=13/15/4`
 - [BA 素材發佈鏈／dev 列表回歸](ba-asset-distribution.md) — **Assets repo 是私人（DMCA 風險）**；Worker **擋非瀏覽器 UA**（`curl -A Mozilla` 200／urllib 403；ACCESS_KEY 未啟用）；遠端 `lobbies` 295 廳但只有 `packs`；lobby_index 已修回 285 廳；**兩個出貨缺口已修：粒子貼圖進 core＋`build.files`、dump 與 CD 曲線進每週流程、CI 覆蓋檢查；另補 3 個只存在 Player 的 data 檔**
 - [掃描 JP bundle 的紀律（OOM 事故）](ba-heavy-scan-discipline.md) — **2026-10-31 我把使用者機器掃到 OOM、ZCode 被殺**：UnityPy 跨包掃描必須有界（索引／`--limit`／一次一包＋gc／`ulimit -v`）；**更正：m_Externals 雖被剝，依賴圖可用 `m_Dependencies`＋CAB 目錄重建（bundle_index.json），暴力掃描已廢除**；**/tmp 是 tmpfs＝RAM，探針 userData 已移到 `~/.cache/ba-probe`**
-- [挖的，不要猜的](ba-dug-not-guessed.md) — 使用者硬性偏好：每個數值／公式都要有出處（typetree→shader blob→native）；**vertex GLSL 就在同一個 shader blob 裡，不必反組譯**；挖不到的（fudge 排序權重、trail lifetime 單位）要單獨標成「超遊戲近似」
+- [挖的，不要猜的](ba-dug-not-guessed.md) — 使用者硬性偏好：每個數值／公式都要有出處（typetree→shader blob→native）；**影片只能當驗收夾具、不能當參數來源**（「不要治標不治本／不要透過影片微調再微調」）；**vertex GLSL 就在同一個 shader blob 裡，不必反組譯**；挖不到的（fudge 排序權重、trail lifetime 單位）要單獨標成「超遊戲近似」
 - [委派 agent 交付驗收](delegated-agent-delivery-audit.md) — 對帳要對工單產出檔名（夜班 7 的 B2/B3/B4/D2 跳號且 REPORT 沒提）；工單裡自己的猜測標「待證」並預期被翻案（AlphaBlend_Add 是 premultiplied-over、needs_backbuffer 全 NO）
 - [驗輸出不是驗狀態](ba-verify-output-not-state.md) — **探針只看 live 顆數／綁定數／console，漏掉「粒子活著但全隱形」的 P0**（uTint/uAlpha 沒進 Pixi 的 uniformStructures）；任何「看不看得到」的宣稱都要有 `extract.pixels` 亮像素探針（`tests/particle_pixels_probe_main.js`）
 - [發射率／activation 窗的靜默缺口](ba-emission-and-activation-gaps.md) — **87 顆（44 廳）從未發射**（`emissionRateOf` 讀錯欄位）＋prewarm 吞掉第一輪 burst＋貼圖重名後綴＋**activation 窗只涵蓋 175/277 廳，漏 37 顆 intro**；覆蓋率 99.63%
-- [遊戲大廳錄影：第一個粒子真值](ba-ground-truth-first-clip.md) — Hanako 1920×1046 30s；**idle 收斂後我們比遊戲大 1.11×**（眼距 117 vs 105）、色調幾乎一致；**intro 期量到 1.35× 是陷阱**；對拍工具 `lobby_gt_capture_main.js`
+- [遊戲大廳錄影：第一個粒子真值](ba-ground-truth-first-clip.md) — Hanako 1920×1046 30s；**idle 收斂後我們比遊戲大 1.11×**（眼距 117 vs 105）、色調幾乎一致；**intro 期量到 1.35× 是陷阱**；**時間變異圖法（up=p95−p50）分離特效層：平均亮度對、但 boke 區動態量 2–4×**；對拍工具 `lobby_gt_capture_main.js`＋`gt_std_compare.py`；**工單 10 改版後影片降級為驗收夾具（階段 B 的 T9），階段 A 純資料／native**

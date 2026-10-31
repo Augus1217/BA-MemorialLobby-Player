@@ -99,42 +99,26 @@ description: 2026-10-31 大輪狀態快照——粒子 9 家族 99.3%／14 bug �
 8-assertion 回歸測試、`scripts/verify_release_meta.py`（驗釋出的 tar，不是本機檔）。
 2026-10-31 已 dispatch 重建（run 41190674708）。細節見 [[ba-asset-distribution]]。
 
-## 夜班 10 已開單（2026-10-31 深夜，使用者允許 12 小時）
+## 夜班 10 已開單並派出（2026-10-31 深夜，12 小時）
 
-`~/BA-Agent-WorkOrder10.md`（312 行）——**這一班第一次有遊戲畫面真值**，目標從
-「挖資料」改成「量出差距→歸因→可驗證的修正」。10 題：
+`~/BA-Agent-WorkOrder10.md` 定稿 **464 行、16 題**（初版 10 題被使用者兩輪打回：
+先否決「影片主導」，再說「量還是客氣」）。其餘細節見 [[ba-workorder10-scope]]。
 
-| # | 題目 |
-|---|---|
-| T1 | Hanako boke 動態量是遊戲的 2–4 倍（native 追速度量綱／套用順序） |
-| T2 | 我們比遊戲大 1.11×（多剛體地標分離「全域 vs 角色」＋相機模型反解） |
-| T3 | `FX_Intro*`／`FX_0_00` 變體群組由什麼決定（502 顆的殘餘風險） |
-| T4 | 系統內逐粒子排序（先量化「不做誤差多大」） |
-| T5 | 粒子 vs 角色遮擋語意（365 顆 \|z\| 1–500） |
-| T6 | Additive_0 顏色/alpha 是否乘兩次（Hanako 13 顆全這族） |
-| T7 | 逐系統歸因的對拍工具（現在只能說「某區差 2 倍」） |
-| T8 | 全庫乾跑：10 秒內真的會生粒子（普查只驗「建立了」） |
-| T9 | `Star_*` 的 intro 窗與 idle 行為 |
-| T10 | 忠實度計分表（每列都要有數字） |
-
-工單把**已結案清單**（fudge 浮點深度、CD 時間、trail 單位、87 顆、502 顆查證、
-mesh 253/253）与**基準數字**（眼距 105.4 vs 117.3、四區域時間變異表）直接寫死，
-避免重查；並註明陷阱「Hanako 要等 60 秒 intro 收斂，22 秒量到 1.35× 是錯的」。
-產物只寫 `~/BA-Agent-Output10/`，三個 repo 零寫入，一次只跑一個 Electron。
+必做 T1／T2／T8／T9／T10；次優先 T3／T6／T7／T11／T15；
+延伸（允許 UNRESOLVED）T4／T5／T13／T14／T12／T16。
+工單把**已結案清單**與**基準數字**（眼距 105.4 vs 117.3、四區域時間變異表）寫死避免重查，
+並註明陷阱「Hanako 要等 60 秒 intro 收斂，22 秒量到 1.35× 是錯的」。
+**使用者已派出夜班**。
 
 ## 待辦
 
-1. **release 驗收**：等 run 41190674708 跑完（約 50–60 分）→
-   `python3 ~/BA-MemorialLobby-Assets/scripts/verify_release_meta.py` 應 PASS
-   （現在對 2026.1029.0 實測是 FAIL：缺 7 檔、覆蓋 0.4%）。
-2. **Player repo 尚未 push**（8 個 commit 在本地；Assets 已 push 到 main）。
-3. **未修（有理由）**：側欄 14 個 `CH####` 無名稱（無資料來源）；
+1. **夜班 10 回報後**：照 [[delegated-agent-delivery-audit]] 逐一對工單產出檔名驗收。
+2. **release v2026.1031.0 已驗過 PASS**（meta 45 檔、粒子 277 廳 5,335 系統、
+   `verify_release_meta.py` PASS；run 41190674708）。本機 dev 資產已同步到該版。
+3. **Player repo 累積 20+ commit 未 push**；Assets 已 push 到 main。
+4. **未修（有理由）**：側欄 14 個 `CH####` 無名稱 → 已列入工單 10 的 T12
+   （`MemoryLobbyDBSchema.json` 有 `LocalizeEtcId`，本地化表在 ExcelDB）；
    效能長期解 instancing（現況 draw call 489/幀可接受）。
-
-### 3. 未修（有理由）
-- 側欄 14 個 `CH####` 無名稱（無資料來源，需遊戲 ExcelDB 在地化表）。
-- `patchFragment` 的 sampler 精度已修（保留 mediump）。
-- 效能長期解：instancing（現況 draw call 上限 489/幀，可接受）。
 
 ## 關鍵檔案索引
 - 文件：`Player/docs/dsfx-shader-loader.md`（九輪完整記錄）、`particle-fidelity-round8.md`、
