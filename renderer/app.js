@@ -5518,7 +5518,7 @@ function renderWallLobbyList(current) {
   // 重名統計（造型標籤為空時才需要 keyhint）
   const nameCount = {};
   for (const key of ORDER) {
-    const d = (studentDisplay(studentForLobby(key)) || prettyName(key)).toLowerCase();
+    const d = (studentDisplay(studentForLobby(key)) || lobbyDisplayName(key, true) || prettyName(key)).toLowerCase();
     nameCount[d] = (nameCount[d] || 0) + 1;
   }
   if (!q) frag.appendChild(mkRow('', t('set.wall.followPlayer'), null));
@@ -5526,7 +5526,7 @@ function renderWallLobbyList(current) {
   for (const key of ORDER) {
     const info = lobbyGroupInfo(key);
     const rec = studentForLobby(key);
-    const disp = studentDisplay(rec) || prettyName(key);
+    const disp = studentDisplay(rec) || lobbyDisplayName(key, true) || prettyName(key);
     const label = disp + (info.labels.length ? ' · ' + info.labels.join(' ') : '');
     if (q && !(label.toLowerCase().includes(q) || key.toLowerCase().includes(q))) continue;
     const ico = STUDENT_ICONS[costumeIconKey(key) || info.core] || STUDENT_ICONS[info.core];
@@ -6291,6 +6291,12 @@ const LANG_MODES = [
 ];
 const LANG_SELF_NAME = { tw: '繁體中文', jp: '日本語', cn: '简体中文', en: 'English', kr: '한국어' };
 let STUDENTS = null;
+// 廳名（lobby_display_names.json）：官方 LocalizeEtcExcel 的
+// 「<角色>的紀念大廳」。students_data.csv 只涵蓋有學生檔的角色，CH#### 系列
+// （活動/限定廳）沒有學生列 → 以前側欄只能顯示代號。這份表用
+// MemoryLobbyDBSchema.LocalizeEtcId → LocalizeEtcExcel.Key 直接查官方名稱，
+// 176 廳（jp 176／tw 169，GL 表落後的 7 廳為 null）。出處：工單 11 T3。
+let LOBBY_NAMES = null;
 let langMode = null;
 try { langMode = localStorage.getItem('ba_lang') || 'tw'; } catch { langMode = 'tw'; }
 
@@ -6395,10 +6401,38 @@ function langLabel(mode) {
   return (LANG_MODES.find(l => l[0] === mode) || LANG_MODES[0])[1];
 }
 
+// 廳的官方名稱（LocalizeEtcExcel）。lobby_display_names.json 的鍵就是
+// lobby_index 的鍵（CH0060_home 等），查不到回 null 讓呼叫端退回代號。
+// cn（簡中）沒有官方表 → 退回繁中（BA 繁簡用字差異小於顯示代號的落差）。
+let _lobbyNamesLower = null, _lobbyNamesFor = null;
+function lobbyDisplayName(lobbyKey, short = false) {
+  if (!LOBBY_NAMES || !lobbyKey) return null;
+  // 鍵是 CH0060_home（混合大小寫），單獨 toLowerCase() 查不到 →
+  // 首次使用時建一張全小寫索引（176 筆，成本可忽略）。
+  if (_lobbyNamesFor !== LOBBY_NAMES) {
+    _lobbyNamesLower = new Map();
+    for (const [k, v] of Object.entries(LOBBY_NAMES)) _lobbyNamesLower.set(k.toLowerCase(), v);
+    _lobbyNamesFor = LOBBY_NAMES;
+  }
+  const rec = LOBBY_NAMES[lobbyKey] || _lobbyNamesLower.get(lobbyKey.toLowerCase());
+  if (!rec) return null;
+  const l = langMode === 'cn' ? 'tw' : langMode;
+  const full = rec[l] || rec.tw || rec.jp || null;
+  if (!full || !short) return full;
+  // 側欄/標題用短名：剝掉官方後綴（「…的紀念大廳」／「…のメモリアルロビー」／
+  // 「…'s Recollection Lobby」／「…의 메모리얼 로비」）。
+  const suf = [
+    '的紀念大廳', 'のメモリアルロビー', "'s Recollection Lobby", '’s Recollection Lobby',
+    '의 메모리얼 로비', '的回忆大厅',
+  ].find((s) => full.endsWith(s));
+  const cut = suf ? full.slice(0, -suf.length).trim() : full;
+  return cut || full;
+}
+
 function renderStudentName(lobbyKey) {
   const rec = studentForLobby(lobbyKey);
   const label = rec ? rec[langField(langMode)] : null;
-  charNameEl.textContent = label || prettyName(lobbyKey);
+  charNameEl.textContent = label || lobbyDisplayName(lobbyKey, true) || prettyName(lobbyKey);
 }
 
 // ---- 角色介紹面板（ⓘ btnInfo / #infoPanel）----
@@ -6859,7 +6893,7 @@ function buildSidebarGroups() {
     const mainChild = g.children.find(c => c.info.labels.length === 0) || g.children[0];
     const rec = studentForLobby(mainChild.key);
     g.rec = rec;
-    g.display = studentDisplay(rec) || prettyName(mainChild.key);
+    g.display = studentDisplay(rec) || lobbyDisplayName(mainChild.key, true) || prettyName(mainChild.key);
   }
   // 排序語系跟著 UI 語言：日文模式用漢字中文讀音排會像亂排
   return [...groups.values()].sort((a, b) => a.display.localeCompare(b.display, i18nTag(uiLang)));
@@ -8990,7 +9024,7 @@ async function loadBootData() {
   const [camera, idx, transforms, icons, chat, touch, zones, schedule, voiceIdx,
          timelines, clipMix, clipGraph, spineMix, titleVoices, flash,
          bgmCsv, studentsCsv, subtitles, dialogTypes, postConfig, charProfiles, lobbyParticles,
-         pools, postComponents, activationWins, postSlots, meshGeom] = await Promise.all([
+         pools, postComponents, activationWins, postSlots, meshGeom, lobbyNames] = await Promise.all([
     settle(json('assets/data/lobby_camera_config.json')),
     settle(json('assets/data/lobby_index.json').catch(() => json('assets/lobby_index.json'))),
     settle(json('assets/data/lobby_transforms.json')),
@@ -9018,6 +9052,7 @@ async function loadBootData() {
     settle(json('assets/data/activation_windows.json')),
     settle(json('assets/data/lobby_post_slots.json')),
     settle(json('assets/data/mesh_geom.json')),
+    settle(json('assets/data/lobby_display_names.json')),
   ]);
 
   if (camera?.MaxScale != null) CAMERA.maxScale = camera.MaxScale;
@@ -9053,6 +9088,7 @@ async function loadBootData() {
   if (postConfig) Object.assign(POST_CONFIG, postConfig);
   LOBBY_PARTICLES = lobbyParticles || {};
   ACTIVATION_WINDOWS = activationWins || {};
+  LOBBY_NAMES = lobbyNames || null;
 
   // BGM mapping（CSV → object）
   if (bgmCsv) {
