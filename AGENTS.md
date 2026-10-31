@@ -82,21 +82,21 @@ LOBBY=Hanako_home,Airi_home DISPLAY=:0 WAIT_S=60 ./node_modules/.bin/electron te
    大搜索可以派，但要有主執行緒兜底。
 9. 每個修正配一個可重跑的迴歸探針（`tests/`、`scripts/harness_*`），不要一輪目視就 commit。
 
-## 4. 目前狀態（2026-10-29）
+## 4. 目前狀態（2026-10-31）
 
-- **版本 0.5.0**；HEAD `e19fcf1`（設定「實驗性」分頁＋特殊效果開關，預設關閉）。
+- **版本 0.5.0**；HEAD 已推進到粒子 9 家族落地（見下）；設定「實驗性」分頁＋特殊效果
+  開關仍是預設關閉。
 - **渲染**：`mode=auto` 為預設（逐廳 plain/v2）；亮度企劃已結案（17 輪，見記憶）。
-- **特效（粒子/水面）＝實驗性（opt-in 預設關）**：第三輪（2026-10-27）**軸尺度模型已定案**
-  ——全庫幾何改 px 幀（1 單位 = 100/A px）、引擎移除 `PARTICLE_M2E`（×100）、`vAxes` 直接使用、
-  舊 axOk 閘門改為 `zSane` 單軸安全閥；560 顆 ×100 誤差歸零。驗證：`verify_axis_frame.py`
-  （277/277 廳、5335/5335 顆、不變量違反 0、鏈截斷 0、框架關係全在合法類別）＋
-  `verify_dump_parity.py`（非預期差異 0）＋探針 hanako 142／airi 77 px/s（與定案前 139/77
-  同級＝零回歸）＋單元測試 15/1（T11 既有紅燈，與粒子層無關）。第二輪的資料面修正
-  （`shape.radius/angle` 鍵名、orbital/radial/speedModifier、ClampVelocity、12 個程式 bug）
-  仍全部有效。**尚未 commit**（`renderer/app.js`、`tests/particles_probe_main.js`、`AGENTS.md`、
-  `docs/memory/`、`docs/particles-audit-2026-10-26.md`）。產品檔 83 顆無發射系統已查證為
-  **prefab 惰性殘留**（raw typetree 的 `subEmitters` 是 null 引用 `m_PathID=0`、timeline 無粒子軌）
-  ＝不是引擎漏作。
+- **粒子：9 個 DSFX 家族走真 shader，覆蓋 5,298/5,335＝99.3%**（Additive_0／
+  AlphaBlend_Add／AlphaBlend_0／Mask_0／Distort_0／Step_0／Step_Distort_0／
+  Distort_1a／Double_Distort_1a／Matcap_0）；軸尺度模型已定案（`vAxes`、px 幀）。
+  驗收工具：`tests/particle_pixels_probe_main.js`（**驗亮像素，不是驗 live 顆數**）、
+  `tests/app_boot_probe_main.js`（真 main.js＋sandbox＋CSP，dev/prod 雙路徑）。
+- **出貨**：粒子貼圖進 core 包、`build.files` 收 `assets/particles/**`；Assets 的
+  `check_lobby_coverage.py --min-ratio 0.8` 在封 meta 前擋「粒子資料只剩幾廳」；
+  `scripts/verify_release_meta.py` 驗**釋出的 tar**（不是本機檔）。
+- **產品檔 83 顆無發射系統已查證為 prefab 惰性殘留**（raw typetree 的 `subEmitters`
+  是 null 引用 `m_PathID=0`、timeline 無粒子軌）＝不是引擎漏作。
 - **第四輪（2026-10-27）模組補完（審計 §3.3）**：worldSpace 軸轉換（`wRot`＋`worldToLocal()`；
   2112 顆，只轉軸不轉量綱）、size3D 逐軸尺寸（174）、rotation3D \|cos\| 壓扁（203，`rot3d=0`）、
   alignToDirection／randomDirection／sphericalDirection／randomPosition（39/23/9/127）、
