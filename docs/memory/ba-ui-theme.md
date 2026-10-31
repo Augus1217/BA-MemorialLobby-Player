@@ -49,3 +49,25 @@ metadata:
 `#whiteflash`／`#fade`／`body` 背景色（與亮度企劃的 `0x1f1825` 耦合，屬渲染校準）。
 
 關聯：[[ba-memorial-lobby-brightness-quest]]、[[ba-fx-rebuild-ruling]]。
+
+## v2（2026-10-31）：直接用遊戲貼圖當材質（v1 只換顏色，看起來還是網頁）
+
+使用者回饋「還是不夠像」。v1 的問題：顏色對了，但形狀仍是 CSS 模擬的圓角深色卡片。
+
+v2 做法：把遊戲自己的 UI 貼圖當材質，並把版面換成 BA 的選單語彙。
+- 四張貼圖（全部出自 `uis-00_images-*-textures*.bundle`）：
+  `Common_Bg_Texture_Type01`（三角紋底）、`Image_AngleBtn_Deco`（斜帶）、
+  `Common_Gradient`（頂部打光）、`Img_Frame_Story`（圓角框）。
+- 已放進 Assets repo 的 `manual/ui/`（copy_assets.py 併進 `assets/ui/` 隨 core 包出貨）。
+- Player 端 `applyUiThemeTextures()` 用 `assetUrl()` 設 `--ba-tex-*`：
+  **CSS 相對路徑在打包版（file://）會指到 app 目錄，但貼圖在 userData → 必須走 app://**。
+- 版面：淺底＋三角紋＋左側青色豎條；主鈕青色漸層白字、次鈕白底鈷藍字；
+  分段鈕與分頁改平行四邊形（28° 語彙）；側欄改淺色清單、選取列青色斜切。
+- 面板內原本為深色主題寫死的淺色字（inline `color:#c6d2f5` 等與 `.spaceName` 類）
+  全部改成深藍墨，對比 ≥ 7:1。
+
+**UI 貼圖索引**：`~/.cache/ba-probe/ui_tex_index.json`（966 張，含所在 bundle）。
+注意 `Popup_Image_Bg` 其實是**三角形裝飾**、`Common_plus_Selectable_Btn_stroke` 是 **「+」圖示**，
+不是面板／按鈕底板——名字會騙人，用之前一定要先看圖。
+
+限制不變：prefab 排版尺寸與 m_Border 取不到 → 間距仍是 App 既有值、沒有 9-slice。
