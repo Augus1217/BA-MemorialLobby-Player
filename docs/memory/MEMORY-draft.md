@@ -15,3 +15,4 @@
 - [委派 agent 交付驗收](delegated-agent-delivery-audit.md) — 對帳要對工單產出檔名（夜班 7 的 B2/B3/B4/D2 跳號且 REPORT 沒提）；工單裡自己的猜測標「待證」並預期被翻案（AlphaBlend_Add 是 premultiplied-over、needs_backbuffer 全 NO）
 - [驗輸出不是驗狀態](ba-verify-output-not-state.md) — **探針只看 live 顆數／綁定數／console，漏掉「粒子活著但全隱形」的 P0**（uTint/uAlpha 沒進 Pixi 的 uniformStructures）；任何「看不看得到」的宣稱都要有 `extract.pixels` 亮像素探針（`tests/particle_pixels_probe_main.js`）
 - [發射率／activation 窗的靜默缺口](ba-emission-and-activation-gaps.md) — **87 顆（44 廳）從未發射**（`emissionRateOf` 讀錯欄位）＋prewarm 吞掉第一輪 burst＋貼圖重名後綴＋**activation 窗只涵蓋 175/277 廳，漏 37 顆 intro**；覆蓋率 99.63%
+- [遊戲大廳錄影：第一個粒子真值](ba-ground-truth-first-clip.md) — Hanako 1920×1046 30s；**idle 收斂後我們比遊戲大 1.11×**（眼距 117 vs 105）、色調幾乎一致；**intro 期量到 1.35× 是陷阱**；對拍工具 `lobby_gt_capture_main.js`
