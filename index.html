@@ -937,6 +937,281 @@
     /* ── 載入畫面：深藍底 + 青色轉圈（原本是紫色系） ── */
     #loading { color: var(--ba-surface); background: color-mix(in srgb, var(--ba-ink) 72%, transparent); }
     #loading .spin { border-color: color-mix(in srgb, var(--ba-surface) 20%, transparent); border-top-color: var(--ba-accent-2); }
+    /* ═══════════════════════════════════════════════════════════════════════
+       BA UI Kit v2（2026-10-31）
+       ───────────────────────────────────────────────────────────────────────
+       與前一代（只換顏色）的差別：**直接用遊戲自己的 UI 貼圖當材質**，
+       不是用 CSS 模擬色塊。貼圖來源 `uis-00_images-*-textures*.bundle`：
+         · tex_dots.png   = Common_Bg_Texture_Type01（三角形紋底，BA 選單的招牌底紋）
+         · angle_deco.png = Image_AngleBtn_Deco（斜帶裝飾，按鈕/標題帶用）
+         · grad.png       = Common_Gradient（白色漸層，面板頂部打光）
+         · frame_story.png= Img_Frame_Story（圓角框，HUD 圖示鈕的形狀依據）
+       版面語彙（全部可回指量測值）：
+         · 面板＝白底＋三角紋＋青色左側豎條標題（不是圓角深色卡片）
+         · 主鈕＝青色漸層＋白字；次鈕＝白底＋鈷藍字＋1px 藍框
+         · 選取＝青色底＋白色斜切右緣（Image_AngleBtn_Deco 的 28°）
+       文字顏色以 #33405f（遊戲深藍墨）為主，對比度 ≥ 7:1。
+       ═══════════════════════════════════════════════════════════════════════ */
+    :root {
+      --ba-panel-bg: linear-gradient(180deg, #ffffff 0%, #f2f6fd 46%, #e6eefb 100%);
+      --ba-panel-ink: #33405f;
+      --ba-panel-muted: #6d7c9e;
+      --ba-panel-line: #c3d2ec;
+      --ba-tex-dots: url("assets/ui/tex_dots.png");
+      --ba-tex-angle: url("assets/ui/angle_deco.png");
+      --ba-tex-grad: url("assets/ui/grad.png");
+    }
+
+    /* ── 面板：BA 選單視窗 ─────────────────────────────────────────────── */
+    #exportPanel, #settingsPanel {
+      background:
+        var(--ba-tex-grad) left top / 100% 90px no-repeat,
+        linear-gradient(180deg, rgba(255,255,255,.90), rgba(255,255,255,.94)),
+        var(--ba-tex-dots) left top / 190px auto repeat,
+        var(--ba-panel-bg);
+      border: 1px solid #ffffff;
+      border-radius: 10px;
+      box-shadow:
+        0 22px 64px rgba(8, 16, 40, .55),
+        0 0 0 1px rgba(60, 68, 102, .16),
+        inset 0 1px 0 #ffffff;
+      color: var(--ba-panel-ink);
+    }
+    /* 右上角斜帶裝飾（遊戲按鈕同款材質，低透明度當紋理） */
+    #exportPanel::before, #settingsPanel::before {
+      content: ''; position: absolute; right: 0; top: 0; width: 190px; height: 64px;
+      background: var(--ba-tex-angle) right top / auto 128px no-repeat;
+      opacity: .5; pointer-events: none; border-radius: 0 10px 0 0;
+    }
+    #exportPanel::after, #settingsPanel::after {
+      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+      background: linear-gradient(180deg, #38a9f0, #088ce4 40%, #6fc0f5);
+      border-radius: 10px 0 0 10px; pointer-events: none;
+    }
+    .panel-title {
+      color: var(--ba-panel-ink); font-weight: 700; letter-spacing: .10em;
+      font-size: 16px;
+    }
+    .panel-title::before { background: linear-gradient(90deg, #088ce4, rgba(8,140,228,0)); width: 26px; height: 3px; }
+    .panel-title::after { background: linear-gradient(90deg, rgba(60,68,102,.22), rgba(60,68,102,0)); height: 1px; }
+    #expChar { color: var(--ba-panel-muted); }
+    .panel-row .lbl { color: var(--ba-panel-muted); font-weight: 500; }
+    #settingsPanel .lbl, #exportPanel .lbl { color: var(--ba-panel-muted); }
+    #settingsPanel .set-head {
+      color: #0b6fbe; font-weight: 700; letter-spacing: .08em;
+      border-left: 3px solid #088ce4; padding-left: 8px;
+    }
+    #settingsPanel, #exportPanel { font-size: 14px; }
+
+    /* 面板內的輸入元件：白底＋藍框 */
+    #settingsPanel input[type="text"], #settingsPanel input[type="number"],
+    #settingsPanel select, #exportPanel input, #exportPanel select,
+    #expTalkSel, #expCustomRow input {
+      background: #ffffff; color: var(--ba-panel-ink);
+      border: 1px solid var(--ba-panel-line); border-radius: 6px;
+      box-shadow: inset 0 1px 2px rgba(60,68,102,.06);
+    }
+    #settingsPanel input:focus, #settingsPanel select:focus,
+    #exportPanel input:focus, #exportPanel select:focus,
+    #expTalkSel:focus { border-color: #088ce4; outline: 2px solid rgba(8,140,228,.18); }
+    #settingsPanel input::placeholder, #exportPanel input::placeholder { color: #9aa8c4; }
+    .ck { color: var(--ba-panel-ink); }
+    .ck input { accent-color: #088ce4; }
+
+    /* ── 按鈕：白底鈷藍字（次）／青色漸層白字（主） ─────────────────── */
+    .sbtn, .btnTxt {
+      background: linear-gradient(180deg, #ffffff, #e8f0fc);
+      color: #2f5da8; font-weight: 700; letter-spacing: .04em;
+      border: 1px solid #b9cdf0; border-radius: 7px;
+      box-shadow: 0 1px 0 #ffffff inset, 0 2px 6px rgba(30, 60, 120, .10);
+      transition: background .18s, box-shadow .18s, transform .12s;
+    }
+    .sbtn:hover, .btnTxt:hover {
+      background: linear-gradient(180deg, #ffffff, #d8e8fb);
+      border-color: #7fb4ea; color: #1d4c96;
+    }
+    .sbtn:active, .btnTxt:active { transform: translateY(1px); }
+    .sbtn.primary, .btnTxt.primary {
+      background: linear-gradient(180deg, #3fb0f2 0%, #088ce4 55%, #0673bd 100%);
+      border-color: #0a6cb0; color: #ffffff;
+      box-shadow: 0 1px 0 rgba(255,255,255,.55) inset, 0 4px 14px rgba(8,140,228,.35);
+      text-shadow: 0 1px 1px rgba(6, 60, 110, .35);
+    }
+    .sbtn.primary:hover, .btnTxt.primary:hover {
+      background: linear-gradient(180deg, #5cc0f7 0%, #189df0 55%, #0a80cc 100%);
+    }
+    .sbtn.danger {
+      background: linear-gradient(180deg, #ffffff, #ffe9e9);
+      border-color: #f0b4b4; color: #b3312f;
+    }
+    .sbtn.danger:hover { background: linear-gradient(180deg, #fff5f5, #ffdcdc); border-color: #e08b8b; }
+    .sbtn:disabled, .btnTxt:disabled { opacity: .5; }
+
+    /* 分段鈕（.segs）＝斜切小標籤 */
+    .segs button {
+      background: #ffffff; color: #3c5480; border: 1px solid var(--ba-panel-line);
+      border-radius: 4px; font-weight: 600;
+      clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+      padding-left: 13px; padding-right: 13px;
+    }
+    .segs button:hover { background: #eaf3ff; border-color: #8ec0ee; color: #1d4c96; }
+    .segs button.on {
+      background: linear-gradient(180deg, #3fb0f2, #088ce4); color: #fff; border-color: #0a6cb0;
+      box-shadow: 0 2px 10px rgba(8,140,228,.35);
+    }
+    .segs button.dis { opacity: .4; }
+
+    /* 分頁（設定視窗）：斜切 tab，選取＝青色底 */
+    .set-tabs { border-bottom: 1px solid var(--ba-panel-line); padding-bottom: 0; gap: 6px; }
+    .set-tabs button {
+      background: #eef4fd; color: #4a5f8a; border: 1px solid var(--ba-panel-line);
+      border-bottom: none; border-radius: 6px 6px 0 0; font-weight: 700;
+      clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%);
+      padding-left: 22px; padding-right: 22px; margin-bottom: -1px;
+    }
+    .set-tabs button:hover { background: #e2eefc; color: #1d4c96; }
+    .set-tabs button.on {
+      background: linear-gradient(180deg, #3fb0f2, #088ce4); color: #fff;
+      border-color: #0a6cb0; box-shadow: 0 -2px 10px rgba(8,140,228,.25);
+    }
+
+    /* ── 側欄：BA 學生清單（淺色） ─────────────────────────────────── */
+    #sidePanel {
+      background:
+        var(--ba-tex-dots) left top / 300px auto repeat,
+        linear-gradient(180deg, #ffffff 0%, #eef4fd 60%, #e3ecfa 100%);
+      border-right: 1px solid #ffffff;
+      box-shadow: 6px 0 30px rgba(10, 20, 50, .35), 1px 0 0 rgba(60,68,102,.14);
+      color: var(--ba-panel-ink);
+    }
+    #sidePanel .sb-head { border-bottom: 1px solid var(--ba-panel-line); }
+    #sbSearch {
+      background: #ffffff; color: var(--ba-panel-ink);
+      border: 1px solid var(--ba-panel-line); border-radius: 6px;
+      box-shadow: inset 0 1px 2px rgba(60,68,102,.06);
+    }
+    #sbSearch::placeholder { color: #9aa8c4; }
+    #sbSearch:focus { border-color: #088ce4; outline: 2px solid rgba(8,140,228,.18); }
+    #sbClose { color: #4a5f8a; background: #ffffff; border: 1px solid var(--ba-panel-line); }
+    #sbClose:hover { background: #eaf3ff; color: #1d4c96; }
+    .sb-item { color: #3c4a6b; border-radius: 5px; }
+    .sb-item:hover { background: rgba(8, 140, 228, .10); color: #14406f; }
+    .sb-item.is-active, .sb-item.on {
+      background: linear-gradient(90deg, #088ce4, #3fb0f2 72%, rgba(63,176,242,.15));
+      color: #ffffff; font-weight: 700;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    }
+    .sb-group-head { color: #7d8bab; }
+    .sb-pin { color: #8fa1c4; }
+    .sb-pin:hover { background: rgba(8,140,228,.14); color: #0b6fbe; }
+    .sb-pin.is-pin { color: #e2a600; }
+    #sbList::-webkit-scrollbar-thumb { background: #c3d2ec; }
+    #sbList::-webkit-scrollbar-thumb:hover { background: #a9bde0; }
+
+    /* 側欄底部控制列（深色殘留區塊改成同一個淺色語言） */
+    #sidePanel .ctl-row .lbl { color: #6d7c9e; }
+    #sidePanel .ctl-sep { background: var(--ba-panel-line); }
+
+
+    /* 面板內既有的 inline 淺色字（為深色主題寫的）→ 統一改成深藍墨 */
+    #settingsPanel [style*="color:#c6d2f5"],
+    #settingsPanel [style*="color:#e6ebff"],
+    #settingsPanel [style*="color:#9aa4e0"],
+    #settingsPanel [style*="color:#dbe4ff"],
+    #settingsPanel [style*="color:#a9b6e0"],
+    #settingsPanel [style*="color:#a9c4ff"],
+    #exportPanel [style*="color:#c6d2f5"],
+    #exportPanel [style*="color:#e6ebff"],
+    #exportPanel [style*="color:#9aa4e0"],
+    #exportPanel [style*="color:#dbe4ff"] { color: #5f6f92 !important; }
+    /* 設定面板內的深色 select（ClickFX 樣式、空間排序…） */
+    #settingsPanel select {
+      background: #ffffff !important; color: var(--ba-panel-ink) !important;
+      border: 1px solid var(--ba-panel-line) !important;
+    }
+    /* 下載進度條：淺底＋青色填滿 */
+    #settingsPanel progress, #settingsPanel .bar {
+      background: #dfe9f8 !important; border-color: #c3d2ec !important;
+    }
+
+
+    /* ── 側欄 v2 修正：清單列／底部控制列改淺色系 ─────────────────── */
+    .sb-item { color: #2f3d5c; }
+    .sb-item .sb-keyhint { color: #93a3c2; }
+    .sb-item.cur {
+      background: linear-gradient(90deg, #088ce4, #3fb0f2 72%, rgba(63,176,242,.12));
+      color: #ffffff; font-weight: 700;
+      clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    }
+    .sb-item.cur .sb-keyhint { color: rgba(255,255,255,.82); }
+    #sidePanel .ctl-btn {
+      background: linear-gradient(180deg, #ffffff, #e9f1fc);
+      border: 1px solid #c3d2ec; color: #2f5da8; border-radius: 6px;
+      clip-path: none; padding-left: 12px; padding-right: 12px;
+    }
+    #sidePanel .ctl-btn:hover { background: linear-gradient(180deg, #ffffff, #d8e8fb); border-color: #7fb4ea; color: #1d4c96; }
+    #sidePanel .ctl-btn.on {
+      background: linear-gradient(180deg, #3fb0f2, #088ce4); color: #fff; border-color: #0a6cb0;
+      box-shadow: 0 2px 10px rgba(8,140,228,.3);
+    }
+    #sidePanel .ctl-btn.off { opacity: .45; }
+    .panel-row .lbl { white-space: nowrap; }
+
+
+    /* ── 設定面板內的清單/摘要（原為深色主題寫死淺色字） ───────────── */
+    .spaceSummary { color: #5f6f92; }
+    #settingsPanel .spaceName { color: #2f3d5c; }
+    #settingsPanel .spaceMeta { color: #7d8bab; }
+    #settingsPanel .spaceGroupHead { color: #2f3d5c; }
+    #settingsPanel .spaceGroupHead .sg-sub { color: #7d8bab; }
+    #settingsPanel .spaceGroupHead .sg-arrow { color: #93a3c2; }
+    #settingsPanel .spaceGroup { border-color: #d5e0f2; background: rgba(255,255,255,.62); }
+    #settingsPanel .spaceGroupHead:hover { background: rgba(8,140,228,.07); }
+    #settingsPanel .spaceGroup .spaceRow:hover { background: rgba(8,140,228,.06); }
+    #settingsPanel .spaceDel, #settingsPanel .spaceDl { color: #4a5f8a; }
+    #settingsPanel .spaceDel:hover, #settingsPanel .spaceDl:hover { color: #0b6fbe; background: rgba(8,140,228,.12); }
+    #setSpaceList::-webkit-scrollbar-thumb, #settingsPanel::-webkit-scrollbar-thumb { background: #c3d2ec; }
+
+
+    /* ── 確認對話框：與面板同一套 BA 語言 ─────────────────────────── */
+    #skipConfirmBox, #appConfirmBox {
+      background:
+        var(--ba-tex-grad) left top / 100% 70px no-repeat,
+        linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.95)),
+        var(--ba-tex-dots) left top / 180px auto repeat,
+        var(--ba-panel-bg);
+      border: 1px solid #ffffff; border-radius: 10px 22px 10px 10px;
+      color: var(--ba-panel-ink);
+      box-shadow: 0 20px 56px rgba(8,16,40,.5), 0 0 0 1px rgba(60,68,102,.16);
+    }
+    #skipConfirmTitle, #appConfirmTitle { color: var(--ba-panel-ink); font-weight: 700; opacity: 1; }
+    #skipConfirmMsg, #appConfirmMsg { color: #5f6f92; opacity: 1; }
+    /* 面板右上角的斜切（Image_AngleBtn_Deco 的 28° 語彙） */
+    #exportPanel, #settingsPanel { border-radius: 10px 22px 10px 10px; }
+    #exportPanel::before, #settingsPanel::before { border-radius: 0 22px 0 0; }
+
+
+    /* 資源狀態的語意色：白底要改用深階，否則對比不足 */
+    #settingsPanel #setAssetsStatus { color: #5f6f92; }
+    #settingsPanel #setAssetsStatus .ok { color: #1f7a3f; }
+    #settingsPanel #setAssetsStatus .warn { color: #a8690a; }
+    #settingsPanel #setSpaceMsg { color: #5f6f92; }
+    #settingsPanel #setSpaceMsg.warn { color: #a8690a; }
+
+    /* ── HUD 圖示鈕：沿用深色（疊在大廳上不搶戲），形狀改用圓角方板 ── */
+    .btn {
+      background: rgba(28, 34, 58, .55);
+      border: 1px solid rgba(214, 226, 250, .38);
+      border-radius: 10px;
+      color: #f2f6ff;
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    }
+    .btn:hover {
+      background: rgba(8, 140, 228, .62);
+      border-color: rgba(190, 226, 255, .85);
+      box-shadow: 0 0 14px rgba(8, 140, 228, .45);
+    }
+
   </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).

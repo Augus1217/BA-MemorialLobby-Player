@@ -87,3 +87,52 @@ DISPLAY=:0 LOBBY=Hanako_home WAIT_S=40 ./node_modules/.bin/electron tests/ui_the
 
 2026-10-30 實測：面板像素取樣 `#3d4564`（＝token `#3c4466` ＋漸層誤差）、
 `npm run lint` 全綠、探針 0 console 錯誤。
+
+---
+
+## UI Kit v2（2026-10-31）：直接用遊戲貼圖當材質
+
+v1 只把顏色/角度換成量測值，形狀仍是 CSS 模擬的圓角深色卡片——**看起來還是網頁**。
+v2 改成「用遊戲自己的 UI 貼圖當材質」，並把版面語彙換成 BA 的選單樣式（淺底＋三角紋＋青色強調）。
+
+### 材質來源（全部可回指 bundle 與資產名）
+
+| CSS 變數 | 檔案 | 遊戲資產 | 用途 |
+|---|---|---|---|
+| `--ba-tex-dots` | `assets/ui/tex_dots.png` | `Common_Bg_Texture_Type01`（482×251） | 面板／側欄底紋（三角形圖樣） |
+| `--ba-tex-angle` | `assets/ui/angle_deco.png` | `Image_AngleBtn_Deco`（480×126） | 面板右上角斜帶裝飾 |
+| `--ba-tex-grad` | `assets/ui/grad.png` | `Common_Gradient`（300×16） | 面板頂部打光 |
+| `--ba-tex-frame` | `assets/ui/frame_story.png` | `Img_Frame_Story`（73×89） | 圓角框（HUD 圖示鈕形狀依據） |
+
+來源 bundle：`uis-00_images-*-textures*.bundle`（JP 2025-07-02 烘焙；索引 966 張 UI 貼圖
+見 `~/.cache/ba-probe/ui_tex_index.json`）。
+
+### 為什麼貼圖要由 JS 設變數、不寫死在 CSS
+
+CSS 的相對路徑在**打包版（file://）**會指到 app 目錄，但 UI 貼圖是執行期從 core 包下載到
+`userData/assets/`，只有 `app://` 協議找得到。所以 `renderer/app.js` 的
+`applyUiThemeTextures()` 用 `assetUrl()` 產生 URL 再設 `--ba-tex-*`：
+dev（vite）＝相對路徑、打包＝`app://assets/ui/…`、網頁＝相對路徑。
+
+### 版面語彙（v1 → v2）
+
+| 元素 | v1 | v2 |
+|---|---|---|
+| 面板 | 深藍漸層圓角卡片 | 白底＋三角紋＋**左側青色豎條**＋右上斜切 |
+| 標題 | 淺色小字＋漸層線 | 深藍粗體＋青色短豎條（`border-left: 3px`） |
+| 主鈕 | 藍色半透明 | 青色漸層＋白字＋陰影（`#3fb0f2→#088ce4`） |
+| 次鈕 | 半透明白框 | 白底＋鈷藍字＋1px 藍框 |
+| 分段鈕 | 圓角方塊 | **平行四邊形**（`clip-path`，斜切 7px） |
+| 分頁 | 圓角膠囊 | 斜切 tab，選取＝青色底白字 |
+| 側欄 | 半透明深色 | 淺色清單，選取列＝青色漸層＋斜切右緣 |
+
+### 已知限制（與 v1 相同，未變）
+
+UI prefab 的排版尺寸與 `m_Border` 取不到（managed MonoBehaviour 無 typetree、bundle 內無
+Sprite 物件），所以**版面間距仍是 App 既有值**，貼圖以 CSS 背景呈現而非 9-slice。
+要更進一步需要帶 typetree 的 UI bundle（PC/Steam 版）。
+
+### 驗證
+
+`tests/ui_theme_probe_main.js`（6 張截圖：HUD／設定／兩個分頁／匯出／側欄），
+console 0 錯。截圖在 `~/.cache/ba-probe/ui_theme/`。

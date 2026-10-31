@@ -6179,6 +6179,22 @@ function assetUrl(p) {
   return IS_ELECTRON_PROD ? 'app://' + p : p;
 }
 
+// UI 主題層的貼圖 URL（index.html 的 --ba-tex-* 變數）。
+// 為什麼要在 JS 設、不寫死在 CSS：CSS 的相對路徑在打包版（file://）會指到 app 目錄，
+// 但遊戲 UI 貼圖是**執行期從 core 包下載**到 userData/assets，只有 app:// 協議找得到。
+// dev 與網頁版維持相對路徑（vite／Pages 直接服務 assets/）。
+function applyUiThemeTextures() {
+  const map = {
+    dots: 'tex_dots.png', angle: 'angle_deco.png',
+    grad: 'grad.png', frame: 'frame_story.png',
+  };
+  const st = document.documentElement.style;
+  for (const [k, f] of Object.entries(map)) {
+    st.setProperty(`--ba-tex-${k}`, `url("${assetUrl('assets/ui/' + f)}")`);
+  }
+}
+applyUiThemeTextures();
+
 // 韌性抓取：實作在 ./net-retry.js（可單元測試）。這裡只負責把 'assets/…'
 // 轉成實際 URL（app:// 或相對路徑）。
 function fetchRetry(url, retries = 4) {
