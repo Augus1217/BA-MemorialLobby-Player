@@ -3,6 +3,7 @@
 - [工單 10 定稿範圍](ba-workorder10-scope.md) — **16 題、12 小時**（初版被使用者兩輪打回：先否決「影片主導」，再說「量還是客氣」）；T1 突破口＝`lobby_transforms.json` 每廳有 `pos[0,-962]`＋`scale 100`（962 正是寫死的 cameraTargetY）；含派工提示詞
 - [UI Kit v2：用遊戲貼圖當材質](ba-ui-theme-kit-v2.md) — 使用者「不要因為 UI 醜被扣分」；**v1 只換顏色、形狀仍是 CSS 模擬的卡片 → 看起來還是網頁**；v2 用四張遊戲 UI 貼圖＋BA 選單語彙；**貼圖名字會騙人（Popup_Image_Bg 是三角形、Btn_stroke 是加號）**；**CSS 相對路徑在打包版指錯 → 用 `assetUrl()` 設變數**；索引 966 張
 - [UI Kit v3：NGUI atlas 真 sprite](ba-ui-theme-kit-v3.md) — v2 被「還是不像」打回；v3 直接解析 **NGUI Common atlas（488 sprite 含 9-slice mBorder，top-origin）**＋**MemoryLobbyAni 908 個可讀 widget（遊戲自己的設定窗，尺寸/tint/字級直出）**；坑：**prolog 的 Common_Btn_BG 被相鄰 sprite 污染**（新版 atlas 才是好的）、**border-image 無法上色 → 資產端預乘遊戲 mColor tint**、**換皮要 reset 基礎層 clip-path**；CSS=NGUI×0.5；Player fc8ca1a／Assets 23930f2
+- [工單 11 驗算結果](ba-workorder11-outcomes.md) — **T7 推翻我白天的假設：2,295 個材質的 `_ZTest`/`_ZTest_Mode` 全是 LessEqual(4)，零個 Always**（另有 49 個 pass 是屬性引用，夜班漏了這層）；T9.1 顏色修正我獨立重算 274 點 0 不符；**T3 廳名 176 筆已上線**（Player 69801c4／Assets 0e56f15，坑＝鍵是混合大小寫）；T2 相機 D 下一址＝APK boot 場景
 
 - [Unity 材質/粒子序列化陷阱](unity-material-particle-serialization-traps.md) — shader 名在 `m_ParsedForm.m_Name`；**`_Texture` tiling (0,0)＝換 shader 殘留（`m_InvalidKeywords`＋Standard 屬性表是線索，照傳會塌成單一 texel）**；粒子 `TEXCOORD3`=UV／`TEXCOORD4`=custom data；DSFX shader JSON 的 `programs[]` 變體與 `stage` 是字串
 - [序列化值≠執行期值：錄影裁決法](ba-serialization-vs-runtime-adjudication.md) — 資料與畫面矛盾時用錄影的空間＋時間特徵（固定閃爍／徑向剖面／加法符號）裁決，再把結論寫成顯式歸一化並引用錄影；同輪教訓：先量覆蓋率再改架構（4 硬編材質只涵蓋 390/4,784 顆）
