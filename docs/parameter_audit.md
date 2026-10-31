@@ -61,3 +61,21 @@
 3. ako/koharu cf=2× 的實機觀感待用戶目視。
 4. CH0230 溫和 C 曲線殘差（實機 mids −14/−11/−16）。
 5. WATER_STR 預設關 vs 用戶目視證詞。
+
+## 5. Volume.weight 與 LGG 單一來源（2026-10-29，工單 4c 後續）
+
+4c 步驟 4 的對帳表指出「已接但算錯」的三類，這裡一併修正：
+
+| 問題 | 影響 | 修法 |
+|---|---|---|
+| **LGG 雙套** | 84 廳 gain、29 廳 gamma（union 98；含其他共 109 廳）；最壞 hina R 0.919→0.764（−17%） | `cfg.g/gm` 已是 `PrepareLiftGammaGain` 乘數（本檔 §1 248/248）→ 不再乘 `lobby_post_components`；只有 8 廳 components 獨有時才用 `prepareLGG()` 換算 |
+| **base weight ≠ 1** | ch0082/ch0281 0.888、ch0309/ch0325 0.368：曝光/分級全值套用 | 曝光在 EV 空間乘 w；其餘朝中性值 lerp（gain/gamma/sat/contrast/cf/ch/distance） |
+| **_C 靜態權重** | 11 廳（權重 0.006–0.5）；ch0347 飽和 1.10 應為 **1.05** | 從 base 值朝 `_C` 值 lerp；cfg 已含 `_C` 全值時換成加權值（不是相乘） |
+| **_C 動畫曝光無 flash 曲線** | hoshino（軌峰值 0.3×6EV＝3.48×）：cfg.e 的 64＝`_C` 全值，雙重曝光 | 標 `eOnly`：靜態 e 讓位（=1），由 `whiteFlashExpGain` 讀 `Volume.weight` 曲線 |
+| **PPV_D 掛 null** | chise：flash 有 dof 曲線但遊戲沒有 DoF Volume | `noD` 閘：dof 權重歸零、不開 blur pass |
+
+資料：`assets/data/lobby_post_slots.json`（29 KB，267 廳；由 assets repo 的
+`scripts/build_post_slots.py` 從 4c 的 `poststack.json`＋`volume_weights.json` 壓縮）。
+迴歸探針：`tests/post_weights_test.mjs`（27 assertions；已納入 `npm run test:unit`）。
+尚未處理：`hueShift`（僅 ch0325，−86°→靜態 −2.15° 亦未實作）與 timeline 動畫的
+`_C` saturation/contrast（flash params 只帶 contrast/colorFilter）。
