@@ -48,13 +48,22 @@ ayane boke…共 **44 廳 87 顆從頭到尾沒發射過**。
 才丟；intro 旗標是錄影聚類證據，tick 端 intro＋無窗＝intro 期發、之後停發自然死亡。
 全庫靠這條救回 **37 顆**。
 
-## 覆蓋率（同日）
+## 5. tick 的 burst 被「貼圖載入」吞掉（同類第三個）
 
-5,315 / 5,335 = **99.63%** 走真 shader。剩下 15 顆＝14 顆空容器
-（`FX/General Unlit VertexColor`、emissionRate 0、無 renderer）＋1 顆無材質。
-**真正未實作 5 顆**：`Step_0_MXChar` 3（varying T4 uv／T5 CD1／T6 CD2）＋
-`Explosion_Smoke_Blur_0` 2，兩族都吃 custom data，GLSL 已在 `spike/dsfx_shaders.json`
-（`extract_dsfx_glsl.py --all` 抽出 234 個 shader）。
+`spawnParticle()` 在貼圖未就緒時不新增粒子，但 tick 的兩個 burst 分支照樣
+`firedCount++` / `next` 前進 → `cycles=1` 的系統（ch0355 smoke、ch0092 particle1）
+**永遠 0 顆**。修：兩分支都加「沒生粒子就不消耗」守衛。
+
+## 覆蓋率（同日收尾）
+
+**5,320 / 5,335 = 99.72%**。未綁的 15 顆全是本來就不會發射的空容器
+（14 顆 `FX/General Unlit VertexColor` emissionRate=0／無 renderer ＋1 顆無材質）
+→ **所有會發射的系統都走真 shader**。
+
+最後兩族：`Step_0_MXChar` 3（varying **T4=uv／T5=CD1／T6=CD2**，blend 由材質
+`_SrcBlend/_DstBlend` 決定，取非 dither 變體）與 `Explosion_Smoke_Blur_0` 2
+（T3/T4/T5；**原文尾端有抽取雜訊「孤立 y」，patch 要截到最後一個 `}`**，否則 shader
+編不過）。
 
 ## 探針紀律
 
