@@ -37,6 +37,9 @@ contextBridge.exposeInMainWorld('ba', {
   exportBgm: (payload) => ipcRenderer.invoke('bgm-export', payload),
   screenSize: () => ipcRenderer.invoke('screen-size'),
   ffmpegAvailable: () => ipcRenderer.invoke('ffmpeg-available'),
+  // UI 語言 → 主程序（tray/通知文字）；renderer 以 optional chaining 呼叫，
+  // 以前這裡漏 expose，桌面版 tray 永遠停在啟動語言。
+  setUiLang: (tag) => ipcRenderer.invoke('set-ui-lang', tag),
   // Asset download (增量 + 串流)
   checkAssets: (payload) => ipcRenderer.invoke('check-assets', payload),
   downloadAssets: (payload) => ipcRenderer.invoke('download-assets', payload),

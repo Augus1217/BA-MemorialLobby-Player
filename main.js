@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, screen, protocol, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen, protocol, net, shell } = require('electron');
 const { spawn } = require('child_process');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -63,6 +63,33 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
+// 導覽/開窗硬化：頁面只准留在自己這一份文件內；http(s) 一律交給系統瀏覽器。
+// 內嵌的第三方內容（Steam widget）若嘗試導覽上層或開新視窗，也會被擋下。
+function isInternalNavigation(target, current) {
+  try {
+    const t = new URL(target);
+    if (isDev) return t.origin === new URL(DEV_URL).origin;
+    // packaged：頁面是 file://；只允許同一個檔案（hash 變更不會走到 will-navigate）
+    const c = new URL(current || 'file:///');
+    return t.protocol === 'file:' && c.protocol === 'file:' && t.pathname === c.pathname;
+  } catch { return false; }
+}
+function openExternal(url) {
+  if (!/^https?:\/\//i.test(String(url || ''))) return;
+  try { shell.openExternal(url); } catch (e) { console.warn('[shell] openExternal failed:', e.message); }
+}
+app.on('web-contents-created', (_e, contents) => {
+  contents.setWindowOpenHandler(({ url }) => {
+    openExternal(url);
+    return { action: 'deny' };
+  });
+  contents.on('will-navigate', (event, url) => {
+    if (isInternalNavigation(url, contents.getURL())) return;
+    event.preventDefault();
+    openExternal(url);
+  });
+});
+
 // 單例鎖（wallpaper-mode 計畫）：第二實例把意圖轉交首實例——
 // 帶 --wallpaper 的 argv → 首實例啟動桌布；否則聚焦主視窗。
 const gotTheLock = app.requestSingleInstanceLock();
@@ -124,17 +151,19 @@ function findFfmpeg() {
   return 'ffmpeg';
 }
 
-// ffmpeg 可用性（影片匯出前置檢查；結果快取，避免每次匯出都 spawn）
+// ffmpeg 可用性（影片匯出前置檢查）。成功永久快取；失敗只快取 30 秒——
+// 使用者可能先開 App 才安裝 ffmpeg，永久記住失敗會讓匯出一直回報「找不到」。
 let ffmpegProbe = null;
 function ffmpegAvailable() {
-  if (ffmpegProbe) return ffmpegProbe;
+  if (ffmpegProbe?.ok) return ffmpegProbe;
+  if (ffmpegProbe && Date.now() - ffmpegProbe.at < 30000) return ffmpegProbe;
   try {
     const { spawnSync } = require('child_process');
     const exe = findFfmpeg();
     const r = spawnSync(exe, ['-version'], { timeout: 8000 });
-    ffmpegProbe = { ok: r.status === 0, path: exe, error: r.error ? String(r.error.message || r.error) : null };
+    ffmpegProbe = { ok: r.status === 0, path: exe, error: r.error ? String(r.error.message || r.error) : null, at: Date.now() };
   } catch (e) {
-    ffmpegProbe = { ok: false, path: null, error: e.message };
+    ffmpegProbe = { ok: false, path: null, error: e.message, at: Date.now() };
   }
   return ffmpegProbe;
 }
@@ -225,6 +254,9 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
     },
   });
 
@@ -272,7 +304,10 @@ function createWindow() {
 }
 
 ipcMain.handle('screenshot', async (event, file) => {
-  const img = await win.webContents.capturePage();
+  // 用發出請求的視窗（桌布 worker 也存在）：以前固定抓 manager，會截到錯的畫面
+  const target = BrowserWindow.fromWebContents(event.sender) || win;
+  if (!target || target.isDestroyed()) return null;
+  const img = await target.webContents.capturePage();
   // 只允許寫進使用者圖片資料夾／暫存資料夾／EXPORT_DIR：這個 IPC 沒有另開
   // 儲存對話框，若照單全收等於讓 renderer 能任意寫檔。
   const name = path.basename(String(file || `screenshot-${Date.now()}.png`));
@@ -351,6 +386,7 @@ let animExit = null;
 let animSpawnFailed = false;   // spawn 失敗（找不到 ffmpeg）→ 回可翻譯的錯誤碼
 let animOutPath = null;
 let animAudioTmp = null;
+let animOwnerId = null;        // 發起匯出的 webContents；其他視窗不能送幀/收尾
 
 function writeAnim(buf) {
   if (!animProc || !animProc.stdin.writable) return;
@@ -362,13 +398,14 @@ function writeAnim(buf) {
 ipcMain.handle('anim-start', async (event, payload) => {
   const { w = 1280, h = 720, fps = 30, duration = 10, ext = 'mp4', defaultName = 'lobby.mp4', audioPcm = null, sampleRate = 44100, channels = 2, labels = {} } = payload || {};
   try {
+    const owner = BrowserWindow.fromWebContents(event.sender) || win;
     let outPath;
     const autoDir = process.env.EXPORT_DIR;
     if (autoDir) {
       // defaultName 來自 renderer：只留檔名，避免 ../../ 逃出 EXPORT_DIR
       outPath = path.join(autoDir, path.basename(String(defaultName || 'lobby.mp4')));
     } else {
-      const { canceled, filePath } = await dialog.showSaveDialog(win, {
+      const { canceled, filePath } = await dialog.showSaveDialog(owner, {
         title: labels.title || '匯出動畫',
         defaultPath: defaultName,
         filters: [
@@ -402,6 +439,7 @@ ipcMain.handle('anim-start', async (event, payload) => {
 
     animOutPath = outPath;
     animQueued = Promise.resolve();
+    animOwnerId = event.sender.id;
     console.log('[anim] spawn ffmpeg', vargs.join(' '));
     animSpawnFailed = false;
     animProc = spawn(findFfmpeg(), vargs, { stdio: ['pipe', 'ignore', 'pipe'] });
@@ -426,17 +464,19 @@ ipcMain.handle('anim-start', async (event, payload) => {
 });
 
 ipcMain.on('anim-frame', (event, buf) => {
+  if (animOwnerId !== null && event.sender.id !== animOwnerId) return;
   writeAnim(Buffer.from(buf));
 });
 
-ipcMain.handle('anim-finish', async () => {
+ipcMain.handle('anim-finish', async (event) => {
+  if (animOwnerId !== null && event.sender.id !== animOwnerId) return { error: 'no_active_export' };
   if (!animProc) return { error: 'no_active_export' };
   const proc = animProc;
   const tmp = animAudioTmp;
   const exitP = animExit || new Promise((res) => proc.once('exit', res));
   try { await animQueued; proc.stdin.end(); } catch { try { proc.stdin.destroy(); } catch {} }
   const code = await exitP;
-  if (proc === animProc) { animProc = null; animExit = null; }
+  if (proc === animProc) { animProc = null; animExit = null; animOwnerId = null; }
   if (tmp) { try { fs.unlinkSync(tmp); } catch {} animAudioTmp = null; }
   // 回可翻譯的錯誤碼（renderer 以 err.ffmpeg_* 呈現）；技術細節留 console
   if (animSpawnFailed) return { error: 'ffmpeg_missing' };
@@ -446,8 +486,9 @@ ipcMain.handle('anim-finish', async () => {
   return { path: p };
 });
 
-ipcMain.on('anim-abort', () => {
-  if (animProc) { try { animProc.stdin.destroy(); } catch {} try { animProc.kill('SIGKILL'); } catch {} animProc = null; animExit = null; }
+ipcMain.on('anim-abort', (event) => {
+  if (animOwnerId !== null && event.sender.id !== animOwnerId) return;
+  if (animProc) { try { animProc.stdin.destroy(); } catch {} try { animProc.kill('SIGKILL'); } catch {} animProc = null; animExit = null; animOwnerId = null; }
   if (animAudioTmp) { try { fs.unlinkSync(animAudioTmp); } catch {} animAudioTmp = null; }
 });
 
@@ -469,7 +510,8 @@ ipcMain.handle('bgm-export', async (event, payload) => {
     fs.copyFileSync(src, dst);
     return { path: dst };
   }
-  const { canceled, filePath } = await dialog.showSaveDialog(win, {
+  const { canceled, filePath } = await dialog.showSaveDialog(
+    BrowserWindow.fromWebContents(event.sender) || win, {
     title: labels.title || '匯出 BGM',
     defaultPath: outName,
     filters: [
@@ -823,18 +865,52 @@ ipcMain.handle('check-assets', async (event, { voice, audioFmt } = {}) => {
   };
 });
 
-// 設定頁暫停鈕用（download-assets 迴圈內檢查；進行中的包經 ctl abort）
-const dlCancel = { cancelled: false, cancel: null };
+// 設定頁暫停鈕用。每次下載各自一個 controller：cancel 只中止正在跑的那一個，
+// 排隊中的下一個不會被上一輪的取消旗標影響（舊版共用一個物件會被重置）。
+let activeDlCtl = null;
+function newDlCtl() {
+  const ctl = { cancelled: false, cancel: null };
+  activeDlCtl = ctl;
+  return ctl;
+}
+function releaseDlCtl(ctl) {
+  if (activeDlCtl === ctl) activeDlCtl = null;
+}
+async function withDlCtl(fn) {
+  const ctl = newDlCtl();
+  try { return await fn(ctl); }
+  finally { releaseDlCtl(ctl); }
+}
 ipcMain.handle('cancel-download-assets', async () => {
-  dlCancel.cancelled = true;
-  try { dlCancel.cancel?.(); } catch {}
+  if (!activeDlCtl) return false;
+  activeDlCtl.cancelled = true;
+  try { activeDlCtl.cancel?.(); } catch {}
   return true;
 });
+
+// 進度同時送給「發起下載的視窗」與 manager：桌布 worker 自己觸發的串流下載
+// 以前完全看不到進度（只送 manager），manager 關閉時更是無聲。
+function sendProgressTo(wcs, payload) {
+  const seen = new Set();
+  for (const wc of wcs) {
+    if (!wc || wc.isDestroyed() || seen.has(wc.id)) continue;
+    seen.add(wc.id);
+    try { wc.send('download-progress', payload); } catch {}
+  }
+}
 
 // IPC 契約斷言：呼叫端欄位缺失直接 fail-loud（別等到下載 404／靜默 no-op
 // 才發現傳錯；invoke 端會收到 reject）。
 function assertIpc(cond, what) {
   if (!cond) throw new Error(`bad IPC payload: ${what}`);
+}
+
+// renderer 送來的 version 會內插進檔名與 URL：只接受 manifest 會用的字元，
+// 擋掉 ../ 或路徑分隔符造成的逃逸。
+const VERSION_RE = /^[0-9A-Za-z][0-9A-Za-z._-]{0,63}$/;
+function safeVersion(v) {
+  const s = typeof v === 'string' ? v.trim() : '';
+  return VERSION_RE.test(s) ? s : null;
 }
 
 // 下載管線序列化＋同 key 去重：桌布模式下主視窗和 worker 視窗是兩個 renderer，
@@ -854,21 +930,21 @@ function serializeDownload(key, fn) {
 }
 
 ipcMain.handle('download-assets', async (event, opts) => {
-  const { version, packages, onlyPacks, voice, audioFmt, requireMissing } = opts || {};
-  assertIpc(typeof version === 'string' && version && packages && typeof packages === 'object',
+  const { packages, onlyPacks, voice, audioFmt, requireMissing } = opts || {};
+  const version = safeVersion(opts?.version);
+  assertIpc(version && packages && typeof packages === 'object',
     'download-assets needs {version, packages}');
   const key = ['dl', version, voice || '', audioFmt || '', requireMissing ? 'req' : 'any',
     onlyPacks ? [...onlyPacks].sort().join(',') : '*'].join('|');
-  return serializeDownload(key, () => runDownloadAssets(opts));
+  const sender = event.sender;
+  return serializeDownload(key, () => withDlCtl(
+    (ctl) => runDownloadAssets({ ...opts, version }, ctl, sender)));
 });
 
-async function runDownloadAssets({ version, packages, onlyPacks, voice, audioFmt, requireMissing }) {
+async function runDownloadAssets({ version, packages, onlyPacks, voice, audioFmt, requireMissing }, ctl, sender) {
   const assetsDir = getAssetsDir();
   const installed = readInstalled();
   const remotePackages = packages || {};
-  // 設定頁暫停鈕用：包之間檢查旗標，進行中的包經 ctl abort
-  dlCancel.cancelled = false;
-  dlCancel.cancel = null;
   // 僅下載需要的包（增量）：sha 不同的才下；若呼叫端指定 onlyPacks 則限於該清單
   let pkgNames;
   if (onlyPacks && Array.isArray(onlyPacks)) {
@@ -901,15 +977,15 @@ async function runDownloadAssets({ version, packages, onlyPacks, voice, audioFmt
   const results = [];
   for (let i = 0; i < pkgNames.length; i++) {
     const name = pkgNames[i];
-    if (dlCancel.cancelled) { results.push({ name, ok: false, error: 'cancelled' }); break; }
+    if (ctl.cancelled) { results.push({ name, ok: false, error: 'cancelled' }); break; }
     const pkg = remotePackages[name];
     if (!pkg) { results.push({ name, ok: false, error: 'not in remote' }); continue; }
     const tarName = `assets-${name.replace(/\//g, '_')}-v${version}.tar.gz`;
     const tarPath = path.join(tmpDir, tarName);
+    if (!pathInside(tmpDir, tarPath)) { results.push({ name, ok: false, error: 'unsafe_pack_path' }); continue; }
     const sendProgress = (p) => {
-      if (win && !win.isDestroyed()) {
-        win.webContents.send('download-progress', { package: name, index: i, total: pkgNames.length, ...p });
-      }
+      sendProgressTo([sender, win?.webContents],
+        { package: name, index: i, total: pkgNames.length, ...p });
     };
     try {
       sendProgress({ status: 'downloading', percent: 0 });
@@ -917,7 +993,7 @@ async function runDownloadAssets({ version, packages, onlyPacks, voice, audioFmt
       await downloadFile(url, tarPath, (dl, total, extra) => {
         // extra: { bps, slow }（watchdog 每分鐘回報一次；慢網提示用）
         sendProgress({ status: 'downloading', percent: total ? Math.round(dl * 100 / total) : 0, downloaded: dl, bytesTotal: total, ...(extra || {}) });
-      }, dlCancel);
+      }, ctl);
       await verifyPackFile(tarPath, pkg, name);
       sendProgress({ status: 'extracting', percent: 0 });
       // v2：arcname "assets/..." strip:1 到 assets/ 根；兼容舊包
@@ -928,7 +1004,7 @@ async function runDownloadAssets({ version, packages, onlyPacks, voice, audioFmt
       sendProgress({ status: 'done', percent: 100 });
       results.push({ name, ok: true });
     } catch (e) {
-      if (dlCancel.cancelled) { results.push({ name, ok: false, error: 'cancelled' }); break; }
+      if (ctl.cancelled) { results.push({ name, ok: false, error: 'cancelled' }); break; }
       console.error(`[assets] ${name} 失敗:`, e.message);
       sendProgress({ status: 'error', error: e.message });
       results.push({ name, ok: false, error: e.message });
@@ -949,14 +1025,18 @@ async function runDownloadAssets({ version, packages, onlyPacks, voice, audioFmt
 
 // 按需補齊：確保某個 lobby 的資源已就緒（core + 該 lobby 需要的包）
 ipcMain.handle('ensure-lobby', async (event, opts) => {
-  const { lobby, packages, version, voice, audioFmt } = opts || {};
+  const { lobby, packages, voice, audioFmt } = opts || {};
+  const version = opts?.version == null ? null : safeVersion(opts.version);
   assertIpc(typeof lobby === 'string' && lobby && packages && typeof packages === 'object',
     'ensure-lobby needs {lobby, packages}');
+  assertIpc(opts?.version == null || version, 'invalid version');
   const key = ['el', lobby, version || '', voice || '', audioFmt || ''].join('|');
-  return serializeDownload(key, () => runEnsureLobby(opts));
+  const sender = event.sender;
+  return serializeDownload(key, () => withDlCtl(
+    (ctl) => runEnsureLobby({ ...opts, version }, sender, ctl)));
 });
 
-async function runEnsureLobby({ lobby, version, packages, lobbies, voice, audioFmt }) {
+async function runEnsureLobby({ lobby, version, packages, lobbies, voice, audioFmt }, sender, ctl) {
   const assetsDir = getAssetsDir();
   const installed = readInstalled();
   // lobby 需要哪些包（由 assets_version.json 的 lobbies 表提供）
@@ -977,6 +1057,8 @@ async function runEnsureLobby({ lobby, version, packages, lobbies, voice, audioF
   const actuallyMissing = missing.length ? missing
     : packs.filter(k => packages[k] && !packLooksPresent(k));
   if (actuallyMissing.length === 0) return { ok: true, cached: true };
+  // 沒有版本號就組不出 tar 檔名／URL；回可辨識的錯誤而不是抓一個 404
+  if (!version) return { ok: false, error: 'no_version', results: [] };
   // 下載指定 packs
   // .part 續傳檔需跨啟動存活 → 放 assets 目錄下固定位置（舊的 os.tmpdir 隨機
   // 目錄在 handler 結束時整個刪除，續傳無從接起）
@@ -993,18 +1075,21 @@ async function runEnsureLobby({ lobby, version, packages, lobbies, voice, audioF
   const results = [];
   for (let i = 0; i < actuallyMissing.length; i++) {
     const name = actuallyMissing[i];
+    if (ctl.cancelled) { results.push({ name, ok: false, error: 'cancelled' }); break; }
     const pkg = packages[name];
     const tarName = `assets-${name.replace(/\//g, '_')}-v${version}.tar.gz`;
     const tarPath = path.join(tmpDir, tarName);
+    if (!pathInside(tmpDir, tarPath)) { results.push({ name, ok: false, error: 'unsafe_pack_path' }); continue; }
     const sendProgress = (p) => {
-      if (win && !win.isDestroyed()) win.webContents.send('download-progress', { package: name, index: i, total: actuallyMissing.length, ...p });
+      sendProgressTo([sender, win?.webContents],
+        { package: name, index: i, total: actuallyMissing.length, ...p });
     };
     try {
       sendProgress({ status: 'downloading', percent: 0 });
       const url = `${ASSETS_PACKAGES_URL}/${packTagFor(name, version)}/${tarName}`;
       await downloadFile(url, tarPath, (dl, total, extra) => {
         sendProgress({ status: 'downloading', percent: total ? Math.round(dl * 100 / total) : 0, downloaded: dl, bytesTotal: total, ...(extra || {}) });
-      });
+      }, ctl);
       await verifyPackFile(tarPath, pkg, name);
       sendProgress({ status: 'extracting', percent: 0 });
       await extractTarGzToAssets(tarPath);
@@ -1013,6 +1098,7 @@ async function runEnsureLobby({ lobby, version, packages, lobbies, voice, audioF
       sendProgress({ status: 'done', percent: 100 });
       results.push({ name, ok: true });
     } catch (e) {
+      if (ctl.cancelled) { results.push({ name, ok: false, error: 'cancelled' }); break; }
       console.error(`[assets] ${name} 串流失敗:`, e.message);
       sendProgress({ status: 'error', error: e.message });
       results.push({ name, ok: false, error: e.message });
@@ -1397,11 +1483,15 @@ app.whenReady().then(async () => {
   // Register app:// protocol for serving assets in production
   if (!isDev) {
     protocol.handle('app', async (request) => {
-      // 頁面是 file://（origin "null"），fetch() 屬跨來源 → 回應需帶 CORS 標頭
+      // 頁面是 file://（Origin: null），fetch() 屬跨來源 → 只對這個來源回應 CORS。
+      // 不再一律回 '*'：內嵌的第三方 iframe（Steam widget）不該能讀 app:// 資產。
+      const origin = request.headers.get('origin');
+      const allowOrigin = origin === 'null' ? 'null' : null;
       const cors = {
-        'Access-Control-Allow-Origin': '*',
+        ...(allowOrigin ? { 'Access-Control-Allow-Origin': allowOrigin } : {}),
         'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
         'Access-Control-Allow-Headers': '*',
+        'Vary': 'Origin',
       };
       const notFound = (rel) => new Response(`app:// not found: ${rel}`, {
         status: 404, headers: { ...cors, 'Content-Type': 'text/plain; charset=utf-8' },
