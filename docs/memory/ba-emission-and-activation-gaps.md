@@ -76,3 +76,27 @@ ayane boke…共 **44 廳 87 顆從頭到尾沒發射過**。
 
 - [[ba-dsfx-multitex-mesh]]（九族與 uTint 隱形事故）、[[ba-verify-output-not-state]]、
   [[ba-user-lobbies-scope]]
+
+## 6. 「有沒有東西被靜默漏畫」（2026-10-31 使用者追問）
+
+兩個新儀器，把這個問題變成可量的：
+
+- **`particleGate()`**（app.js）：三個丟棄判準抽成單一函式，init 與普查共用。
+  普查若自己重寫規則就等於自我安慰——這是刻意的結構。
+- **`tests/particle_census_main.js`**：載入任一廳後掃全庫 277 廳／5,335 系統。
+  實測 **4,820 建立 + 502 inactive-no-window + 13 no-texture**，帳平；
+  「建立但資料上永遠不生粒子」**0**。
+- **`Assets/scripts/audit_no_silent_drops.py`**：對 502 顆逐一回原始 prefab＋timeline
+  查證（用系統 gameobject 的**完整節點路徑**比對 m_IsActive 曲線路徑，不能只比
+  GO 名字——同名節點散在變體組）。結果 **有開啟證據卻被丟棄 0**、
+  稽核器與 dump 的 inactive 判定 **mismatch 0**、無法定位 0。3.3 秒，已進 CI lint。
+
+## 殘餘風險（唯一還可能「遊戲有、我們沒有」的地方）
+
+502 顆全部是「prefab inactive ＋ timeline 沒有任何 m_IsActive ＋ 非 intro」。但：
+
+- **171+ 顆集中在 `FX_Intro*` 群組**、`ch0138_home` 更是**整廳 13 顆全被丟**（該廳
+  兩個 FX 群組 `FX_01 _m`／`FX_0_00` 都 prefab-inactive、timeline 只有 Glow 一條）。
+- 這些群組可能是**變體組**（_1/_2/_3、_m…），遊戲用 Animator／腳本／時段挑一組。
+  timeline 沒有線索，畫全部會重複、畫零個可能漏——**只能靠遊戲畫面裁決**。
+- 13 顆 no-texture 是 `FX/General Unlit VertexColor` 的空容器（無貼圖、無 renderer）。
