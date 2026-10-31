@@ -387,3 +387,13 @@ Two real releases in October 2026:
 - Resources track the Global version
 - Simplified Chinese has no official subtitles/profile text (the game ships en/ja/kr/tw only); choosing CHS reuses the Traditional Chinese strings
 - Mobile (web build) storage can be evicted by the browser (~7 days of inactivity on iOS); evicted packs are re-downloaded automatically on the next lobby visit
+
+---
+
+## 授權 / License
+
+本專案的**原創程式碼**以 [GPL-2.0-or-later](LICENSE) 授權（GNU General Public License v2.0 或任何更新版本）。
+
+《蔚藍檔案》(Blue Archive) 的角色、圖像、音訊、影片、文字與遊戲資料庫內容，版權屬 NEXON Games / Yostar 所有，**不在本授權範圍內**。本專案是非官方粉絲作品，僅供技術研究與個人使用；程式碼以 GPL 釋出，不代表上述遊戲素材可被再散布或用於商業用途。遊戲素材不隨 repo 散布，由私有 Assets 管線產生的資源包於執行期下載。
+
+The original source code of this project is licensed under [GPL-2.0-or-later](LICENSE). Blue Archive characters, images, audio, video, text and game-database content remain the property of NEXON Games / Yostar and are **not** covered by this license. This is an unofficial fan project for research and personal use only; the GPL grant does not grant any rights to redistribute the game assets or use them commercially. Game assets are not distributed with this repository; they are streamed at runtime from packs produced by a private asset pipeline.
