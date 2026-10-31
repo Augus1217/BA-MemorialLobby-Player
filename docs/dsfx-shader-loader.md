@@ -630,13 +630,25 @@ dump 記的是資產名，重名會變 `FX_TEX_Cherryblossom 1`；實際 PNG 是
 particle1/particle2）。改成 `!actWin && !sys.intro → continue`：intro 旗標是錄影聚類
 證據，tick 端 intro＋無窗＝intro 期發射、之後停發自然死亡。
 
-### 現況
+### 現況（2026-10-31 收尾）
 
-5,315 / 5,335 = **99.63%** 走真 shader。剩下 15 顆：14 顆 `FX/General Unlit VertexColor`
-（`emissionRate=0`、沒有 renderer 的空容器，本來就不該畫）＋ 1 顆無材質。
-真正未實作＝5 顆：`Step_0_MXChar` 3（varying T4 uv／T5 CD1／T6 CD2）與
-`Explosion_Smoke_Blur_0` 2，兩族都吃 custom data，GLSL 已在
-`spike/dsfx_shaders.json`，等有該廳素材時再接。
+**5,320 / 5,335 = 99.72%** 走真 shader。未綁定的 15 顆全是「本來就不會發射」的
+空容器：14 顆 `FX/General Unlit VertexColor`（`emissionRate=0`、沒有 renderer）＋
+1 顆無材質 → **所有會發射的系統都走真 shader**。
+
+最後兩族（同日補完）：
+
+| shader | 顆數 | varying | 備註 |
+|---|---|---|---|
+| `Step_0_MXChar` | 3（ch0069/ch0294 星） | **T4=uv／T5=CD1／T6=CD2** | blend 由材質 `_SrcBlend/_DstBlend` 決定（pass 用 name 綁定）；`_EnableDither/_EnableGrayscale=0` → 非 dither 變體 |
+| `Explosion_Smoke_Blur_0` | 2（ch0355 煙） | T3=uv／T4=CD1／T5=CD2 | 原文尾端有抽取雜訊（孤立 `y`）→ patch 要截到最後一個 `}` |
+
+### bug 3：tick 的 burst 被「貼圖載入」吞掉
+
+`spawnParticle()` 在貼圖未就緒時不新增粒子，但 tick 的兩個 burst 分支照樣
+`firedCount++` / `next` 前進 → `cycles=1` 的系統（ch0355 smoke、ch0092 particle1）
+**永遠 0 顆**。修法：兩個分支都加「沒生粒子就不消耗這次發射」的守衛
+（`sys.parts.length === before && before < cap`）。
 
 ### 驗證工具
 
