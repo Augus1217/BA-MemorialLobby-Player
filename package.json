@@ -39,7 +39,8 @@
       "index.prod.html",
       "assets/ui/**",
       "assets/loading/**",
-      "assets/clickfx/FX_TEX_*.png", "assets/particles/**",
+      "assets/clickfx/FX_TEX_*.png",
+      "assets/particles/**",
       "favicon.ico",
       "build/icon.png",
       "build/trayTemplate*.png"
@@ -73,7 +74,9 @@
       "artifactName": "${name}-${version}-${arch}.${ext}",
       "executableName": "ba-memorial-lobby",
       "desktop": {
-        "Name": "BA Memorial Lobby"
+        "entry": {
+          "Name": "BA Memorial Lobby"
+        }
       }
     },
     "win": {
