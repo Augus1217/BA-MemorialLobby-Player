@@ -1149,7 +1149,7 @@ function bgmStats(installed) {
 // students/ui/loading/fonts/clickfx 全部屬於 core。
 function packPaths(key) {
   const assetsDir = getAssetsDir();
-  if (key === 'core') return ['students', 'ui', 'loading', 'fonts', 'voice_title', 'clickfx'].map(s => path.join(assetsDir, s));
+  if (key === 'core') return ['students', 'ui', 'loading', 'fonts', 'voice_title', 'clickfx', 'particles'].map(s => path.join(assetsDir, s));
   if (key === 'meta') return [path.join(assetsDir, 'data')];
   if (key === 'intro') return [path.join(assetsDir, 'intro')];
   if (key.startsWith('lobby/')) {

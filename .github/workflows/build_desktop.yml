@@ -68,7 +68,9 @@ jobs:
         run: |
           set -e
           echo "clickfx textures:"; ls assets/clickfx/FX_TEX_*.png
-          echo "loading screen:";   ls assets/loading/title_h264.mp4 assets/loading/font.otf assets/loading/spinner.png
+          # title_h264.mp4 由 core 包在執行期提供，asar 端刻意用 --exclude 排除
+          # （上面那行 tar 的 --exclude='assets/loading/title*'）——驗證不能要求它。
+          echo "loading screen:";   ls assets/loading/font.otf assets/loading/spinner.png
 
       - name: Build renderer (Vite)
         run: npx vite build
@@ -149,7 +151,7 @@ jobs:
         run: |
           set -e
           echo "clickfx textures:"; ls assets/clickfx/FX_TEX_*.png
-          echo "loading screen:";   ls assets/loading/title_h264.mp4 assets/loading/font.otf assets/loading/spinner.png
+          echo "loading screen:";   ls assets/loading/font.otf assets/loading/spinner.png
 
       - name: Build renderer (Vite)
         run: npx vite build
@@ -224,7 +226,7 @@ jobs:
         run: |
           set -e
           echo "clickfx textures:"; ls assets/clickfx/FX_TEX_*.png
-          echo "loading screen:";   ls assets/loading/title_h264.mp4 assets/loading/font.otf assets/loading/spinner.png
+          echo "loading screen:";   ls assets/loading/font.otf assets/loading/spinner.png
 
       - name: Build renderer (Vite)
         run: npx vite build

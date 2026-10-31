@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<title>DSFX Additive_0 probe — ch0172 Oil_01</title>
+<style>
+  html, body { margin: 0; background: #101018; color: #cfd6e4; font: 13px/1.5 ui-monospace, monospace; }
+  #hud { position: fixed; left: 12px; top: 10px; right: 12px; pointer-events: none; }
+  canvas { display: block; }
+</style>
+<div id="hud">booting…</div>
+<script type="module">
+import 'pixi.js/unsafe-eval';
+import { Application, Assets } from 'pixi.js';
+import { createDsfxQuad } from '../renderer/dsfx.js';
+import { CH0172_OIL01, DSFX_ADDITIVE_MATERIALS } from '../renderer/dsfx-shader.js';
+
+// ?mat=oil（預設，Oil_01）| dust_b（FX_Dirt_01_B_01，_Color 4.0，無 UV sheet）
+const PRESETS = {
+  oil: {
+    label: 'ch0172_home / Oil_01',
+    tex: '/assets/particles/common/FX_Dirt_02_F_04.png',
+    material: DSFX_ADDITIVE_MATERIALS['-3621002762312381852'],
+    uvTiles: [2, 2], frame: 3,
+  },
+  dust_b: {
+    label: 'ch0172_home / Dust_B (FX_Dirt_01_B_01)',
+    tex: '/assets/particles/common/FX_Dirt_01_B_01.png',
+    material: DSFX_ADDITIVE_MATERIALS['-1780908080068266133'],
+    uvTiles: [1, 1], frame: 0,
+  },
+};
+const key = new URLSearchParams(location.search).get('mat') || 'oil';
+const P = PRESETS[key] || PRESETS.oil;
+
+const hud = document.getElementById('hud');
+try {
+  const app = new Application();
+  await app.init({
+    width: 512, height: 512, background: 0x101018,
+    antialias: false, preserveDrawingBuffer: true, preference: 'webgl',
+  });
+  document.body.appendChild(app.canvas);
+
+  const tex = await Assets.load(P.tex);
+  const q = createDsfxQuad({
+    texture: tex, material: P.material, uvTiles: P.uvTiles, frame: P.frame,
+    startColor: key === 'oil' ? CH0172_OIL01.startColor : [1, 1, 1, 1],
+  });
+  q.position.set(256, 256);
+  q.scale.set(380);
+  app.stage.addChild(q);
+
+  let frame = P.frame;
+  const t0 = performance.now();
+  app.ticker.add(() => {
+    if (P.uvTiles[0] * P.uvTiles[1] > 1) {
+      const k = Math.floor((performance.now() - t0) / 600) % 4;
+      if (k !== frame) {
+        frame = k;
+        q.setFrame(frame);
+      }
+    }
+    hud.textContent =
+      `${P.label} · ${P.material.shader} · ${P.material.name} · frame ${frame} · ` +
+      `tex ${tex.width}×${tex.height} · _Color ${P.material._Color[0].toFixed(3)} · scale ${q.scale.x}`;
+    window.__result = {
+      ok: true,
+      preset: key,
+      shader: P.material.shader,
+      material: P.material.name,
+      texture: [tex.width, tex.height],
+      frame,
+      uvTiles: P.uvTiles,
+      color: P.material._Color,
+    };
+  });
+} catch (e) {
+  hud.textContent = 'FAIL ' + (e && e.message || e);
+  hud.style.color = '#ff8f8f';
+  window.__result = { ok: false, error: String(e && e.message || e) };
+  console.error('[dsfx-probe]', e);
+}
+</script>
+</html>

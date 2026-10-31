@@ -8,12 +8,17 @@ import { Vector2 } from '@esotericsoftware/spine-core';
 import { i as initClickFx } from '../assets/clickfx/clickFx.js';
 import { initClickFxAuthentic } from './clickfx-authentic.js';
 import { initClickFxAuthenticPixi } from './clickfx-authentic-pixi.js';
+import { createDsfxQuad, createDsfxMesh, dsfxBindingFor, updateDsfxTime, releaseDsfxMesh } from './dsfx.js';
+import { cdVecInto, distort1aVecs, doubleDistort1aVecs } from './custom-data.js';
+import { particleSortKey } from './particle-sort.js';
 import { fetchWithRetry } from './net-retry.js';
 
 window.addEventListener('error', (e) => console.error('[renderer][uncaught]', e.message, e.filename, e.lineno));
 window.addEventListener('unhandledrejection', (e) => console.error('[renderer][unhandled]', e.reason));
 
 const app = new Application();
+// 診斷鉤子：像素探針需要 renderer.extract（見 tests/particle_pixels_probe_main.js）
+window.__baApp = app;
 
 // ---- minimal HUD refs ----
 const hud = document.getElementById('hud');
@@ -2717,15 +2722,22 @@ function whiteFlashSpriteAlpha(t) {
 function whiteFlashExpGain(t) {
   if (t < 0) return 1;
   const c = flashCurves();
-  if (!c) return 1;
-  const w = clamp(cubicAt(c.exposure, t), 0, 1);
-  if (w <= 0) return 1;
-  const col = c.params ? c.params.color : undefined;
-  let v;
-  if (c.params === undefined) v = 5.5;                        // 沒掃到：標準慣例
-  else if (col && col.postExposure && col.postExposure.ov) v = Number(col.postExposure.v) || 0;
-  else return 1;                                              // 掃到、無 `_C`
-  return Math.pow(2, v * w);
+  const w = c ? clamp(cubicAt(c.exposure, t), 0, 1) : 0;
+  if (c && w > 0) {
+    const col = c.params ? c.params.color : undefined;
+    let v;
+    if (c.params === undefined) v = 5.5;                      // 沒掃到：標準慣例
+    else if (col && col.postExposure && col.postExposure.ov) v = Number(col.postExposure.v) || 0;
+    else v = null;                                            // 掃到、無 `_C`
+    if (v != null) return Math.pow(2, v * w);
+  }
+  // flash 表沒有 exposure 曲線（hoshino：_C 軌峰值 0.3×6EV）→ 用 Volume.weight 的 _C 軌。
+  const sc = postSlotsFor(currentLobby)?.C;
+  if (sc && sc.keys && sc.eEV != null) {
+    const w2 = clamp(weightAtKeys(sc.keys, t), 0, 1);
+    if (w2 > 0) return Math.pow(2, sc.eEV * w2);
+  }
+  return 1;
 }
 // 曝光增益是否走真正的線性路徑（uIntroExp）。
 function flashExpGainPath() {
@@ -3017,7 +3029,10 @@ function tickWhiteFlash() {
     whiteFlashEl.style.opacity = alpha > 0 ? String(alpha) : '0';
   }
   const c = flashCurves();
-  const dof = (c && t >= 0) ? cubicAt(c.dof, t) : 0;
+  // PPV_D 掛 null profile（chise）＝遊戲沒有 DoF Volume；flash 表卻仍有 dof 曲線，
+  // 不該套（4c 步驟 4 §0.6 的反向多套）。
+  const noD = !!postSlotsFor(currentLobby)?.noD;
+  const dof = (!noD && c && t >= 0) ? cubicAt(c.dof, t) : 0;
   const w = dofWeight(dof);
   // mode Off（5 廳）＝遊戲完全不跑 DoF pass；w 極小時黑閃未起、開了只會多一次
   // offscreen pass，故與 mode 一起當開關。第 1 階的 coc=1 近似在 w→0+ 會高估
@@ -3530,8 +3545,12 @@ window.ba_debug = {
     mode: (m) => { if (m === 'faithful' || m === 'mild') { POST_MODE = m; try { localStorage.setItem('ba_post_mode', m); } catch {} applyPostGrade(currentLobby); } return POST_MODE; },
     get status() { return { on: baPostOn, mode: POST_MODE, cfg: baPostCfgFor(currentLobby), filter: !!baPostFilter, stageF: app?.stage?.filters?.length ?? 0, onStage: !!(baPostFilter && app?.stage?.filters?.some(f => f === baPostFilter)) }; },
     apply: (lobby) => applyPostGrade(lobby || currentLobby),
-    cpu: (rgb, lobby) => baPostCpu(rgb, baPostCfgFor(lobby || currentLobby)),
-    test: (rgb, lobby) => { const c = baPostCfgFor(lobby || currentLobby); return c ? { in: rgb, cfg: c, out: baPostCpu(rgb, c) } : null; },
+    cpu: (rgb, lobby) => baPostCpu(rgb, effectivePostCfg(lobby || currentLobby, baPostCfgFor(lobby || currentLobby))),
+    test: (rgb, lobby) => {
+      const k = lobby || currentLobby;
+      const c = effectivePostCfg(k, baPostCfgFor(k));
+      return c ? { in: rgb, cfg: c, out: baPostCpu(rgb, c) } : null;
+    },
     reload: async () => { for (const k of Object.keys(POST_CONFIG)) delete POST_CONFIG[k]; POST_CONFIG_LOAD = null; await loadPostConfig(); return Object.keys(POST_CONFIG).length; },
     stageTint: (v) => { try { app.stage.filters = [new ColorMatrixFilter({ brightness: Number(v) ?? 3 })]; return app.stage.filters.length + ''; } catch (e) { return 'ERR ' + e.message; } },
     clearFilters: () => { app.stage.filters = []; return app.stage.filters.length; },
@@ -3886,7 +3905,7 @@ window.ba_debug = {
     elOpacity: () => lastFlashAlpha,
     blurOn: () => flashBlurOn,
     blurStrength: () => flashBlur.strength,
-    dofWeight: (t) => dofWeight(cubicAt((flashCurves() || {}).dof, t)),
+    dofWeight: (t) => (postSlotsFor(currentLobby)?.noD ? 0 : dofWeight(cubicAt((flashCurves() || {}).dof, t))),
     dofStrength: (w) => dofBlurStrength(w, flashCurves()),
     dofEffective: (w) => dofEffective(w, flashCurves()),
     // 合成 `_D` 參數的測試鉤（本地多數廳都是標準 _D，非標準值用這個驗）
@@ -6176,6 +6195,9 @@ function prettyName(name) {
 // _casual), the Abydos "multi" lobbies (Lobby*_multi / UILobbySpecial2), _Teen
 // packs, and plain resource copies (Airi0_home, *_home_GL) that duplicate the
 // main lobby and should be hidden from the picker.
+// lobbyGroupInfo 的快取（見下方 Airi0 去重分支）
+let _lobbyIndexLower = null, _lobbyIndexLowerFor = null;
+
 function lobbyGroupInfo(key) {
   const low = key.toLowerCase();
   let rest = low;
@@ -6200,7 +6222,13 @@ function lobbyGroupInfo(key) {
   // Airi0_home duplicates Airi_home -> treat the trailing 0 as a duplicate copy.
   if (rest.endsWith('0') && LOBBY_INDEX) {
     const target = rest.slice(0, -1) + '_home';
-    if (Object.keys(LOBBY_INDEX).some(k => k.toLowerCase() === target)) {
+    // 預建小寫 Set：原本每次 lobbyGroupInfo 都 Object.keys(LOBBY_INDEX)（285 次
+    // 配置＋比較，每次重繪 285 組 → 8 萬次），快取一次即可。
+    if (!_lobbyIndexLowerFor || _lobbyIndexLowerFor !== LOBBY_INDEX) {
+      _lobbyIndexLowerFor = LOBBY_INDEX;
+      _lobbyIndexLower = new Set(Object.keys(LOBBY_INDEX).map((k) => k.toLowerCase()));
+    }
+    if (_lobbyIndexLower.has(target)) {
       rest = rest.slice(0, -1);
       isDup = true;
     }
@@ -6856,11 +6884,20 @@ function togglePin(core) {
 // 日服限定（僅日文語音）判斷：看最新版 manifest 有沒有該角色的韓文語音包
 // （voice/KR_<Core>，manifest key 保留原始大小寫、sidebar core 為小寫 → 忽略大小寫）。
 // 解析前/未知 → 視為有（不隱藏）。
+// KR 語音有無：預建 Set（原本每次呼叫都掃 manifest 的數千個 package key，
+// 取消勾選「日服限定」時 = 270 組 × N 次 startsWith，單次重繪可達百萬次比對）。
+let _krVoiceCores = null, _krVoiceFor = null;
 function groupHasKrVoice(core) {
   const p = _assetInfo?.packages;
   if (!p) return true;
-  const low = core.toLowerCase();
-  return Object.keys(p).some(k => k.length > 9 && k.startsWith('voice/KR_') && k.slice(9).toLowerCase() === low);
+  if (_krVoiceFor !== p) {          // manifest 換了才重建
+    _krVoiceFor = p;
+    _krVoiceCores = new Set();
+    for (const k of Object.keys(p)) {
+      if (k.length > 9 && k.startsWith('voice/KR_')) _krVoiceCores.add(k.slice(9).toLowerCase());
+    }
+  }
+  return _krVoiceCores.has(core.toLowerCase());
 }
 
 function renderSidebar() {
@@ -7131,9 +7168,13 @@ function ensurePostFilter() {
 
 const POST_CONFIG = {};
 // lobby_post_components.json：夜車 Agent volumes.json 的後製元件資料真值
-// （LGG gain/gamma、panini active、CA intensity）。與 legacy lobby_post_config
-// 零重疊（legacy g 的廳 ↔ 非 identity LGG 的廳互斥，2026-10-25 檢查）＝並存不雙套。
+// （LGG gain/gamma、panini active、CA intensity）。2026-10-25 當時與 legacy
+// lobby_post_config 零重疊；後續 cfg 補值後實際重疊 84 廳（gain）／29 廳（gamma），
+// 所以現在一律走 resolveLGG 單一來源，不再相乘。
 const POST_COMPONENTS = {};
+// lobby_post_slots.json（工單 4c 步驟 2 產物，scripts/build_post_slots.py 壓縮）：
+// 只收 base weight≠1（4 廳）、_C 靜態權重（11 廳）、PPV_D 掛 null（1 廳）。
+const POST_SLOTS = {};
 let POST_CONFIG_LOAD = null;
 function loadPostConfig() {
   if (POST_CONFIG_LOAD) return POST_CONFIG_LOAD;
@@ -7204,6 +7245,47 @@ window.__grabMean = () => {
   }
   return [Math.round(r/n), Math.round(g/n), Math.round(b/n)];
 };
+// __extractParticles()：把粒子層單獨渲染到 RT 後讀像素（診斷用）。
+// 這是「正常路徑的 DSFX mesh 到底有沒有畫出來」最直接的自證：
+// 粒子層不含角色/場景，非零像素＝粒子層真的輸出。
+window.__extractParticles = () => {
+  if (!particleLayer || !app.renderer?.extract) return null;
+  try {
+    const out = app.renderer.extract.pixels(particleLayer);
+    const px = out.pixels || out;
+    const w = out.width || app.renderer.width, h = out.height || app.renderer.height;
+    let max = 0, sum = 0, bright = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const l = (px[i] + px[i + 1] + px[i + 2]) / 3;
+      if (l > max) max = l;
+      if (l > 2) bright++;
+      sum += l;
+    }
+    return { w, h, max: Math.round(max), mean: +(sum / (px.length / 4)).toFixed(3), bright };
+  } catch (e) { return { error: String(e?.message || e) }; }
+};
+// __grabStats(x,y,w,h)：任意矩形讀回統計（診斷用；readPixels 不需 preserveDrawingBuffer）。
+// 座標同 __particleDebug（stage px、y 向下）。max/mean 為 RGB 平均亮度。
+window.__grabStats = (x, y, w, h) => {
+  const gl2 = app.canvas.getContext('webgl2');
+  if (!gl2) return null;
+  app.render();
+  const pw = gl2.drawingBufferWidth, ph = gl2.drawingBufferHeight;
+  const x0 = Math.max(0, Math.min(pw - 1, x | 0));
+  const y0 = Math.max(0, Math.min(ph - 1, y | 0));
+  const ww = Math.max(1, Math.min(w | 0, pw - x0));
+  const hh = Math.max(1, Math.min(h | 0, ph - y0));
+  const px = new Uint8Array(ww * hh * 4);
+  gl2.readPixels(x0, ph - y0 - hh, ww, hh, gl2.RGBA, gl2.UNSIGNED_BYTE, px);
+  let max = 0, sum = 0, bright = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const l = (px[i] + px[i + 1] + px[i + 2]) / 3;
+    if (l > max) max = l;
+    if (l > 25) bright++;
+    sum += l;
+  }
+  return { x: x0, y: y0, w: ww, h: hh, max: Math.round(max), mean: +(sum / (ww * hh)).toFixed(2), bright };
+};
 // 後製元件資料真值（LGG/panini；與 legacy cfg 並存——零重疊已驗證）
 const postComponentsFor = (lobby) => {
   if (/(?:[&?#])lgg=0/.test(location.search + location.hash)) return null;   // 診斷開關：關閉 LGG/panini 資料層
@@ -7237,6 +7319,108 @@ const baPostCfgFor = (lobby) => {
     b = next;
   }
 };
+// ---- Volume.weight（工單 4c 步驟 2）----
+// 資料：assets/data/lobby_post_slots.json。URP 的多 Volume 混合是「按 weight
+// 朝各 Volume 的值 lerp」，不是相乘、不是相加——本節把 base 權重與 _C 靜態
+// 貢獻換算成有效 cfg；timeline 動畫的 _C 曝光走 flash/intro 路徑（見
+// whiteFlashExpGain）。
+const postSlotsFor = (lobby) => {
+  const key = (lobby || '').toLowerCase();
+  if (POST_SLOTS[key]) return POST_SLOTS[key];
+  let b = key;
+  for (;;) {
+    let next = null;
+    for (const suf of ['_gl', '_home', '_teen', '_multi']) {
+      if (b.endsWith(suf) && b.length > suf.length) { next = b.slice(0, -suf.length); break; }
+    }
+    if (!next) return null;
+    if (POST_SLOTS[next]) return POST_SLOTS[next];
+    b = next;
+  }
+};
+// 線性內插取樣（volume_weights 的 keys 是已取樣的 [t, weight]，不是 cubic）。
+function weightAtKeys(keys, t) {
+  if (!keys || !keys.length) return 0;
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 0; i < keys.length - 1; i++) {
+    const a = keys[i], b = keys[i + 1];
+    if (t <= b[0]) {
+      const dt = b[0] - a[0];
+      return dt <= 1e-9 ? b[1] : a[1] + (b[1] - a[1]) * (t - a[0]) / dt;
+    }
+  }
+  return keys[keys.length - 1][1];
+}
+// URP ColorUtils.PrepareLiftGammaGain（core 2021.3）：components 存的是 profile
+// 原值，要先換成乘數。w 通道該表沒存 → 視為 0（與 verify_post_config.py 同步）。
+function prepareLGG(raw, kind) {
+  const G2L = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const LUM = (v) => v[0] * 0.2126729 + v[1] * 0.7151522 + v[2] * 0.072175;
+  const t = raw.map((v) => G2L(v) * 0.8);
+  const lum = LUM(t);
+  return kind === 'gamma'
+    ? t.map((v) => 1 / Math.max(v - lum + 1, 1e-3))
+    : t.map((v) => v - lum + 1);
+}
+// LGG 單一來源：cfg.g/gm 已是 PrepareLiftGammaGain 乘數（248/248 驗證過），
+// 有它就不要再乘 components（雙套最壞 −17%）；只有 8 廳是 components 獨有。
+function resolveLGG(cfg, pc) {
+  const lg = pc?.lg;
+  const gain = cfg?.g ? cfg.g.slice() : (lg ? prepareLGG(lg.gain, 'gain') : [1, 1, 1]);
+  const gam = cfg?.gm ? cfg.gm.slice() : (lg ? prepareLGG(lg.gamma, 'gamma') : [1, 1, 1]);
+  const lift = cfg?.l ? cfg.l.slice() : [0, 0, 0];
+  return { gain, gam, lift };
+}
+// 把 cfg 換成「含 Volume.weight 的有效值」。只影響 slots 列出的廳，其餘原樣。
+function effectivePostCfg(lobby, cfg) {
+  if (!cfg) return cfg;
+  const s = postSlotsFor(lobby);
+  const out = Object.assign({}, cfg);
+  const lg = resolveLGG(cfg, postComponentsFor(lobby));
+  out.g = lg.gain; out.gm = lg.gam; out.l = lg.lift;
+  if (cfg.cf) out.cf = cfg.cf.slice();
+  if (cfg.p) out.p = cfg.p.slice();
+  const wB = s && typeof s.baseW === 'number' ? s.baseW : 1;
+  if (wB !== 1) {
+    // base weight：曝光在 EV 空間乘 w，其餘朝中性值（1／0）收斂。
+    if (out.e != null) out.e = Math.pow(2, Math.log2(out.e) * wB);
+    if (out.c != null) out.c = 1 + (out.c - 1) * wB;
+    if (out.s != null) out.s = 1 + (out.s - 1) * wB;
+    if (out.ch != null) out.ch *= wB;
+    out.g = out.g.map((v) => 1 + (v - 1) * wB);
+    out.gm = out.gm.map((v) => 1 + (v - 1) * wB);
+    out.l = out.l.map((v) => v * wB);
+    if (out.cf) out.cf = out.cf.map((v) => 1 + (v - 1) * wB);
+    // panini：p=[distance, cropToFit]。weight 只縮 distance；crop 是混合係數，不能乘。
+    if (out.p) out.p = [out.p[0] * wB, out.p.length > 1 ? out.p[1] : 1];
+  }
+  const c = s && s.C;
+  // _C 是唯一曝光來源且沒有 flash 曲線（hoshino）：cfg.e 是 _C 全值、遊戲從未
+  // 以全權重套用，靜態路徑必須讓位給 whiteFlashExpGain 的曲線。
+  if (c && c.eOnly) out.e = 1;
+  if (c && !c.keys && c.w > 0) {
+    const w = c.w;
+    if (c.eEV != null) {
+      const ev = out.e != null ? Math.log2(out.e) : 0;
+      out.e = Math.pow(2, ev + (c.eEV - ev) * w);
+    }
+    // cfg 的 s/c/cf 在抽取時忽略 weight＝已是 _C 全值 → 換成加權值；
+    // 若 cfg 值不是 _C 全值（base 自己也有 override），才從 cfg 值 lerp。
+    const blend = (cur, full) => {
+      if (cur == null || Math.abs(cur - full) < 1e-6) return 1 + (full - 1) * w;
+      return cur + (full - cur) * w;
+    };
+    if (c.sat != null) out.s = blend(out.s, 1 + c.sat * 0.01);
+    if (c.con != null) out.c = blend(out.c, 1 + c.con * 0.01);
+    if (c.cf) {
+      out.cf = (out.cf || [1, 1, 1]).map((v, i) => {
+        const full = c.cf[i];
+        return Math.abs(v - full) < 1e-6 ? 1 + (full - 1) * w : v + (full - v) * w;
+      });
+    }
+  }
+  return out;
+}
 // URP Panini：viewExtents = (aspect*tan(fov/2), tan(fov/2))；fov 取自遊戲
 // 相機系統（STANDARD_FOV=10° 經 CameraFovScaler 換長寬比縮放，見
 // MEMORIAL_LOBBY_SPEC §2.1；16:9 時垂直 7.51°）。曾誤假設 fov=60，
@@ -7258,7 +7442,7 @@ function postPaniniParams(cfg) {
 }
 function applyPostGrade(lobby) {
   if (!ensurePostFilter()) return null;
-  const cfg = baPostOn ? baPostCfgFor(lobby) : null;
+  const cfg = baPostOn ? effectivePostCfg(lobby, baPostCfgFor(lobby)) : null;
   const w = ensurePostWrap();
   // chain=1：逐像素分級移入 encode（線性域、URP 順序），baPostFilter 只留
   // 空間效果（panini/CA，分級參數中和＝srgb2lin/lin2srgb 往返恆等）。
@@ -7273,10 +7457,6 @@ function applyPostGrade(lobby) {
       const lift = Number.isNaN(HDR_POST.liftOverride) ? (cfg.l || [0, 0, 0]) : [HDR_POST.liftOverride, HDR_POST.liftOverride, HDR_POST.liftOverride];
       const gam = Number.isNaN(HDR_POST.gamOverride) ? (cfg.gm || [1, 1, 1]) : [HDR_POST.gamOverride, HDR_POST.gamOverride, HDR_POST.gamOverride];
       const cf = cfg.cf || [1, 1, 1];
-      const pc = postComponentsFor(lobby);
-      if (pc?.lg) {
-        for (let i = 0; i < 3; i++) { gain[i] *= pc.lg.gain[i]; gam[i] *= pc.lg.gamma[i]; }
-      }
       setVec3InPlace(p.uGain, gain); setVec3InPlace(p.uLift, lift);
       setVec3InPlace(p.uGam, gam); setVec3InPlace(p.uCF, cf);
       p.uChain = 1; p.uExp = ex; p.uCon = con; p.uSat = sat; p.uTone = HDR_POST.tm;
@@ -7293,11 +7473,9 @@ function applyPostGrade(lobby) {
   u.uCon = HDR_POST.on ? 1 : (cfg.c ?? 1);
   u.uSat = HDR_POST.on ? 1 : (cfg.s ?? 1);
   u.uChroma = cfg.ch ?? 0;
-  const pc = postComponentsFor(lobby);
-  const lggGain = pc?.lg?.gain || [1, 1, 1], lggGam = pc?.lg?.gamma || [1, 1, 1];
-  u.uGain = HDR_POST.on ? [1, 1, 1] : (cfg.g || [1, 1, 1]).map((v, i) => v * lggGain[i]);
+  u.uGain = HDR_POST.on ? [1, 1, 1] : (cfg.g || [1, 1, 1]);
   u.uLift = HDR_POST.on ? [0, 0, 0] : (cfg.l || [0, 0, 0]);
-  u.uGam = HDR_POST.on ? [1, 1, 1] : (cfg.gm || [1, 1, 1]).map((v, i) => v * lggGam[i]);
+  u.uGam = HDR_POST.on ? [1, 1, 1] : (cfg.gm || [1, 1, 1]);
   u.uCF = HDR_POST.on ? [1, 1, 1] : (cfg.cf || [1, 1, 1]);
   u.uPanini = postPaniniParams(cfg);
   {
@@ -8787,7 +8965,7 @@ async function loadBootData() {
   const [camera, idx, transforms, icons, chat, touch, zones, schedule, voiceIdx,
          timelines, clipMix, clipGraph, spineMix, titleVoices, flash,
          bgmCsv, studentsCsv, subtitles, dialogTypes, postConfig, charProfiles, lobbyParticles,
-         pools, postComponents, activationWins] = await Promise.all([
+         pools, postComponents, activationWins, postSlots, meshGeom] = await Promise.all([
     settle(json('assets/data/lobby_camera_config.json')),
     settle(json('assets/data/lobby_index.json').catch(() => json('assets/lobby_index.json'))),
     settle(json('assets/data/lobby_transforms.json')),
@@ -8813,12 +8991,22 @@ async function loadBootData() {
     settle(json('assets/data/lobby_spine_pools.json')),
     settle(json('assets/data/lobby_post_components.json')),
     settle(json('assets/data/activation_windows.json')),
+    settle(json('assets/data/lobby_post_slots.json')),
+    settle(json('assets/data/mesh_geom.json')),
   ]);
 
   if (camera?.MaxScale != null) CAMERA.maxScale = camera.MaxScale;
   if (camera?.Weight != null) CAMERA.weight = camera.Weight;
   if (idx) { LOBBY_INDEX = idx; ORDER = Object.keys(idx); }
   if (postComponents) Object.assign(POST_COMPONENTS, postComponents);
+  if (postSlots?.halls) Object.assign(POST_SLOTS, postSlots.halls);
+  if (meshGeom) Object.assign(MESH_GEOM, meshGeom);
+  // 錨點 roll（工單 8 N2）：alignment=2（Local）的 billboard 粒子要跟發射器錨點的
+  // 面內旋轉一起轉。資料＝BA-Agent-Output8/data/alignment_audit.json 的
+  // {ps_pid: anchorRollDeg}（127 顆中 94 顆非零，waterfall 157°/178° 最極端）。
+  try { Object.assign(ALIGN_ROLL, await json('assets/data/alignment_roll.json')); } catch {}
+  // custom data 曲線（138 顆 enabled CDM 系統；工單 8 N3 定案 t＝正規化歲數）。
+  try { Object.assign(CD_CURVES, await json('assets/data/custom_data_curves.json')); } catch {}
   LOBBY_TRANSFORMS = transforms;
   STUDENT_ICONS = icons || {};
   CHAT_ANCHORS = chat || {};
@@ -8931,6 +9119,28 @@ async function init() {
   await app.init({ resizeTo: window, antialias: true, backgroundColor: bgOv ? parseInt(bgOv[1], 16) : 0x1f1825, autoDensity: true });
   const canvas = app.canvas;
   document.getElementById('app').appendChild(canvas);
+
+  // DSFX 探針（?dsfx=1）：用 ch0172_home/Oil_01 的實際材質
+  // （FX_Dirt_02_F_04 → DSFX/FX_SHADER_Additive_0）在畫面中央畫一顆 texture-sheet
+  // 粒子。只走 fragment 原碼；vertex/UBO 由 renderer/dsfx.js 轉成 Pixi 形式。
+  // 僅診斷用，不影響正常粒子路徑。
+  if (/(?:[&?#])dsfx=1/.test(location.search + location.hash)) {
+    (async () => {
+      try {
+        const tex = await Assets.load(assetUrl('assets/particles/common/FX_Dirt_02_F_04.png'));
+        const q = createDsfxQuad({ texture: tex, frame: 3 });
+        q.zIndex = 1e6;
+        app.stage.sortableChildren = true;
+        q.scale.set(320);
+        q.position.set(app.screen.width / 2, app.screen.height / 2);
+        app.stage.addChild(q);
+        app.ticker.add(() => q.setFrame(Math.floor(performance.now() / 600) % 4));
+        log('[dsfx] ch0172 Oil_01 Additive_0 probe mounted');
+      } catch (e) {
+        log('[dsfx] probe failed: ' + (e?.message || e));
+      }
+    })();
+  }
 
   // GPU context 遺失（手機切到背景、驅動 TDR、省電重置）→ 畫面會永久凍結、
   // 使用者只能自己重開。這裡在恢復後重載目前大廳（貼圖/RT 全部重建）。
@@ -9320,6 +9530,7 @@ async function init() {
     const cfg = hdrPostCfgPending;
     const p = hdrPostU.uniforms;
     if (cfg) {
+      // cfg 已在 applyPostGrade 走過 effectivePostCfg（LGG 單一來源＋weight）
       const ex = Number.isNaN(HDR_POST.exOverride) ? (cfg.e ?? 1) : HDR_POST.exOverride;
       const con = Number.isNaN(HDR_POST.conOverride) ? (cfg.c ?? 1) : HDR_POST.conOverride;
       const sat = Number.isNaN(HDR_POST.satOverride) ? (cfg.s ?? 1) : HDR_POST.satOverride;
@@ -9327,10 +9538,6 @@ async function init() {
       const lift = Number.isNaN(HDR_POST.liftOverride) ? (cfg.l || [0, 0, 0]) : [HDR_POST.liftOverride, HDR_POST.liftOverride, HDR_POST.liftOverride];
       const gam = Number.isNaN(HDR_POST.gamOverride) ? (cfg.gm || [1, 1, 1]) : [HDR_POST.gamOverride, HDR_POST.gamOverride, HDR_POST.gamOverride];
       const cf = cfg.cf || [1, 1, 1];
-      const pc = postComponentsFor(lobby);
-      if (pc?.lg) {
-        for (let i = 0; i < 3; i++) { gain[i] *= pc.lg.gain[i]; gam[i] *= pc.lg.gamma[i]; }
-      }
       setVec3InPlace(p.uGain, gain); setVec3InPlace(p.uLift, lift);
       setVec3InPlace(p.uGam, gam); setVec3InPlace(p.uCF, cf);
       p.uChain = 1; p.uExp = ex; p.uCon = con; p.uSat = sat; p.uTone = HDR_POST.tm;
@@ -9821,7 +10028,16 @@ async function onSpaceVerify() {
     renderSidebar();
   });
   syncSbSort();
-  sbSearch.addEventListener('input', () => renderSidebar());
+  // 搜尋：debounce + IME 守衛。renderSidebar 會重建 ~284 列、約 2,000 個 DOM 節點，
+  // 每鍵全量重建在 CJK 組字期間（composition 每鍵都觸發 input）會明顯卡頓。
+  let sbSearchTimer = 0, sbComposing = false;
+  sbSearch.addEventListener('compositionstart', () => { sbComposing = true; });
+  sbSearch.addEventListener('compositionend', () => { sbComposing = false; clearTimeout(sbSearchTimer); renderSidebar(); });
+  sbSearch.addEventListener('input', () => {
+    if (sbComposing) return;                 // 組字中不重繪
+    clearTimeout(sbSearchTimer);
+    sbSearchTimer = setTimeout(renderSidebar, 150);
+  });
   sbList.addEventListener('click', (e) => {
     const item = e.target.closest('.sb-item');
     if (item) selectLobby(item.dataset.key);
@@ -10856,16 +11072,77 @@ let LOBBY_PARTICLES = {};   // lobbyKey -> { systems: [...] }
 // （Glow 曲線與 Recorded 同一 director 時間軸）；flash 結束/skip 後 t=∞——
 // 「clip 末保持最後值」的遊戲語意（recorded 不回滾）。
 let ACTIVATION_WINDOWS = {};
+// ---- Mesh 粒子（renderMode=4，253 顆／28 廳）----
+// 幾何：assets/data/mesh_geom.json（從 bundle 抽出的真頂點/UV/索引；座標已是 2D
+// 螢幕平面，50 個 mesh／3,898 頂點）。尺寸語意 H1（工單 4c 步驟 1＋工單 5 N1
+// native 仲裁）：px＝mesh 頂點 × startSize × sizeMul —— 不除 bounds、不乘 0.05。
+// 每個粒子一個 Mesh，共用 per-system 的 MeshGeometry；一次能畫的頂點數受
+// Pixi 幾何上限約束（本庫最大 102 頂點）。
+const MESH_GEOM = {};
+// 粒子 path_id → 發射器錨點面內 roll（度，Unity 空間）。見 ALIGN_ROLL 載入處。
+const ALIGN_ROLL = {};
+// 粒子 path_id → custom data 曲線（cd1/cd2 各 4 通道）。工單 7 A4／工單 8 N3：
+// t＝age/startLifetime（正規化歲數）、每顆粒子各自 Evaluate。
+const CD_CURVES = {};
+const MESH_PARTICLE_VERT = `in vec2 aPosition; in vec2 aUV; out vec2 vUV;
+  uniform mat3 uProjectionMatrix; uniform mat3 uWorldTransformMatrix; uniform mat3 uTransformMatrix;
+  void main(void){
+    mat3 m = uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix;
+    vUV = aUV;
+    gl_Position = vec4((m * vec3(aPosition, 1.0)).xy, 0.0, 1.0); }`;
+const MESH_PARTICLE_FRAG = `precision highp float;
+  in vec2 vUV; out vec4 finalColor;
+  uniform sampler2D uTex; uniform vec3 uTint; uniform float uAlpha; uniform vec2 uFlip;
+  void main(void){
+    vec2 uv = mix(vUV, vec2(1.0) - vUV, uFlip);
+    vec4 c = texture(uTex, uv);
+    float a = c.a * uAlpha;
+    finalColor = vec4(c.rgb * uTint * a, a); }`;   // additive 需預乘
+function meshGeometryFor(sys) {
+  if (sys._meshGeo !== undefined) return sys._meshGeo;
+  const d = sys.def;
+  let g = null;
+  if (d.renderMode === 4) {
+    for (const r of (d.renderer?.meshes || [])) {
+      const key = r && String(r.path);
+      if (key && key !== '0' && MESH_GEOM[key]) { g = MESH_GEOM[key]; break; }
+    }
+  }
+  if (!g || !g.positions?.length) { sys._meshGeo = null; return null; }
+  const n = g.positions.length;
+  const pos = new Float32Array(n * 2), uv = new Float32Array(n * 2);
+  // Unity 座標 y-up、UV v-up；Pixi 螢幕 y-down、貼圖 v-down → 兩者都要翻。
+  for (let i = 0; i < n; i++) {
+    pos[i * 2] = g.positions[i][0]; pos[i * 2 + 1] = -g.positions[i][1];
+    const u = g.uvs[i] || [0, 0];
+    uv[i * 2] = u[0]; uv[i * 2 + 1] = 1 - u[1];
+  }
+  // N6：8/50 mesh 的 UV 超出 [0,1]（sea2 U −0.0146..1.1714、sea3 −0.0531..0.668 等），
+  // 引擎原本用 clamp-to-edge 會把 atlas wrapping 壓成邊緣色 → 標記後改用 repeat 取樣。
+  const wrap = g.uvs.some((u2) => u2 && (u2[0] < -1e-4 || u2[0] > 1.0001 || u2[1] < -1e-4 || u2[1] > 1.0001));
+  try {
+    sys._meshGeo = new MeshGeometry({ positions: pos, uvs: uv, indices: new Uint32Array(g.indices) });
+    sys._meshGeo.uvWrap = wrap;
+  } catch (e) {
+    log('[particles] mesh 幾何建立失敗: ' + (e?.message || e));
+    sys._meshGeo = null;
+  }
+  return sys._meshGeo;
+}
 let particleLayer = null;   // Spine 的 child；裝各系統的 Container（前景，z≥0）
 let particleBehind = null; // spine 的前一個 sibling；z<0 的系統（透明佇列 back-to-front：
                            // 遊戲裡 z<0 的粒子排序在角色後→被角色蓋住。airi boke_R_3(4)
                            // z=−0.9m 壓在 Airi 裙子上＝遊戲看不到的原因，2026-10-25）
 let particleSystems = [];   // { def, container, parts:[{sp, age, life, vx, vy, spin}], emitT }
 let particleTickerFn = null;
-// prefab 粒子資料是 Unity 米制（SkeletonData scale 0.01 後）；pixi spine 的 local
-// 單位是 spine 編輯單位（.skel 原始座標，fitScene charScale=vw/2800 證實未套 0.01）
-// →米制 ×100＝編輯單位。
-const PARTICLE_M2E = 100;
+let particleIdSeq = 0;   // 粒子穩定 id（probe/診斷用：跨取樣追同一顆粒子量速度）
+// 粒子幾何（world3d／vAxes／axLen）自 2026-10-27「軸尺度模型定案」起，dump 端就
+// 直接輸出 **spine 編輯單位（px）**——推導：SkeletonUtilityBone 的 localPosition
+// = 骨骼 px × SkeletonData.scale 0.01 ⇒ 錨點（root 骨骼 GO）空間 1 單位 = 100 px；
+// home GO ×100（A＝錨點→prefab 根 scale 積，全庫 =100）⇒ prefab 根空間
+// 1 單位 = 100/A = 1 px。因此引擎端不再有米制→px 的乘數（舊 PARTICLE_M2E=100
+// 已移除：它在「鏈停在 anchor」的廳與資料 ×100 恰好互消，在 FX 群/root 帶偏移的
+// 廳則重複套用＝560 顆系統差 100 倍）。詳見 docs/particles-audit-2026-10-26.md §3.1。
 // Local 模式粒子的尺寸/發射盒額外乘數＝400。語意已由夜班工單 2 以 libunity.so
 // 反彙編釘死（FORMULA.md 公式 1）：kLocal=×|自身 localScale|、kHierarchy=×|lossy|；
 // 大廳 prefab 之上存在場景父層縮放 S*=0.0025——kHierarchy 的 lossy 含 S* 自相消
@@ -10874,6 +11151,47 @@ const PARTICLE_M2E = 100;
 // selfScale 全=1、fullNet∈{1,0.01}——與舊啟發式（netScale==0.01 && selfScale==1）
 // 在現有庫等價（視覺零變化），但對未來新角色自動正確。
 const PSLOCAL_DEFAULT = 400;
+// URL psLocal=<f> 覆寫（開發校準用）；模組級只解析一次（舊版每顆粒子 spawn 都跑
+// 一次 regex——每秒可達數千次）。
+const PSLOCAL = Number(/(?:[&?#])psLocal=([\d.]+)/.exec(location.search + location.hash)?.[1]) || PSLOCAL_DEFAULT;
+// 重力倍率（開發用）：gravityModifier 是世界空間加速度，非 scalingMode 縮放項
+// （game_semantics §1 明載「不隨 hierarchy 縮放」）——現行乘 velMul 對 Local/Shape
+// 模式量綱可疑（Hierarchy=100 vs Local=400）＝殘項「世界加速度誤乘 velMul」，
+// 待視覺仲裁；此旋鈕可在不改碼下 A/B（gravMul=4 即把 Hierarchy 系統補到 400）。
+const GRAV_MUL = Number(/(?:[&?#])gravMul=([\d.]+)/.exec(location.search + location.hash)?.[1]) || 1;
+// velmod=0：關閉「第二輪新增的速度語意」（orbital/radial/speedModifier/ClampVelocity/
+// Box 系的 startSpeed +Z 投影）＝回到 2026-10-26 之前的行為，供 A/B 與迴歸比對。
+const VELMOD_OFF = /(?:[&?#])velmod=0/.test(location.search + location.hash);
+// orbital/radial 強度旋鈕（視覺仲裁用：量綱/語意有文獻不確定處，見 audit 文件）。
+const ORB_MUL = Number(/(?:[&?#])orbMul=([\d.]+)/.exec(location.search + location.hash)?.[1]);
+const RAD_MUL = Number(/(?:[&?#])radMul=([\d.]+)/.exec(location.search + location.hash)?.[1]);
+// wsp=0：關閉「世界空間（space=World）轉框」語意（velocityOL 線性＋orbital），供 A/B。
+const WSP_OFF = /(?:[&?#])wsp=0/.test(location.search + location.hash);
+// rng=time：關閉決定性隨數（autoRandomSeed=False 的系統改用 Math.random）供 A/B。
+const RNG_TIME = /(?:[&?#])rng=time/.test(location.search + location.hash);
+// sub=0／trail=0：關閉子發射器／緞帶拖尾層（A/B 與除錯用）。
+const SUB_OFF = /(?:[&?#])sub=0/.test(location.search + location.hash);
+const TRAIL_OFF = /(?:[&?#])trail=0/.test(location.search + location.hash);
+// stretch=0：關閉 Stretched billboard（renderMode=1，全庫 22 顆）回舊 billboard，
+// 供 A/B。夜班 3 任務 1 公式：len = size×LengthScale（本庫 VelocityScale 全 0）、
+// 軸＝速度方向、寬＝size。
+const STRETCH_OFF = /(?:[&?#])stretch=0/.test(location.search + location.hash);
+// rot3d=0：關閉 rotation3D（startRotationX/Y 的傾斜壓扁）供 A/B——這輪唯一會改動
+// 已驗收廳（airi 櫻花花瓣 rot3D=±45°）的項，需目視復核時可一鍵回舊行為。
+const ROT3D_OFF = /(?:[&?#])rot3d=0/.test(location.search + location.hash);
+// pivot=0／flip=0：關閉 PSR pivot／flip（夜班 6 N4）供 A/B。
+const PIVOT_OFF = /(?:[&?#])pivot=0/.test(location.search + location.hash);
+const FLIP_OFF = /(?:[&?#])flip=0/.test(location.search + location.hash);
+// DSFX 綁定模式（2026-10-30）：預設資料驅動（matShader 是 Additive_0 就綁，
+// _Color 取 matColor、ST 取材質 tiling）。A/B 逃生閘：
+//   dsfx=legacy → 只認舊的 4 個硬編 path_id（390 顆）
+//   dsfx=off    → 全部退回 Sprite 路徑
+const DSFX_MODE = /(?:[&?#])dsfx=(off|legacy)\b/.exec(location.search + location.hash)?.[1] || 'auto';
+// sortingFudge 排序權重（renderer/particle-sort.js 有完整證據鏈）。A/B 逃生閘：
+//   fudge=off → 忽略 renderFudge，退回純 renderOrder＋z 規則（改動前行為）
+const FUDGE_MODE = /(?:[&?#])fudge=off\b/.test(location.search + location.hash) ? 'off' : 'on';
+// 錨點 roll（alignment=2）：A/B 逃生閘 anchorRoll=off 可回到改動前（純 View 朝向）。
+const ANCHOR_ROLL_OFF = /(?:[&?#])anchorRoll=off\b/.test(location.search + location.hash);
 
 // 材質 path_id → 貼圖資產名（assets/particles/{lobbyKey}/<name>.png）。
 // 貼圖抽自遊戲共用特效材質的 _MainTex；對應關係以材質 dump 為準。
@@ -10883,6 +11201,13 @@ const PARTICLE_TEX_BY_MAT = {
   '-7072478924192317810': 'boke_a',
   '-6724683030127153740': 'boke_b',
   '5832294079426220345': 'dust',
+  // 夜班 6（N7）：subEmitter 35 顆目標的材質在 per-lobby materials bundle，
+  // dump 只索引 common → tex=None；材質→貼圖已在 bundle 內解出（跨 bundle 唯讀）。
+  // 主貼圖以 _Tex_Mask（Splash／Noise）近似（DSFX 自訂 slot 名）。
+  '2814450509714886293': 'FX_TEX_Splash_01',     // FX_MAT_Step_01_3100
+  '133248031188445010': 'FX_TEX_Splash_01',       // FX_MAT_Step_01_3000
+  '5864065064511787402': 'FX_TEX_Water_2',        // FX_MAT_Water_Flow_01（ch0095）
+  '-6634388405081619492': 'FX_TEX_Water_Trail_1', // FX_MAT_Water_Flow_01（misaki）
 };
 
 // 程式生成佔位貼圖：真貼圖抽檔到位前的開發驗證用（星＝四芒星芒、圓＝軟邊散景）。
@@ -10952,13 +11277,15 @@ function particleTex(lobbyKey, texName, matColor) {
   }
   const v = particleTexCache[key];
   return v && typeof v.then === 'function' ? null : v || null;
-}
-// UVModule 貼圖集幀貼圖（audit #1）：base 貼圖切 grid 幀（row-major）。
+}    // UVModule 貼圖集幀貼圖（audit #1）：base 貼圖切 grid 幀（row-major）。
+// 快取 key 必須含 matColor 與 uvTiles：同一貼圖名在非均勻 _Color（罕見，會烘貼圖）
+// 或不同 grid 的系統間共用時，舊 key 會回錯 source/幀（2026-10-26 audit）。
 const particleFrameTexCache = new Map();
 function frameTexture(sys, fi) {
   const base = particleTex(sys.pKey, sys.texName, sys.def.matColor);
   if (!base) return null;
-  const key = `${sys.pKey}/${sys.texName}@f${fi}`;
+  const key = `${sys.pKey}/${sys.texName}@${(sys.def.matColor || [1, 1, 1]).join(',')}@` +
+              `${(sys.def.uvTiles || []).join('x')}@f${fi}`;
   let ft = particleFrameTexCache.get(key);
   if (!ft) {
     const tx = sys.def.uvTiles[0], ty = sys.def.uvTiles[1];
@@ -10999,6 +11326,106 @@ function mmcAt(mm, t, rng) {
   }
   if (mm.mode === 'curve') return curveAt(mm.keys, mm.mul ?? 1);
   return 1;
+}
+
+// UVModule 幀 index（2026-10-29，工單 4 新資料）：frameOverTime 完整 MinMaxCurve。
+// 舊版一律 floor(t×cycles×N) 線性輪播——191 顆常數態（scalar 68／two-constants
+// 123）在遊戲是「固定幀」，舊版卻跑完整張 sheet。scalar→全程同一幀；
+// two-constants→出生抽一個固定值（p.uvR，獨立於顏色隨數）；curve→對
+// (t×cycles mod 1) 取樣後映射到 0..N−1。animationType=1（SingleRow）只跑
+// 第 0 列的 tilesX 幀（先前 8×8 被當 64 幀全跑）。
+function uvFrameIndex(d, t, p) {
+  const tiles = d.uvTiles;
+  const uvN = tiles ? (tiles[0] * tiles[1]) : 0;
+  if (uvN <= 1) return 0;
+  const anim = d.uvAnim || {};
+  const single = anim.type === 1;                 // SingleRow：只跑一列的 tilesX 幀
+  const nx = Math.max(1, tiles[0] | 0), ny = Math.max(1, tiles[1] | 0);
+  const n = single ? nx : uvN;
+  const cyc = anim.cycles ?? 1;
+  let fi;
+  if (d.uvFrame) {
+    const tt = cyc > 0 ? (t * cyc) % 1 : 0;
+    const v = mmcAt(d.uvFrame, tt, () => (p && p.uvR != null ? p.uvR : 0));
+    fi = Math.floor(v * n);
+    if (!(fi >= 0)) fi = 0;                       // NaN 保險
+    if (fi > n - 1) fi = n - 1;
+  } else {
+    fi = Math.max(0, Math.floor(t * cyc * n) % n);
+  }
+  if (single) {
+    // Unity rowMode（ParticleSystemAnimationRowMode）：0=Custom（startFrame；dump 缺
+    // → 第 0 列）、1=Random（逐粒子抽列）、2=MeshIndex。夜班 6 的 RT-1 把 0/1 寫反，
+    // 以 Unity 枚舉為準；全庫 SingleRow 皆 rowMode=0，故目前不抽列（N13 golden
+    // 對 ch0069 也期望第 0 列）。
+    const row = ((d.uvRowMode ?? 0) === 1 && p && p.uvRow != null)
+      ? Math.min(ny - 1, Math.max(0, Math.floor(p.uvRow * ny))) : 0;
+    fi += row * nx;
+  }
+  return fi;
+}
+
+// Mesh 初始幀（2026-10-29）：Mesh 的貼圖綁在 shader resources，不像 sprite 能逐幀
+// 換 texture；71 顆帶 uvTiles 的 mesh 系統全是常數 frameOverTime，因此在出生時
+// 直接選對固定幀（否則永遠第 0 幀）。two-constants 要在建立圖層前先抽 uvR，
+// 回傳給粒子沿用（避免同一顆粒子的貼圖與狀態不一致）。
+function meshInitialUV(d, sys) {
+  const uvN = d.uvTiles ? (d.uvTiles[0] * d.uvTiles[1]) : 0;
+  if (uvN <= 1 || !d.uvFrame) return { fi: 0, uvR: null, uvRow: null };
+  const uvR = d.uvFrame.mode === 'two-constants' ? sys.rng() : null;
+  const uvRow = (d.uvAnim?.type === 1 && (d.uvRowMode ?? 0) === 1) ? sys.rng() : null;
+  return { fi: uvFrameIndex(d, 0, { uvR: uvR ?? 0, uvRow }), uvR, uvRow };
+}
+
+// SizeModule 逐軸（2026-10-29）：separateAxes 的 81 顆——x 曲線＝寬、y 曲線＝高；
+// z 對 billboard 面積無影響（正交投影下深度不進畫面），故只回 x/y。
+// two-curves 態以出生隨數固定（與顏色梯度共用 gradU 是既有行為）。
+function sizeOverLifetimeAt(d, t, p) {
+  const x = d.sizeOverLifetime
+    ? (Array.isArray(d.sizeOverLifetime)
+        ? mmcAt({ mode: 'curve', keys: d.sizeOverLifetime }, t, () => p.gradU)
+        : mmcAt(d.sizeOverLifetime, t, () => p.gradU))
+    : 1;
+  const y = d.sizeOverLifetimeY ? mmcAt(d.sizeOverLifetimeY, t, () => p.gradU) : x;
+  return [x, y];
+}
+// 決定性隨數（2026-10-27 第四輪）：全庫 5723 顆系統 autoRandomSeed=False（固定種子
+// ＝遊戲粒子是決定性的）——舊版一律 Math.random，同一廳每次載入的粒子分佈都不同，
+// 逐幀與遊戲錄影比對時無法區分「語意錯」與「隨數不同」。mulberry32(seed) 只要種子
+// 相同就同序列（非 Unity 的隨數演算法，故不保證逐顆與遊戲相同，但保證可重現）。
+// 種子＝randomSeed 混入 path_id 的小雜湊（同廳多顆系統共用 seed 也各自獨立）。
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+function mulberry32(a) {
+  return function () {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function sysRng(def) {
+  if (RNG_TIME || def.autoRandomSeed !== false) return Math.random;
+  return mulberry32((fnv1a(String(def.path_id || def.name || 'x')) ^ (def.randomSeed | 0)) >>> 0);
+}
+// 世界軸→node 本地（velocityOL/forceOL space=World 的轉框）：wRot 的列＝三個世界
+// 軸在本地座標的分量（dump 端 v_local = rot3⁻¹·v_world），故 v_local_i = Σ_j w_j·wRot[j][i]。
+// 只轉軸、不轉量綱（見 dump 端註與 audit §4 的裁定）。
+function worldToLocal(wr, w) {
+  return [w[0] * wr[0][0] + w[1] * wr[1][0] + w[2] * wr[2][0],
+          w[0] * wr[0][1] + w[1] * wr[1][1] + w[2] * wr[2][1],
+          w[0] * wr[0][2] + w[1] * wr[1][2] + w[2] * wr[2][2]];
+}
+// 發射率真值（2026-10-26 第二輪）：scalar/constant 態用 emissionRate（＝scalar）；
+// curve/two-constants 態（全庫 10 顆）必須用 emissionRateCurve——two-constants 的
+// scalar 欄位是「上限值」不是率本身，舊版直接拿它當率＝永遠以最大速率發射。
+function emissionRateOf(d, rng) {
+  const rc = d.emissionRateCurve;
+  if (rc && rc.mode !== 'scalar' && rc.mode !== 'constant') return Math.max(0, mmcAt(rc, 0, rng));
+  return d.emissionRate || 0;
 }
 function gradAlphaAt(grad, t) {
   if (!grad) return 1;
@@ -11085,13 +11512,22 @@ function teardownLobbyParticles() {
         Promise.resolve(Assets.unload(url)).catch(() => {});
       }
     }
+    // 幀貼圖同樣要清：它只是 base source 的 frame 視圖，base 被 unload 後留著就是
+    // 「已銷毀 source 的 Texture」——再進同一大廳時 frameTexture 會從快取回舊物件
+    // 而整片不顯示（2026-10-26 audit）。當前大廳的鍵保留（source 還活著）。
+    for (const [k, t] of particleFrameTexCache) {
+      if (bases.some((bx) => k.startsWith(bx + '/'))) continue;
+      particleFrameTexCache.delete(k);
+      try { t.destroy(true); } catch {}
+    }
   } catch {}
 }
 
 // __particleDebug：全部粒子系統的螢幕位置（實機對位仲裁用——與遊戲錄影的
 // 閃爍事件比對，定案 pFrame 與 Star 家族歸屬）。
 window.__particleDebug = () => {
-  const out = { stars: [], others: [], iw: window.innerWidth, ih: window.innerHeight };
+  const out = { stars: [], others: [], iw: window.innerWidth, ih: window.innerHeight,
+                lobby: typeof currentLobby === 'string' ? currentLobby : null };
   try {
     const gp = (o) => { const p = o.getGlobalPosition(); return [+p.x.toFixed(1), +p.y.toFixed(1)]; };
     out.spineOrigin = spine ? gp(spine) : null;
@@ -11106,9 +11542,16 @@ window.__particleDebug = () => {
     const gp = sys.container.getGlobalPosition();
     const rec = { name: sys.def.name, intro: !!sys.intro, x: +gp.x.toFixed(1), y: +gp.y.toFixed(1),
                   world: sys.def.world, live: sys.parts.length,
+                  // 透明佇列落點自證（particle-sort.js）：z＝容器 zIndex、
+                  // force＝−1 強制前／+1 強制後／0 未觸發、behind＝在角色後容器。
+                  z: sys.container.zIndex, force: sys.sortForce | 0,
+                  behind: !!particleBehind && sys.container.parent === particleBehind,
+                  // 繪製分支自證：Mesh＋__dsfx＝DSFX shader；Sprite＝fallback。
+                  dsfx: sys.parts.some((p) => !!p.dsfx),
+                  kinds: [...new Set(sys.parts.flatMap((p) => p.layers.map((L) => L.sp.constructor.name)))],
                   parts: sys.parts.slice(0, 24).map((p) => {
                     const g = p.sp.getGlobalPosition();
-                    return [+g.x.toFixed(0), +g.y.toFixed(0), +p.sp.alpha.toFixed(2)];
+                    return [+g.x.toFixed(0), +g.y.toFixed(0), +p.sp.alpha.toFixed(2), p.id || 0];
                   }) };
     (/Star/.test(sys.def.name) ? out.stars : out.others).push(rec);
   }
@@ -11131,6 +11574,14 @@ function initLobbyParticles(lobbyKey) {
   // 後綴剝離 fallback（同 flashCurves/baPostCfgFor 慣例）。
   let def = LOBBY_PARTICLES?.[lobbyKey];
   let pKey = lobbyKey;
+  // 2026-10-31：資源包來的廳名帶 `Lobby` 前綴（LobbyAyane_multi），而 dump 的鍵是
+  // 「剝前綴＋_home」（ayane_multi_home）。先試這個映射，再走後綴剝離 fallback。
+  if (!def && /^lobby/i.test(lobbyKey)) {
+    const b0 = lobbyKey.slice(5).toLowerCase();
+    for (const c of [b0, b0 + '_home']) {
+      if (LOBBY_PARTICLES?.[c]) { def = LOBBY_PARTICLES[c]; pKey = c; break; }
+    }
+  }
   if (!def) {
     let b = (lobbyKey || '').toLowerCase();
     for (;;) {
@@ -11148,6 +11599,8 @@ function initLobbyParticles(lobbyKey) {
   particleLayer = new Container();
   particleLayer.eventMode = 'none';
   particleLayer.label = 'lobbyParticles';
+  // 診斷鉤子：像素探針（tests/particle_pixels_probe_main.js）需要直接抓粒子層。
+  window.__particleLayerRef = particleLayer;
   spine.addChild(particleLayer);   // 繼承 spine 的相機/縮放變換（遊戲中粒子掛 SkeletonUtility root 下，同空間）
   // 背景宿主：spine 的前一個 sibling（畫在角色之下、bg 之上），變換每幀同步 spine
   if (spine.parent) {
@@ -11191,17 +11644,36 @@ function initLobbyParticles(lobbyKey) {
   // 覆寫）。Star 家族 2026-10-26 用戶核可解禁——與其他粒子統一由實驗性
   // 開關（ba_particles）管理，不再個別封鎖。
   for (const sys of def.systems) {
-    if (sys.goActive === false) continue;   // GO active=False：遊戲 idle 不渲染（airi particle_Idle 族——2026-10-25 用戶截圖抓包）
+    // 靜態活性（2026-10-26 audit）：自身 GO 或「任一祖先 GO」m_IsActive=false →
+    // 遊戲整棵子樹不渲染/不模擬（Unity GO active 語意）。dump 端 goActive=自身、
+    // ancInactive=祖先（舊資料無 ancInactive→視為 false，行為不變）。
+    // activation 窗（timeline m_IsActive/control track 真值）存在時以「窗」為準——
+    // 全庫 437 顆系統自身 GO 靜態 inactive 但有窗（akane Star_intro/dust_1、
+    // akari start*/start_02），舊版在 init 直接 continue ＝遊戲 intro 期會出現的
+    // 特效我們完全漏掉；反之祖先 inactive 無窗的 509 顆是幽靈（不該畫）。
+    const actWin = ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)] || null;
+    if (sys.goActive === false || sys.ancInactive === true) {
+      if (!actWin) continue;
+    }
     if (!sys.material || Number(sys.material.m_PathID) === 0) continue;   // FX/intro_fx 無材質引用（JSON 內 m_PathID 為字串）
     // 貼圖：sys.tex（2026-10-24 批次 dump，材質名＝common/ 檔名）→ 舊映射
     // PARTICLE_TEX_BY_MAT（per-lobby 舊檔）→ 跳過。
-    const texName = sys.tex || PARTICLE_TEX_BY_MAT[String(sys.material.m_PathID)];
+    // 2026-10-31：DSFX 多貼圖家族（Step_0 等）的主貼圖可以是 null（Unity 端
+    // def_texture="white"）——只要材質的某個 slot 有貼圖就放行，交給 shader 取樣。
+    let texName = sys.tex || PARTICLE_TEX_BY_MAT[String(sys.material.m_PathID)];
+    if (!texName) {
+      const b = dsfxBindingFor(sys, DSFX_MODE);
+      const t = b && b.textures;
+      // 家族 slot 全掃（Matcap 用 _Main_Tex/_Matcap_Tex，舊版硬編四選一會把 50 顆全丟掉）
+      const slotTex = t && (Object.values(t).find(Boolean));
+      if (slotTex) texName = slotTex;
+    }
     if (!texName) { log(`[particles] 無貼圖映射: ${sys.name} mat=${sys.material.m_PathID}`); continue; }
     if (psOnly && !psOnly.test(sys.name)) continue;
     const container = new Container();
     container.eventMode = 'none';
-    // 系統原點：dump world＝<X>_home 系 GO 鏈相對 SkeletonUtility root 的米制
-    // 位置（程式化累積）→ 編輯單位；y 符號見 pFrame 註解。
+    // 系統原點：dump world3d／world＝相對 SkeletonUtility root（骨架原點）的
+    // prefab 根空間位置＝編輯單位（1 單位 = 1 px，2026-10-27 定案）；y 符號見 pFrame。
     // 骨骼跟隨時 rebase：容器＝絕對位置−骨骼參考位置（layer 每幀補回骨骼 delta）。
     // 位置：world3d（3D 鏈累積，含 All_Layer/particle 的旋轉與非均勻縮放）
     // 優先；透視 kz=D/(D−z)——z 朝相機放大、遠離縮小（airi 櫻花樹 z=−248m＝遠景）。
@@ -11211,33 +11683,76 @@ function initLobbyParticles(lobbyKey) {
     const w3 = sys.world3d;
     let bx0, by0, kz = 1;
     if (w3) {
-      kz = 8720 / Math.max(500, 8720 - (w3[2] || 0) * PARTICLE_M2E);
-      bx0 = w3[0] * PARTICLE_M2E * kz;
-      by0 = -(w3[1]) * PARTICLE_M2E * kz;
+      // world3d 已是 px（dump 端 100/A 換算過）；kz 的 D=8720 px 不變。
+      kz = 8720 / Math.max(500, 8720 - (w3[2] || 0));
+      bx0 = w3[0] * kz;
+      by0 = -(w3[1]) * kz;
     } else {
-      bx0 = sys.world[0] * PARTICLE_M2E;
-      by0 = ySign * sys.world[1] * PARTICLE_M2E;
+      bx0 = sys.world[0];
+      by0 = ySign * sys.world[1];
     }
     if (boneFollow.bone) container.position.set(bx0 - boneFollow.ref.x, by0 - boneFollow.ref.y);
     else container.position.set(bx0, by0);
     // 透明佇列 back-to-front：z<−0.05m 的系統排序在角色之後（被蓋住）；
     // z≥0（含 z=0 同平面）照舊前景。hanako 全系統 z≈0→行為不變（迴歸安全）。
+    // 透明佇列（2026-10-26 audit 修正）：遊戲同一 sorting layer、spine MeshRenderer
+    // m_SortingOrder=0（dump 實測 <X>_home/water MeshRenderer order=0；Glow SR=6）→
+    // 粒子 PSR 的 m_SortingOrder 才是真排序鍵：order>0 一律在角色前、order<0 一律
+    // 在後、order=0 同層由距離決定（z<0 在後）。舊版只用 z 規則 → 2723 顆 order>0
+    // （含 airi boke_R_3 的 order=1、z=−0.9）被錯放到背後、55 顆 order<0（star
+    // intro 家族 order=−2）被錯放到前面。舊資料無 renderOrder → 退回純 z 規則。
     const zWorld = w3 ? (w3[2] || 0) : 0;
-    if (zWorld < -0.05 && particleBehind) particleBehind.addChild(container);
+    // sortingFudge 排序權重（renderer/particle-sort.js）：|fudge|≥1000 當「強制前/後」
+    // 布林旗標（夜班 4 FUDGE.md §7／夜班 5 FUDGE_N3：k×fudge 浮點深度不存在）。
+    // 修正實例：ch0302 的 boke（order=6）原本壓在煙火（order=0、fudge=−50000）之上。
+    const sortKey = particleSortKey({
+      renderOrder: sys.renderOrder,
+      renderFudge: FUDGE_MODE === 'off' ? 0 : sys.renderFudge,
+      zWorld,
+    });
+    if (sortKey.behind && particleBehind) particleBehind.addChild(container);
     else particleLayer.addChild(container);
-    // activation 窗（timeline m_IsActive/control track 真值；無條目=常駐）。
-    // 窗表 key＝小寫（dump 慣例，如 kayoko_home）。
-    const actWin = ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)] || null;
-    particleSystems.push({ def: sys, texName, pKey, intro: !!sys.intro, actWin, wasInWin: true, boneFollow, container, parts: [], emitT: 0, rng: Math.random, kz,
-                           burstState: (sys.bursts || []).map((b) => ({ ...b, next: b.t, firedLoop: -1 })) });
+    container.zIndex = sortKey.zIndex;
+    const sysRec = { def: sys, texName, pKey, intro: !!sys.intro, actWin, wasInWin: true, boneFollow, container, parts: [], emitT: 0,
+                     rng: sysRng(sys), kz, subs: null, trail: null, trailDraw: null, lastEmitPos: null, rodAcc: 0, sortForce: sortKey.force,
+                     alignDir: !!(sys.dirMod && sys.dirMod.align),
+                     burstState: (sys.bursts || []).map((b) => ({ ...b, next: b.t, firedLoop: -1 })) };
+    // 軸安全閥旗標（見 sysAxes.zSane）：先算一次，否則 spawn 前 sys._ax 不存在→日誌
+    // 會誤報 0（2026-10-26 修；旗標 2026-10-27 由 axOk 改為 zSane）。
+    sysRec.axZOff = !sysAxes(sysRec).zSane;
+    particleSystems.push(sysRec);
   }
-  if (!particleSystems.length) { particleLayer.destroy(); particleLayer = null; log(`[particles] ${lobbyKey}: 全系統被濾`); return; }
+  // 子發射器目標解析（SubModule，2026-10-27 第四輪）：同廳 path_id → sysRec。
+  // 找不到（跨 prefab／無材質被濾）＝略過；自我引用不建（防遞迴）。
+  {
+    const byPath = new Map(particleSystems.map((r) => [String(r.def.path_id), r]));
+    let nSub = 0;
+    for (const r of particleSystems) {
+      const subs = r.def.subEmitters;
+      if (!Array.isArray(subs)) continue;
+      const list = [];
+      for (const se of subs) {
+        const tg = byPath.get(String(se.target));
+        if (tg && tg !== r) list.push({ type: se.type, prob: se.probability ?? 1, props: se.properties | 0, tgt: tg });
+      }
+      if (list.length) { r.subs = list; nSub += list.length; }
+    }
+    if (nSub) log(`[particles] 子發射器連結 ${nSub} 條（birth 為大宗；death/collision 未有事件，略）`);
+  }
+  if (!particleSystems.length) {
+    // 兩個空容器都要拆（舊版只拆前景層，particleBehind 會留在 spine.parent 下累積）
+    particleLayer.destroy(); particleLayer = null;
+    if (particleBehind) { particleBehind.destroy({ children: true }); particleBehind = null; }
+    log(`[particles] ${lobbyKey}: 全系統被濾`); return;
+  }
+  particleLayer.sortableChildren = true;   // 依 renderOrder 排序（同 sorting layer 內）
+  if (particleBehind) particleBehind.sortableChildren = true;
   // prewarm 填充（見下方模組級 prewarmRefill）：init 只對 t=0 在窗內者填。
   for (const sys of particleSystems) {
     if (sys.actWin && !sys.actWin.some(([a, b]) => 0 >= a && 0 < b)) continue;
     prewarmRefill(sys);
   }
-  log(`[particles] ${lobbyKey}: ${particleSystems.length} 系統（Star=${particleSystems.filter(p=>p.def.name.startsWith('Star')).length} boke=${particleSystems.filter(p=>p.def.name.startsWith('boke')).length} dust=${particleSystems.filter(p=>p.def.name.startsWith('dust')).length}）`);
+  log(`[particles] ${lobbyKey}: ${particleSystems.length} 系統（Star=${particleSystems.filter(p=>p.def.name.startsWith('Star')).length} boke=${particleSystems.filter(p=>p.def.name.startsWith('boke')).length} dust=${particleSystems.filter(p=>p.def.name.startsWith('dust')).length}）DSFX=${particleSystems.filter(p=>dsfxBindingFor(p.def, DSFX_MODE)).length} 排序強制=${particleSystems.filter(p=>p.sortForce).length} z 軸離群=${particleSystems.filter(p=>p.axZOff).length}（該些系統不套 startSpeed+Z；其餘已在 px 幀＝全部套用 orbital/radial/速度上限）`);
   // 診斷：3.5s 後回報各系統活粒子數與樣本螢幕位置（定位座標/可見性問題用）
   setTimeout(() => {
     if (!particleLayer || !spine) return;
@@ -11253,6 +11768,9 @@ function initLobbyParticles(lobbyKey) {
     const now = performance.now();
     const dt = Math.min(0.1, (now - prev) / 1000);
     prev = now;
+    // Mask／Distort 家族的 fragment 用 _Time.yy 做捲動（Unity 慣例 (t/20,t,2t,3t)），
+    // 每幀寫一次共享 uniform，不逐粒子更新。
+    updateDsfxTime(now / 1000);
     tickLobbyParticles(dt);
     tickLobbyWater(dt);
   };
@@ -11266,6 +11784,17 @@ function initLobbyParticles(lobbyKey) {
 // burst 每 repeat 發一次含 t=0 → 穩態殘留=最後 ceil(life/repeat) 批共存；boke
 // 開場一波，舊版缺此）。模組級＝activation 窗開啟瞬間（tickLobbyParticles
 // gating 轉入）也要重填；貼圖未載入時略過——steady state 數秒內自然到達。
+
+// prewarm 用：把粒子沿初速推進 age 秒（q 是位置真值，tick 會由 q 算螢幕座標）。
+// 忽略重力與 drag（多數系統為 0）；目的是「不要全部堆在發射器」。
+function prewarmAdvance(sys, p, age) {
+  if (!p.v || !(age > 0)) return;
+  const k = (p.spd ?? 1) * (sys.kV ?? 1) * age;
+  p.q[0] += p.v[0] * k;
+  p.q[1] += p.v[1] * k;
+  p.q[2] += p.v[2] * k;
+}
+
 function prewarmRefill(sys) {
   const d = sys.def;
   if (!d.prewarm || d.looping === false) return;   // 非循環系統 Unity 不做 prewarm
@@ -11274,30 +11803,59 @@ function prewarmRefill(sys) {
   if (sl?.mode === 'scalar' || sl?.mode === 'constant') life = sl.v ?? 1;
   else if (sl?.mode === 'two-constants') life = (sl.min + sl.max) / 2;
   const cap = d.maxParticles || 1000;
-  if (d.emissionRate > 0) {
-    const n = Math.min(cap, Math.ceil(d.emissionRate * life));
+  const rate0 = emissionRateOf(d, sys.rng);
+  if (rate0 > 0) {
+    // Unity prewarm＝已播完一個 duration。duration < life 時，穩態粒子數是
+    // rate×duration（發射在 duration 就停），不是 rate×life——舊版會過填
+    // life/duration 倍（實測 811 顆 >1.5×、98 顆 >10×，最壞 400×）。
+    const dur0 = d.duration || life;
+    const n = Math.min(cap, Math.ceil(rate0 * Math.min(life, dur0)));
     for (let i = 0; i < n; i++) {
+      const before = sys.parts.length;
       spawnParticle(sys);
+      // 貼圖未就緒時 spawnParticle 不新增粒子（emitT 重排）——舊版會把「既有粒子」
+      // 的 age 重抽 n 次（粒子在預熱期被反覆重置）（2026-10-26 audit）。
+      if (sys.parts.length === before) break;
       const p = sys.parts[sys.parts.length - 1];
-      if (!p) break;
       p.age = sys.rng() * p.life;
+      prewarmAdvance(sys, p, p.age);
     }
   }
-  for (const bs of (d.bursts || [])) {
-    if (bs.cycles !== 0 || (bs.t ?? 0) > 0) continue;   // 僅 t=0 無限批（boke 實況）
-    const rep = Math.max(bs.repeat || 0.01, 0.01);
-    const nPer = Math.round(mmcAt(bs.count, 0, sys.rng));
-    const nB = Math.max(1, Math.ceil(life / rep));
-    const span = Math.min(life, nB * rep);
-    for (let i = 0; i < nB * nPer && sys.parts.length < cap; i++) {
-      spawnParticle(sys);
-      const p = sys.parts[sys.parts.length - 1];
-      if (!p) break;
-      p.age = sys.rng() * Math.min(p.life, span);
-    }
-    // t=0 那發已含在殘留：burst clock 跳到下一週期，避免首幀重發
-    for (const st of sys.burstState) {
-      if (st.cycles === 0 && (st.t ?? 0) <= 0) st.next = rep;
+  // burst 殘粒：Unity prewarm＝已播完一個 duration，所以「在 (dur−life, dur) 內
+  // 發射過」的每一批都會留下殘粒。舊版只處理 cycles=0 且 t=0 的批（1313 顆系統
+  // 漏掉，其中 1022 顆 t>0 → 載入後前 t 秒整族空白）。
+  {
+    const durB = d.duration || life;
+    for (let bi = 0; bi < (d.bursts || []).length; bi++) {
+      const bs = d.bursts[bi];
+      const rep = Math.max(bs.repeat || 0.01, 0.01);
+      const cycles = bs.cycles | 0;                 // 0 = 無限
+      const t0 = bs.t ?? 0;
+      const nPer = Math.round(mmcAt(bs.count, 0, sys.rng));
+      if (!(nPer > 0)) continue;
+      const kMin = Math.max(0, Math.ceil((durB - life - t0) / rep));
+      const kMaxAll = Math.floor((durB - 1e-6 - t0) / rep);
+      const kMax = cycles > 0 ? Math.min(cycles - 1, kMaxAll) : kMaxAll;
+      for (let k = kMin; k <= kMax && sys.parts.length < cap; k++) {
+        const age = durB - (t0 + k * rep);
+        if (!(age > 0) || age >= life) continue;
+        if (sys.rng() >= (bs.probability ?? 1)) continue;   // 同 tick：每批擲一次
+        for (let i = 0; i < nPer && sys.parts.length < cap; i++) {
+          const before = sys.parts.length;
+          spawnParticle(sys);
+          if (sys.parts.length === before) break;
+          const p = sys.parts[sys.parts.length - 1];
+          p.age = age;
+          prewarmAdvance(sys, p, age);
+        }
+      }
+      // 首幀不要重發：無限批從下一週期續；有限批標記 loop 0 已發完。
+      // burstState 與 d.bursts 同序（建 sysRec 時 map 出來）。
+      const st = sys.burstState[bi];
+      if (st) {
+        if (cycles === 0) st.next = Math.max(rep, (kMax + 1) * rep);
+        else { st.firedLoop = 0; st.firedCount = cycles; }
+      }
     }
   }
 }
@@ -11327,6 +11885,9 @@ function tickLobbyParticles(dt) {
   }
   for (const sys of particleSystems) {
     const d = sys.def;
+    // 每系統的 GO→螢幕投影參數（快取）＋GO 速度→GO 位置換算 kV（見 sysAxes）
+    const ax = sysAxes(sys);
+    const { sScale, kV } = ax;
     // activation 窗 gating（activation_windows.json＝timeline m_IsActive/control
     // track 真值）：t=intro flash 時鐘（skip/結束後=∞——recorded 曲線「clip 末保持
     // 最後值」語意，kayoko boke_ing [4,∞) 正是 idle 常開）。窗外清空；剛轉入窗內
@@ -11335,8 +11896,13 @@ function tickLobbyParticles(dt) {
     {
       const ft = introFlashTime();
       const t = ft >= 0 ? ft : Infinity;
-      const inWin = !sys.actWin || sys.actWin.some(([a, b]) => t >= a && t < b);
-      if (!inWin || (sys.intro && !sys.actWin && ft < 0)) {
+      // 窗的結束值用 1e9 當「開到最後」的哨兵；但 idle 時 t=Infinity，
+      // `Infinity < 1e9` 為 false → 所有「開到 ∞」的窗被誤判為關閉
+      // （實測 1010 顆受影響，其中 986 顆是 prefab 靜態 active＝本來就該顯示）。
+      const inWin = !sys.actWin
+        || sys.actWin.some(([a, b]) => t >= a && (b >= 1e9 ? true : t < b));
+      if (!inWin) {
+        // 窗外＝GO 被停用（timeline m_IsActive）→ Unity 立即不渲染，硬清正確。
         if (sys.parts.length) {
           for (const p of sys.parts) destroyParts(p);
           sys.parts.length = 0;
@@ -11344,6 +11910,10 @@ function tickLobbyParticles(dt) {
         sys.wasInWin = false;
         continue;
       }
+      // intro 專屬系統（無 actWin）在 intro 結束後：**停止發射、讓既有粒子自然死亡**。
+      // Unity 的 intro 結束是「停發」而不是「GO 停用」，舊版硬清會讓粒子瞬間消失
+      // （50 顆受影響）。這裡只設 noEmit，更新迴圈照常把粒子老化到死。
+      sys.noEmit = !!(sys.intro && !sys.actWin && ft < 0);
       if (sys.actWin && !sys.wasInWin) prewarmRefill(sys);
       sys.wasInWin = true;
     }
@@ -11356,36 +11926,68 @@ function tickLobbyParticles(dt) {
     // 已生粒子繼續老化至消失（Unity 語意）。startDelay：延遲後才開始發射。
     sys.clock = (sys.clock || 0) + sdt;
     const delayed = sys.clock < (d.startDelay || 0);
-    const oneShotDone = delayed || (d.looping === false && sys.clock > (d.duration ?? 5) + (d.startDelay || 0));
+    const oneShotDone = delayed || sys.noEmit
+      || (d.looping === false && sys.clock > (d.duration ?? 5) + (d.startDelay || 0));
     sys.emitT -= sdt;
-    const rate = oneShotDone ? 0 : (d.emissionRate || 0);
+    const rate = oneShotDone ? 0 : emissionRateOf(d, sys.rng);
+    const cap = d.maxParticles || 1000;
+    // ringBufferMode（2026-10-27 第四輪）：0=Disabled／1=PauseUntilReplaced＝滿載即
+    // 停止發射（現行）；2=LoopUntilReplaced（23 顆）＝滿載時回收「最舊」粒子再補新。
+    // 舊版一律停發→滿載系統整批同齡地一起死再一起生（週期性閃滅）。
+    const spawnCapped = () => {
+      if (sys.parts.length < cap) { spawnParticle(sys); return; }
+      if (d.ringBufferMode === 2 && sys.parts.length) {
+        destroyParts(sys.parts[0]);
+        sys.parts.shift();
+        spawnParticle(sys);
+      }
+    };
     while (sys.emitT <= 0) {
       sys.emitT += rate > 0 ? 1 / rate : Infinity;
       if (rate <= 0) break;
-      const live = sys.parts.length;
-      if (live < (d.maxParticles || 1000)) spawnParticle(sys);
+      spawnCapped();
+    }
+    // rateOverDistance（12 顆）：依發射器移動距離發射（顆/單位距離）。發射器在本站
+    // 只隨骨架 idle 擺動（位移小）——以容器螢幕位移 ÷ 每單位 px（ax.pu）還原本地距離。
+    if (d.rateOverDistance && !oneShotDone) {
+      const cw = sys.container.getGlobalPosition();
+      if (sys.lastEmitPos) {
+        const moved = Math.hypot(cw.x - sys.lastEmitPos.x, cw.y - sys.lastEmitPos.y) / Math.max(1e-6, ax.pu);
+        if (moved > 1e-9) sys.rodAcc += moved * mmcAt(d.rateOverDistance, 0, sys.rng);
+        while (sys.rodAcc >= 1) { sys.rodAcc -= 1; spawnCapped(); }
+      }
+      sys.lastEmitPos = { x: cw.x, y: cw.y };
     }
     // Bursts（爆發發射——3626 系統 58%，2026-10-25 第二輪挖）：cycles=0 無限重複
     // （每 repeat 模擬秒一次；airi 櫻花/SUN_Flare 全靠此發射＝舊版一顆都不發）；
     // cycles>=1 每個 loop 週期在 t 時發（looping），一次性系統只發首輪。
-    if (d.bursts && !oneShotDone) {
+    if (d.bursts && !oneShotDone && !sys.noEmit) {
       const cap = d.maxParticles || 1000;
       const dur = d.duration ?? 5;
       for (const bs of sys.burstState) {
         if (bs.cycles === 0) {
           let guard = 0;
           while (sys.clock >= bs.next && guard++ < 64) {
-            const n = Math.round(mmcAt(bs.count, 0, sys.rng));
-            for (let i = 0; i < n && sys.parts.length < cap; i++) spawnParticle(sys);
+            // Unity 每次發射前擲 probability（<1 時只有該比例的批會發）
+            if (sys.rng() < (bs.probability ?? 1)) {
+              const n = Math.round(mmcAt(bs.count, 0, sys.rng));
+              for (let i = 0; i < n && sys.parts.length < cap; i++) spawnParticle(sys);
+            }
             bs.next += Math.max(bs.repeat || 0.01, 0.01);
           }
         } else {
           const loopIdx = d.looping === false ? 0 : Math.floor(sys.clock / dur);
           const tt = sys.clock - loopIdx * dur;
-          if (tt >= bs.t && bs.firedLoop !== loopIdx) {
-            bs.firedLoop = loopIdx;
-            const n = Math.round(mmcAt(bs.count, 0, sys.rng));
-            for (let i = 0; i < n && sys.parts.length < cap; i++) spawnParticle(sys);
+          if (bs.firedLoop !== loopIdx) { bs.firedLoop = loopIdx; bs.firedCount = 0; }
+          // cycles>=1：每個 loop 內在 t, t+repeat, … 共發 cycles 次
+          // （舊版每 loop 只發一次，65 條 cycles 2–30 的 burst 少發 cycles-1 次）。
+          const rep = Math.max(bs.repeat || 0.01, 0.01);
+          while ((bs.firedCount | 0) < bs.cycles && tt >= bs.t + (bs.firedCount | 0) * rep) {
+            bs.firedCount = (bs.firedCount | 0) + 1;
+            if (sys.rng() < (bs.probability ?? 1)) {
+              const n = Math.round(mmcAt(bs.count, 0, sys.rng));
+              for (let i = 0; i < n && sys.parts.length < cap; i++) spawnParticle(sys);
+            }
           }
         }
       }
@@ -11396,191 +11998,920 @@ function tickLobbyParticles(dt) {
       p.age += sdt;
       const t = p.age / p.life;
       if (t >= 1) { destroyParts(p); sys.parts.splice(i, 1); continue; }
-      // 運動：velocityOverLifetime 漂移（spawn 取樣，勻速近似）＋重力（audit #2/#7）。
-      // GO 空間 y-up → pixi y 向下取負。
-      if (p.grav) p.vy += p.grav * sdt;
-      if (p.fx) p.vx += p.fx * sdt;
-      if (p.fy) p.vy += p.fy * sdt;
-      p.x += p.vx * sdt; p.y += p.vy * sdt;
-      const sizeOL = d.sizeOverLifetime?.length ? mmcAt({mode:'curve', keys:d.sizeOverLifetime}, t, sys.rng) : 1;
-      // UVModule 貼圖集幀（audit #1）：grid 依生命進度換幀（cycles 圈）。
+      // 運動（2026-10-26 第二輪）：一律在 GO 空間積分再投影（goProj 是常數線性
+      // 映射，與舊式螢幕空間逐幀累加等價），這樣 orbital（公轉）與 radial（徑向）
+      // 才能正確表達。順序：力→徑向→速度上限/阻力→積分→公轉→投影。
+      {
+        const q = p.q, v = p.v;
+        if (p.f) { v[0] += p.f[0] * sdt; v[1] += p.f[1] * sdt; v[2] += p.f[2] * sdt; }
+        if (p.rad) {
+          const L = Math.hypot(q[0], q[1], q[2]);
+          if (L > 1e-6) { const kk = p.rad * sdt / L; v[0] += q[0] * kk; v[1] += q[1] * kk; v[2] += q[2] * kk; }
+        }
+        // 合速度：線性速度 ＋ orbital 的角速度貢獻（ω×q，不寫回 p.v 以免累加）。
+        // orbital 必須是「速度」而非「直接旋轉位置」——Unity 的 LimitVelocity 是對
+        // 粒子速度取上限，若用位置旋轉繞過夾限，公轉速度會不受上限管（2026-10-26
+        // 實測：dust_02 因此跑到 3.6 單位/秒，超過遊戲的 limit=1）。
+        let vx = v[0], vy = v[1], vz = v[2];
+        if (p.orb) {
+          vx += p.orb[1] * q[2] - p.orb[2] * q[1];
+          vy += p.orb[2] * q[0] - p.orb[0] * q[2];
+          vz += p.orb[0] * q[1] - p.orb[1] * q[0];
+        }
+        if (p.limit) {
+          const L = Math.hypot(vx, vy, vz);
+          if (L > p.limit) { const kk = p.limit / L; vx *= kk; vy *= kk; vz *= kk; }
+        }
+        if (p.drag) { const kk = Math.exp(-p.drag * sdt); vx *= kk; vy *= kk; vz *= kk; }
+        // ColorBySpeed（2 顆）用的當下速度，＋alignToDirection（39 顆）與
+        // Stretched billboard（22 顆）的貼圖朝向（速度在螢幕平面的方向；正交下
+        // 用投影方向即可，量綱無關）。stretch 需要逐幀速度方向（Unity 軸＝速度
+        // 的世界向量），存在 p.velScr 供繪製段使用。
+        p.speedNow = Math.hypot(vx, vy, vz);
+        if (sys.alignDir || p.stretch) {
+          const [svx, svy] = goProj(ax, vx, vy, vz, 1);
+          if (Math.hypot(svx, svy) > 1e-9) {
+            if (sys.alignDir) p.alignRot = Math.atan2(svx, -svy);
+            if (p.stretch) p.velScr = [svx, svy];
+          }
+        }
+        const kk = (p.spd ?? 1) * kV * sdt;
+        q[0] += vx * kk; q[1] += vy * kk; q[2] += vz * kk;
+        if (p.gravCurve) {
+          // 曲線態重力：以生命週期比例取「此刻的 gravityModifier」（93 顆）。
+          const gcur = mmcAt(p.gravCurve, t, () => p.gradU);
+          p.gvy += gcur * 9.81 * ax.velMul * GRAV_MUL * sdt;
+          p.gy += p.gvy * sdt;
+        } else if (p.grav) { p.gvy += p.grav * sdt; p.gy += p.gvy * sdt; }
+        const [px2, py2] = goProj(ax, q[0], q[1], q[2], sScale);
+        p.x = px2; p.y = py2 + p.gy;
+      }
+      // sizeOverLifetime：新資料是 MinMaxCurve schema（保留非 Curve 態——43 顆系統曾因
+      // dump 只收 keys 而整段丟失）；舊資料是純 keys 陣列，兩者都吃。TwoCurves 態用
+      // 「出生隨數」固定（舊版傳 sys.rng 會每幀重抽＝尺寸抖動）。
+      const [sizeOL, sizeOLY] = sizeOverLifetimeAt(d, t, p);
+      // UVModule 貼圖集幀（audit #1）：frameOverTime 曲線／常數（見 uvFrameIndex）。
       const uvN = d.uvTiles ? (d.uvTiles[0] * d.uvTiles[1]) : 0;
       if (uvN > 1) {
-        const fi = Math.min(uvN - 1, Math.floor(t * (d.uvAnim?.cycles ?? 1) * uvN)) % uvN;
+        const fi = uvFrameIndex(d, t, p);
         if (fi !== p.frame) {
           p.frame = fi;
-          const ft = frameTexture(sys, fi);
-          if (ft) for (const L of p.layers) L.sp.texture = ft;
+          if (p.dsfx) {
+            // DSFX：frame 寫進 vertex 的 base UV，shader 自己從整張 sheet 取樣。
+            for (const L of p.layers) L.sp.setFrame(fi);
+          } else {
+            const ft = frameTexture(sys, fi);
+            // Mesh 層的貼圖綁在 shader resources（不支援逐幀換圖）——mesh 系統
+            // 若帶 uvTiles 仍維持首幀，記錄在 ENGINE_GAP 的 uvFrame 缺口裡。
+            if (ft) for (const L of p.layers) if (!L.ug) L.sp.texture = ft;
+          }
         }
       }
-      const rotOL = d.rotationOL ? rotOLAt(d.rotationOL, t, p.gradU) : 0;
-      const a = p.baseAlpha * colAlphaAt(d.colorOverLifetime, t, p.gradU);
-      const rgb = colRgbAt(d.colorOverLifetime, t, p.gradU, p.rgb);
+      const rotOL = d.rotationOL ? rotOLAt(d.rotationOL, t, p.age, p.gradU) : 0;
+      let aMul = colAlphaAt(d.colorOverLifetime, t, p.gradU);
+      let rgb = colRgbAt(d.colorOverLifetime, t, p.gradU, p.rgb);
+      // ColorBySpeedModule（ch0318 Dust_01_B／_B_1）：速度→顏色梯度（range=[lo,hi]
+      // 速度區間）。速度取本地單位/秒（與 ClampVelocity 同一幀），梯度 max 側為真值。
+      if (d.colorBySpeed) {
+        const cb = d.colorBySpeed;
+        const lo = cb.range?.[0] ?? 0, hi = cb.range?.[1] ?? 1;
+        const u = Math.max(0, Math.min(1, ((p.speedNow || 0) - lo) / Math.max(1e-6, hi - lo)));
+        const g = cb.gradient && (cb.gradient.max || cb.gradient.min);
+        if (g) {
+          const rgb2 = gradRgbAt(g, u, null);
+          if (rgb2) rgb = rgb2;
+          aMul *= gradAlphaAt(g, u);
+        }
+      }
       const tint = rgbTint(rgb);
-      const texW = p.layers[0].sp.texture?.width || 128;
-      const scale = (p.baseSize * sizeOL) / texW;
+      const a = p.baseAlpha * aMul;
+      const texW = p.layers[0].tex?.width || p.layers[0].sp.texture?.width || 128;
+      const texH = p.layers[0].tex?.height || p.layers[0].sp.texture?.height || 128;
+      // 尺寸：size3D（startSizeY＝垂直尺寸，texH 對應）與 rotation3D（tiltX/Y 壓扁）。
+      const kX = sizeOL * (p.tiltX ?? 1), kY = sizeOLY * (p.tiltY ?? 1);
+      // maxParticleSize／minParticleSize：每幀夾最終尺寸（含 sizeOL 生長），
+      // px 上限＝世界單位×sizeMul（同一個換算，不另造常數）。
+      let bx = p.baseSize * kX;
+      let by = (p.sizeY != null) ? p.sizeY * kY : p.baseSize * kY;
+      if (ax.capPx != null) { bx = Math.min(bx, ax.capPx); by = Math.min(by, ax.capPx); }
+      if (ax.floorPx != null) { bx = Math.max(bx, ax.floorPx); by = Math.max(by, ax.floorPx); }
+      // Stretched billboard（renderMode=1，2026-10-28）：夜班 3 任務 1 公式
+      //   len = size×LengthScale×sizeMul + speed×VelocityScale×sizeMul（本庫 velScale 全 0）
+      //   寬 = size（未拉伸軸）；軸 = normalize(速度)；LengthScale<0 → 沿 −dir
+      // 貼圖以 +X 為拉伸軸（長邊），rotation 取速度的螢幕角。
+      let scaleX = bx / texW;
+      let scaleY = (p.sizeY != null) ? by / texH : by / texW;
+      let rotOut = (p.alignRot != null) ? p.alignRot : -(p.rot0 + rotOL + (p.anchorRoll || 0));
+      if (p.stretch) {
+        const st = p.stretch;
+        const len = p.baseSize * sizeOL * (st.k ?? 1)
+                  + (p.speedNow || 0) * (st.vk || 0) * (ax.sizeMul || 1) * sizeOL;
+        const w = by;   // 拉伸軸的寬度也吃同一個夾限
+        scaleX = Math.max(1e-4, Math.abs(len)) / texW;
+        scaleY = Math.max(1e-4, w) / texH;
+        const [vx0, vy0] = p.velScr || [1, 0];
+        rotOut = Math.atan2(vy0, vx0) + (len < 0 ? Math.PI : 0);
+      }
+      // PSR flip（N4）：sprite 以負 scale 鏡射幾何（UV 鏡射等價）；mesh 走 shader uFlip。
+      // flip 是「UV 鏡射」而非幾何位移，pivot 不受影響。
+      if (!p.mesh && !p.dsfx && p.flip) { scaleX *= p.flip[0]; scaleY *= p.flip[1]; }
+      // PSR pivot（N4）：offset = pivot⊙最終尺寸，隨粒子旋轉。98 顆非零；z 不投影。
+      const piv = PIVOT_OFF ? null : particlePivotOffset(d, bx, by, rotOut);
+      // Mesh 的 tint/alpha 走 shader（Mesh 沒有 Sprite 的 tint 屬性）；
+      // scale 直接用 px（bx/by 已是 px），不像 Sprite 要除以貼圖寬。
+      const tr = ((tint >> 16) & 255) / 255, tg = ((tint >> 8) & 255) / 255, tb = (tint & 255) / 255;
       for (const L of p.layers) {
         const sp = L.sp;
-        sp.position.set(p.x, p.y);
-        sp.scale.set(scale);
-        sp.rotation = -(p.rot0 + rotOL);
-        sp.alpha = Math.max(0, Math.min(1, a * L.w));
-        sp.tint = tint;
+        sp.position.set(p.x + (piv ? piv[0] : 0), p.y + (piv ? piv[1] : 0));
+        sp.rotation = rotOut;
+        if (p.dsfx) {
+          // DSFX quad 幾何是 1×1 單位方形 → 直接以 px 縮放（不除貼圖寬）。
+          // PSR flip 以負 scale 鏡射幾何（shader 沒有 uFlip）。
+          const fx = p.flip ? p.flip[0] : 1;
+          const fy = p.flip ? p.flip[1] : 1;
+          sp.scale.set(bx * fx, by * fy);
+          const u = L.ug.uniforms;
+          u.uAlpha = Math.max(0, Math.min(1, a * L.w));
+          u.uTint = [tr, tg, tb];
+          // custom data：t＝age/startLifetime，逐顆 Evaluate 後寫進 varying 用的 uniform。
+          if (p.cdDef) {
+            const t = Math.max(0, Math.min(1, p.age / p.life));
+            cdVecInto(u.uCD, p.cdDef.cd1, t, p.cdRnd);
+            cdVecInto(u.uCD2, p.cdDef.cd2, t, p.cdRnd);
+            if (p.cdKind === 'distort1a' && p.cdSel) {
+              distort1aVecs(u.uCD, u.uCD2, p.cdSel, p.cdTmp);
+              u.uCD[0] = p.cdTmp.t3[0]; u.uCD[1] = p.cdTmp.t3[1];
+              u.uCD3[0] = p.cdTmp.t5[0]; u.uCD3[1] = p.cdTmp.t5[1];
+              u.uCD3[2] = p.cdTmp.t5[2]; u.uCD3[3] = p.cdTmp.t5[3];
+            } else if (p.cdKind === 'doubleDistort1a' && p.cdSel) {
+              doubleDistort1aVecs(u.uCD, u.uCD2, p.cdSel, p.cdTmp);
+              u.uCD[0] = p.cdTmp.t3[0]; u.uCD[1] = p.cdTmp.t3[1];
+              u.uCD3[0] = p.cdTmp.t5[0]; u.uCD3[1] = p.cdTmp.t5[1];
+              u.uCD3[2] = p.cdTmp.t5[2]; u.uCD3[3] = p.cdTmp.t5[3];
+              u.uCD4[0] = p.cdTmp.t6[0]; u.uCD4[1] = p.cdTmp.t6[1];
+            }
+            L.ug.update?.();
+          }
+        } else if (p.mesh) {
+          sp.scale.set(bx, by);
+          const u = L.ug.uniforms;
+          u.uAlpha = Math.max(0, Math.min(1, a * L.w));
+          u.uTint = [tr, tg, tb];
+          u.uFlip = p.flip ? [p.flip[0] < 0 ? 1 : 0, p.flip[1] < 0 ? 1 : 0] : [0, 0];
+        } else {
+          sp.scale.set(scaleX, scaleY);
+          sp.alpha = Math.max(0, Math.min(1, a * L.w));
+          sp.tint = tint;
+        }
       }
     }
+    // 綠帶拖尾：每系統一次，在粒子位置/尺寸更新之後（見 tickTrailFor）。
+    if (d.trail) tickTrailFor(sys, ax, sdt);
   }
 }
 
-function spawnParticle(sys) {
+// ---- GO 空間投影（每系統快取）------------------------------------------------
+// 粒子的位置/速度存在 GO 空間（Unity 公尺、三軸），每幀經這裡投影成螢幕像素。
+// 這不是重寫：goVec 是常數線性映射，「先積分再投影」≡「先投影再積分」（舊式
+// 逐幀在螢幕空間累加），但 orbital（繞發射器公轉）與 radial（徑向擴散）只在
+// GO 空間有定義——投影後無法表達，所以積分必須回到 GO 空間。
+// 兩個尺度的關係：位置用 sScale、速度用 vScale（scalingMode 決定），兩者的比
+// 就是 GO 位置對 GO 速度的換算 kV（見 spawnParticle）。
+// ---- Unity Renderer 的尺寸夾限（maxParticleSize／minParticleSize）----
+// 量綱定案（2026-10-29）：與 startSize 同為世界單位，夾的是「最終粒子尺寸」，
+// mesh renderer 不吃。證據：
+//   1) 官方 Scripting API：maxParticleSize＝「Clamp the maximum particle size」；
+//      Unity 討論串明言「max particle size 對 mesh renderer 無效、startSize 單位
+//      ＝3D 世界單位」。
+//   2) 資料面：全庫 maxParticleSize 分布 0.5(4261)／10(426)／5(187)／1(69)／3(33)／
+//      99(18)／100(16)／50(11)。99／100 只可能是「不夾」的世界單位上限；若當 px
+//      解釋（中位數 0.5px），所有粒子都會變 sub-pixel——荒謬。
+//   3) 行為面：akane dust_1 的 startSize 1.0–1.5×fullNet100＝150px，但實機 dust
+//      一直是 7–48px；夾到 0.5×100＝50px 才吻合。
+// 回傳 [floorPx, capPx]（px；null＝不夾）。
+function particleSizeCap(d, sizeMul) {
+  if (d.renderMode === 4) return [null, null];
+  const r = d.renderer || {};
+  const mx = Number(r.maxParticleSize), mn = Number(r.minParticleSize);
+  return [mn > 0 ? mn * sizeMul : null, mx > 0 ? mx * sizeMul : null];
+}
+function sysAxes(sys) {
+  if (sys._ax) return sys._ax;
   const d = sys.def;
-  const tex = particleTex(sys.pKey, sys.texName, d.matColor);
-  if (!tex) { sys.emitT = 0.25; return; }   // 貼圖載入中，稍後再發
-  // 尺寸/發射範圍縮放（scalingMode 三模式，native 語意＝libunity 0x94ceac 三路
-  // 分支，夜班工單 2 公式 1）：0=Hierarchy（×|lossy|）→ size/shape/vel 全乘
-  // fullNet（S* 自相消後=prefab 鏈積）；1=Local（×|自身 localScale|）→ 全乘
-  // selfScale×PSLOCAL（1/S*，見 PSLOCAL_DEFAULT 註）——全量規則，不再限家族；
-  // 2=Shape（尺寸寫死 1）→ 只縮放發射形狀（×selfScale）。airi 花瓣（mode2）曾誤乘
-  // fullNet=217：尺寸放大 217 倍＋雲寬 ±677px。
-  const PSLOCAL = Number(/(?:[&?#])psLocal=([\d.]+)/.exec(location.search + location.hash)?.[1]) || PSLOCAL_DEFAULT;
   const lc = d.scalingMode === 1 ? PSLOCAL : 1;
   const kz = sys.kz ?? 1;   // 透視：z 朝相機放大（world3d，見 initLobbyParticles）
-  const sizeMul = (d.scalingMode === 1 ? (d.selfScale ?? 1) * lc : d.scalingMode === 2 ? 1 : (d.fullNet ?? 1)) * kz;
-  const shapeMul = (d.scalingMode === 0 ? (d.fullNet ?? 1) : (d.selfScale ?? 1) * lc) * kz;
+  // mode0 尺寸＝startSize × fullNet × pxu（2026-10-27）：世界 lossy × S* → px，
+  // S* = 0.25/A（A＝錨點→prefab 根 scale 積）且世界→px = ×400 ⇒ 乘數 = fullNet×100/A。
+  // pxu=100/A_x 只在 A≠100 的 8 廳≠1（ch0180/0182/0204/0205/0232/chinatsu/momiji
+  // =0.8696、hanae=1.6129）→ A=100 的廳＝舊行為零變化；舊資料無 pxu ⇒ ?? 1。
+  // mode1(Local) 的 400 = 1/S*_norm 與 A 無關（size=startSize×self，世界單位）
+  // → px = ×400×self，不動；mode2(Shape) 尺寸寫死 1（native kShape）不動。
+  const sizeMul = (d.scalingMode === 1 ? (d.selfScale ?? 1) * lc
+                  : d.scalingMode === 2 ? 1
+                  : (d.fullNet ?? 1) * (d.pxu ?? 1)) * kz;
+  const shapeMul = (d.scalingMode === 0 ? (d.fullNet ?? 1) * (d.pxu ?? 1)
+                                       : (d.selfScale ?? 1) * lc) * kz;
   const velMul = sizeMul;
-  // GO→螢幕（pixi）空間變換（vAxes＝dump 端 GO 三軸的世界 xy 投影，2026-10-26）：
-  // mode0(Hierarchy) 用原始軸——長度積 s3×100≡fullNet（全庫 <X>_home ×100 補償
-  // 結構恆等式），配 kz 即現行 velMul 量綱；mode1/2 用正規化軸（純方向）配現行
-  // velMul（Local=×selfScale 的 native 語意不含鏈積）。修正：airi particle 鏈
-  // （−90°X 非均勻 (2.17,.005,2.17)）下 GO y=深度軸＝舊 2D 假設把深度速度畫成
-  // 向下漂——巨圓飄進畫面的真凶；hanako dust 的 66° 鏈旋轉、boke_L_2 的 23°
-  // 同步修正。fallback（無 vAxes 舊條目）＝恆等＝舊行為。
+  // vAxes＝dump 端給的「node 本地 1 單位 = 幾 px」三軸（prefab 根空間 1 單位 = 1 px；
+  // 2026-10-27 軸尺度模型定案，見 docs/particles-audit-2026-10-26.md §3.1）：
+  // mode0(Hierarchy) 直接使用（已含鏈上旋轉與非均勻縮放；xy＝螢幕分量，深度分量在
+  // dump 端被丟掉＝螢幕零投影）；mode1/2 只取方向（大小仍由 selfScale/PSLOCAL 決定）。
   const VA = Array.isArray(d.vAxes) && d.vAxes.length === 3 ? d.vAxes : null;
   let AXx = [1, 0], AXy = [0, 1], AXz = [0, 0];
   let vScale = velMul, sScale = shapeMul;
   if (VA) {
     if (d.scalingMode === 0) {
-      AXx = [VA[0][0] * 100, VA[0][1] * 100];
-      AXy = [VA[1][0] * 100, VA[1][1] * 100];
-      AXz = [VA[2][0] * 100, VA[2][1] * 100];
+      AXx = [VA[0][0], VA[0][1]];
+      AXy = [VA[1][0], VA[1][1]];
+      AXz = [VA[2][0], VA[2][1]];
       vScale = sScale = kz;
     } else {
       const nrm = (a) => { const l = Math.hypot(a[0], a[1]) || 1; return [a[0] / l, a[1] / l]; };
       AXx = nrm(VA[0]); AXy = nrm(VA[1]); AXz = nrm(VA[2]);
     }
   }
-  // GO 空間向量 → pixi 位移/速度（編輯 y-up → pixi y-down 於此翻轉）
-  const goVec = (gx, gy, gz, sc) => [
-    (gx * AXx[0] + gy * AXy[0] + gz * AXz[0]) * sc,
-    -(gx * AXx[1] + gy * AXy[1] + gz * AXz[1]) * sc,
-  ];
+  // z 軸離群安全閥（2026-10-27）：axLen＝投影前軸長（＝世界 lossy 分量的 px 值）。
+  // 正常鏈三分量同量級（1／100／217…），但少數 prefab 單軸差 100 倍以上
+  // （airi 櫻花瓣 z=1.9e6 vs x=1.9e4，該軸指向深度）——「startSpeed 沿本地 +Z」
+  // 慣例在那些系統會得離譜速度（0.05 本地單位/秒 × 1.9e6 px/單位），且我們沒有
+  // 它們的遊戲視覺證據 → 只對這條語意保留安全閥；orbital/radial/ClampVelocity 照套
+  // （都在固定幀內）。旗標計數印在 init 日誌（probe 也會看）。
+  const fn = d.fullNet ?? 0;
+  const an = Array.isArray(d.axLen) && d.axLen.length === 3 ? d.axLen.map(Math.abs) : null;
+  const zSane = !an || !(fn > 1e-9) || an[2] <= 4 * Math.max(an[0], an[1], fn);
+  // pu＝本地 1 單位＝幾 px（一般化的「每單位 px」，供 rateOverDistance 等把螢幕距離
+  // 換回本地單位用）：mode0 帶 vAxes 時＝三軸投影長的平均（vScale 在那裡是 kz，
+  // 不含鏈尺度）；其餘＝vScale。
+  // 只取螢幕平面兩軸（z 軸投影常為 0＝深度軸，算進去會把 pu 拉低三分之一）。
+  const pu = (VA && d.scalingMode === 0)
+    ? (Math.hypot(AXx[0], AXx[1]) + Math.hypot(AXy[0], AXy[1])) / 2
+    : vScale;
+  const [floorPx, capPx] = particleSizeCap(d, sizeMul);
+  sys._ax = { AXx, AXy, AXz, vScale, sScale, kV: vScale / (sScale || 1), sizeMul, shapeMul, velMul, zSane, pu, floorPx, capPx };
+  return sys._ax;
+}
+// GO 三分量 → 螢幕位移（含 Unity y-up → pixi y-down 的翻轉——只在這裡翻一次）
+function goProj(ax, gx, gy, gz, sc) {
+  return [(gx * ax.AXx[0] + gy * ax.AXy[0] + gz * ax.AXz[0]) * sc,
+          -(gx * ax.AXx[1] + gy * ax.AXy[1] + gz * ax.AXz[1]) * sc];
+}
+// PSR pivot（夜班 6 N4：指令級 `offset = pivot⊙size`，z 反號但正交 2D 不投影
+// → z 分量 no-op）。Unity y-up → 螢幕 y-down：y 取負；偏移隨粒子旋轉。
+// pivot=(0,0,0) 回 null（98 顆非零之外的 5,237 顆走零成本路徑）。
+function particlePivotOffset(d, w, h, rot) {
+  const pv = d.renderer && d.renderer.pivot;
+  if (!pv || (!pv[0] && !pv[1])) return null;
+  const lx = pv[0] * w, ly = -pv[1] * h;
+  const c = Math.cos(rot || 0), s = Math.sin(rot || 0);
+  return [lx * c - ly * s, lx * s + ly * c];
+}
+// PSR flip（夜班 6 N4）：逐軸「被鏡射的粒子比例」（值域 {0,0.5,1} 支持機率語意），
+// 出生抽一次回 ±1；0=不鏡射、1=全鏡射。58 顆非零。
+function particleFlipSigns(d, rng) {
+  const f = d.renderer && d.renderer.flip;
+  if (!f) return null;
+  const sx = f[0] > 0 && rng() < f[0] ? -1 : 1;
+  const sy = f[1] > 0 && rng() < f[1] ? -1 : 1;
+  return (sx < 0 || sy < 0) ? [sx, sy] : null;
+}
+// ---- custom data 曲線取樣：見 renderer/custom-data.js（可單元測試）----
+function spawnParticle(sys, opts) {
+  const d = sys.def;
+  // DSFX 材質：以真正的 Additive_0 fragment 取代 Sprite 近似。
+  // 2026-10-30 起資料驅動（matShader 是 DSFX/FX_SHADER_Additive_0 就綁，
+  // _Color 取系統的 matColor、_Texture_ST 取材質 tiling）；沒有 matShader 的
+  // 舊資料退回 path_id 白名單。A/B 旋鈕見 DSFX_MODE（dsfx=legacy／off）。
+  let dsfx = dsfxBindingFor(d, DSFX_MODE);
+  // CD 系統需要曲線資料；沒有資料就退回 Sprite（不能拿全 0 的 CD 去畫）。
+  if (dsfx && dsfx.needsCD && !CD_CURVES[String(d.path_id)]) dsfx = null;
+  const tex = particleTex(sys.pKey, sys.texName, d.matColor);
+  if (!tex) { sys.emitT = 0.25; return; }   // 貼圖載入中，稍後再發
+  // 多貼圖家族（Mask／Distort）：逐 slot 載入；任一 slot 還沒好就延後發射，
+  // 避免用白圖畫出錯誤形狀。matSlots 沒解析到的 slot 留空 → shader 取樣白色。
+  let dsfxTex = null;
+  if (dsfx && dsfx.family.textures) {
+    dsfxTex = {};
+    for (const slot of dsfx.family.textures) {
+      const nm = dsfx.textures && dsfx.textures[slot];
+      if (!nm) continue;
+      const t = particleTex(sys.pKey, nm, null);
+      if (!t) { sys.emitT = 0.25; return; }
+      dsfxTex[slot] = t;
+    }
+  }
+  // 尺寸/發射範圍縮放（scalingMode 三模式，native 語意＝libunity 0x94ceac 三路
+  // 分支，夜班工單 2 公式 1）：0=Hierarchy（×|lossy|）→ size/shape/vel 全乘
+  // fullNet（S* 自相消後=prefab 鏈積）；1=Local（×|自身 localScale|）→ 全乘
+  // selfScale×PSLOCAL（1/S*，見 PSLOCAL_DEFAULT 註）——全量規則，不再限家族；
+  // 2=Shape（尺寸寫死 1）→ 只縮放發射形狀（×selfScale）。airi 花瓣（mode2）曾誤乘
+  // fullNet=217：尺寸放大 217 倍＋雲寬 ±677px。
+  // 尺寸/發射範圍縮放（scalingMode 三模式，native 語意＝libunity 0x94ceac 三路
+  // 分支，夜班工單 2 公式 1）：0=Hierarchy（×|lossy|）→ size/shape/vel 全乘
+  // fullNet（S* 自相消後=prefab 鏈積）；1=Local（×|自身 localScale|）→ 全乘
+  // selfScale×PSLOCAL（1/S*，見 PSLOCAL_DEFAULT 註）——全量規則，不再限家族；
+  // 2=Shape（尺寸寫死 1）→ 只縮放發射形狀（×selfScale）。airi 花瓣（mode2）曾誤乘
+  // fullNet=217：尺寸放大 217 倍＋雲寬 ±677px。axes 每系統快取（sysAxes）。
+  const ax = sysAxes(sys);
+  const { AXx, AXy, AXz, vScale, sScale, kV, sizeMul, shapeMul, velMul, zSane } = ax;
+  // velOk＝可套用第二輪新增速度語意（軸尺度模型已定案；velmod=0 可整批關閉供 A/B）。
+  const velOk = !VELMOD_OFF;
+  sys.axZOff = !zSane;   // 供 probe/診斷（initLobbyParticles 日誌）讀
+  const goVec = (gx, gy, gz, sc) => goProj(ax, gx, gy, gz, sc);
   // 發射位置：shape 各型取樣（audit #3——舊版只做 Box，Cone 1081/Circle 86/Edge 66
   // 等非 Box 系統全落原點）。GO 空間 3D 取樣（box 三軸；circle/cone 平面徑向）
   // 後經 goVec 投影——box 的 GO y 在空間鏈下常為深度（螢幕近零）、z 才是高度。
+  // 2026-10-26 第二輪：shape.enabled（模組關閉＝遊戲全部從原點發射，1235 顆）、
+  // 真實 radius/angle（dump 舊版讀不存在的鍵，全庫 bump 成 1.0/25°）、arc
+  // （部分弧）、radiusThickness（殼發射——圓/錐實作，見下）、pos 含 z。
   const sh = d.shape || {};
   const st = sh.type ?? 5;
+  const shapeOn = sh.enabled !== false;   // 模組關閉＝不形狀取樣（也不套 shape 局部偏移）
   const rng = sys.rng;
+  // rng＝系統隨數（決定性：randomSeed；見 sysRng）。
   let gx0 = 0, gy0 = 0, gz0 = 0;
-  const rr = sh.radius ?? 1;
-  if (st === 5 || st === 15 || st === 16 || st === 18) {
-    gx0 = (rng() - 0.5) * (sh.scale?.[0] || 0);
-    gy0 = (rng() - 0.5) * (sh.scale?.[1] || 0);
-    gz0 = (rng() - 0.5) * (sh.scale?.[2] || 0);
-  } else if (st === 10 || st === 11 || st === 0 || st === 2 || st === 4 || st === 8 || st === 9) {
-    const a2 = rng() * Math.PI * 2;
-    const rad = (st === 11 ? rr : rr * Math.sqrt(rng()));
+  if (!shapeOn) {
+    // 無形狀模組：粒子都生在原點（Unity 語意）。__shapeOff 供診斷。
+  } else if (st === 5 || st === 15 || st === 16 || st === 18) {
+    // Unity 盒系四型：5=Box（體積）、15=BoxShell（表面殼，thickness>0 時往內凹一層）、
+    // 16=BoxEdge（只從 12 條邊發射）、18=Rectangle（面，GO 平面內）。舊版全部當體積
+    // 取樣＝BoxShell 的粒子浮在盒內（shape.thickness 有值但沒人讀）、BoxEdge 的粒子
+    // 不落在線上。產品內 15/16 共 14 顆、18 共 17 顆。
+    const hx = (sh.scale?.[0] || 0) / 2, hy = (sh.scale?.[1] || 0) / 2, hz = (sh.scale?.[2] || 0) / 2;
+    if (st === 15) {
+      // 殼：依面積權重選一面，面上均勻取點，再依 boxThickness 往內縮
+      const th = sh.thickness || [0, 0, 0];
+      const ax = [Math.max(1e-6, hy * hz), Math.max(1e-6, hx * hz), Math.max(1e-6, hx * hy)];
+      const tot = ax[0] * 2 + ax[1] * 2 + ax[2] * 2;
+      let pick = rng() * tot, axis = 0, sign = 1;
+      for (let i = 0; i < 3; i++) {
+        for (const sg of (1, -1)) {
+          if (pick < ax[i]) { axis = i; sign = sg; pick = -1; break; }
+          pick -= ax[i];
+        }
+        if (pick < 0) break;
+      }
+      const u = rng(), v = rng();
+      const half = [hx, hy, hz];
+      const inset = Math.max(0, th[axis] || 0) * rng();      // thickness>0＝殼層厚度（往內縮）
+      const p = [0, 0, 0];
+      const o1 = (axis + 1) % 3, o2 = (axis + 2) % 3;
+      p[axis] = sign * Math.max(0, half[axis] - inset);
+      p[o1] = (u * 2 - 1) * half[o1];
+      p[o2] = (v * 2 - 1) * half[o2];
+      gx0 = p[0]; gy0 = p[1]; gz0 = p[2];
+    } else if (st === 16) {
+      // 邊：12 條邊依長度權重，邊上均勻取點
+      const e = [[hx, 0, 0], [0, hy, 0], [0, 0, hz]];
+      const lens = [hx, hy, hz];
+      const tot = 4 * (lens[0] + lens[1] + lens[2]);
+      let pick = rng() * Math.max(1e-6, tot), dir = 0;
+      for (let i = 0; i < 3; i++) {
+        const w = 4 * lens[i];
+        if (pick < w) { dir = i; break; }
+        pick -= w;
+      }
+      const t = rng() * 2 - 1;
+      const s1 = rng() < 0.5 ? 1 : -1, s2 = rng() < 0.5 ? 1 : -1;
+      const o1 = (dir + 1) % 3, o2 = (dir + 2) % 3;
+      const p = [0, 0, 0];
+      p[dir] = t * e[dir][dir];
+      p[o1] = s1 * e[o1][o1];
+      p[o2] = s2 * e[o2][o2];
+      gx0 = p[0]; gy0 = p[1]; gz0 = p[2];
+    } else if (st === 18) {
+      // Rectangle＝GO 平面內的矩形（Unity 的 scale.z 不參與）；資料常帶非零 z
+      // （airi boke 的 z 半厚 × z 軸投影 ≈ ±17.9 px 的假位移）。
+      gx0 = (rng() - 0.5) * (sh.scale?.[0] || 0);
+      gy0 = (rng() - 0.5) * (sh.scale?.[1] || 0);
+      gz0 = 0;
+    } else {
+      gx0 = (rng() - 0.5) * (sh.scale?.[0] || 0);
+      gy0 = (rng() - 0.5) * (sh.scale?.[1] || 0);
+      gz0 = (rng() - 0.5) * (sh.scale?.[2] || 0);
+    }
+  } else if (st === 0 || st === 2) {
+    // Sphere(0)／Hemisphere(2)：**3D 體積取樣**。舊版與圓盤共用 2D 分支
+    // （無 z、徑向律錯）→ 27 顆被壓平在一個平面上。
+    // 半徑：radiusThickness=1 全實心、<1 為殼層（r³ 內插＝體積均勻）。
+    const rr = sh.radius ?? 1;
+    const th = Math.max(0, Math.min(1, d.radiusThickness ?? 1));
+    const u = rng();
+    const r = rr * Math.cbrt(th * th * th + u * (1 - th * th * th));
+    let dz = rng() * 2 - 1;                 // 球面均勻：z 均勻、方位角均勻
+    if (st === 2) dz = Math.abs(dz);        // 半球：取 +Z 半邊（與錐的 +Z 一致）
+    const phi = rng() * Math.PI * 2;
+    const sxy = Math.sqrt(Math.max(0, 1 - dz * dz));
+    gx0 = sxy * Math.cos(phi) * r;
+    gy0 = sxy * Math.sin(phi) * r;
+    gz0 = dz * r;
+  } else if (st === 10 || st === 11 || st === 4 || st === 8 || st === 9) {
+    // 徑向系（圓/錐/球）：radius 為資料真值；thickness=1 全盤、<1 殼（等面積取樣，
+    // Unity radiusThickness 語意）；arc<360 只覆蓋部分圓——以局部 +X 為中心展開
+    // （Unity 形狀 gizmo 慣例；未證實，但 arc≠360 且非 Box 的系統極少）。
+    const rr = sh.radius ?? 1;
+    const th = d.radiusThickness ?? 1;
+    const arc = (sh.arc ?? 360) * Math.PI / 180;
+    const a2 = arc >= Math.PI * 2 - 1e-4 ? rng() * Math.PI * 2 : (rng() - 0.5) * arc;
+    const u = rng();
+    let rad = st === 11 ? rr : rr * Math.sqrt(Math.max(0, th * th + u * (1 - th * th)));
+    // 鍰長（shape.length，2026-10-27 第四輪）：產品內 1092 顆鍰系 length!=0。Unity
+    // 語意＝頂點在發射器原點、底面在本地 +Z 的 length 處；體積取樣（截面半徑 ∝ t
+    // ⇒ 體積 ∝ t²）→ t = rng()^(1/3)、徑向再乘 t。舊版一律拓在 z=0 的底面圓盤上
+    // （沒有鍰形收斂，且底面半徑直接被當成起點半徑）。
+    // Cone(4)＝底面圓盤（不套 length）；只有 ConeVolume(8)/ConeVolumeShell(9) 用 length。
+    // 舊版把 4 也套 length → 288 顆沿軸散佈，其中 47 顆 >500px（ch0217 bubble 達 3977px）。
+    const coneLen = (st === 8 || st === 9) ? (sh.length || 0) : 0;
+    if (coneLen > 1e-6) {
+      const tt = Math.cbrt(rng());
+      rad *= tt;
+      gz0 = coneLen * tt;
+    }
     gx0 = Math.cos(a2) * rad; gy0 = Math.sin(a2) * rad;
   } else if (st === 12) {
-    gx0 = (rng() * 2 - 1) * rr;
+    gx0 = (rng() * 2 - 1) * (sh.radius ?? sh.scale?.[0] ?? 1);
   }
   // shape 局部偏移（audit #8）＋z 旋轉（GO 空間 XY 平面內，34 系統）
-  gx0 += sh.pos?.[0] || 0; gy0 += sh.pos?.[1] || 0; gz0 += sh.pos?.[2] || 0;
-  const rz = (sh.rotZ || 0) * Math.PI / 180;
-  if (rz) { const c = Math.cos(rz), s2 = Math.sin(rz); const nx = gx0 * c - gy0 * s2, ny = gx0 * s2 + gy0 * c; gx0 = nx; gy0 = ny; }
-  const [ox, oy] = goVec(gx0, gy0, gz0, sScale);
-  const life = mmcAt(d.startLifetime, 0, sys.rng);
-  const size = mmcAt(d.startSize, 0, sys.rng) * sizeMul;
-  const rot0 = mmcAt(d.startRotation, 0, sys.rng);
-  // velocityOverLifetime（audit #2：2141 系統 x/y 非零；z 分量 2026-10-26 補抽）
-  // 與 ForceModule（564 系統非零——hanako Star fx=−0.5、atsuko fx=500）：GO 空間
-  // 三分量經 goVec 投影（空間鏈方向真值）。重力為世界空間向下（非 GO 空間），
-  // pixi vy 正向累加（量綱維持舊式 velMul 近似——已驗收系統零回歸）。
-  let vx = 0, vy = 0, grav = 0, fx = 0, fy = 0;
+  if (shapeOn) {
+    gx0 += sh.pos?.[0] || 0; gy0 += sh.pos?.[1] || 0; gz0 += sh.pos?.[2] || 0;
+    const rz = (sh.rotZ || 0) * Math.PI / 180;
+    if (rz) { const c = Math.cos(rz), s2 = Math.sin(rz); const nx = gx0 * c - gy0 * s2, ny = gx0 * s2 + gy0 * c; gx0 = nx; gy0 = ny; }
+  }
+  // randomPositionAmount（ShapeModule，產品內 127 顆）：發射位置的隨機偏移。
+  // 語意＝「形狀尺度 × 比例」的最小解讀（欄位名與預設 0.1；無官方文件可引）——
+  // 盒系以盒尺寸、徑向系以直徑當基準，偏移量為 ±半尺度×比例（0.1 ⇒ 5% 抖動）。
+  if (shapeOn && d.dirMod && d.dirMod.randomPos > 0) {
+    const boxy = (st === 5 || st === 15 || st === 16 || st === 18);
+    const kx = boxy ? (sh.scale?.[0] || 0) : (sh.radius ?? 1) * 2;
+    const ky = boxy ? (sh.scale?.[1] || 0) : (sh.radius ?? 1) * 2;
+    const kz = boxy ? (sh.scale?.[2] || 0) : 0;
+    const amt = d.dirMod.randomPos * 0.5;
+    gx0 += (rng() * 2 - 1) * kx * amt;
+    gy0 += (rng() * 2 - 1) * ky * amt;
+    gz0 += (rng() * 2 - 1) * kz * amt;
+  }
+  const [ox0, oy0] = goVec(gx0, gy0, gz0, sScale);
+  let ox = ox0, oy = oy0;
+  // 子發射器出生位置（birth 子發射器在父粒子當下位置生成，不套目標 shape）：
+  // opts.origin＝父粒子記錄（q＝GO 位置、x/y＝螢幕快取）。
+  if (opts && opts.origin) {
+    const o = opts.origin;
+    gx0 = o.q[0]; gy0 = o.q[1]; gz0 = o.q[2];
+    ox = o.x; oy = o.y;
+  }
+  // 出生隨數取樣（2026-10-26 audit）：Unity 對「生命週期參數」的 Curve 態是
+  // 出生時 Evaluate(random01)——舊版一律傳 t=0＝永遠取第一鍵（只有 curve 態受
+  // 影響：startLifetime 2 顆、startSize 8 顆、startSpeed/startRotation 0 顆）。
+  // scalar/two-constants 不吃 t，行為不變。
+  const life = mmcAt(d.startLifetime, sys.rng(), sys.rng);
+  let size = mmcAt(d.startSize, sys.rng(), sys.rng) * sizeMul;
+  let rot0 = mmcAt(d.startRotation, sys.rng(), sys.rng);
+  // size3D（174 顆）：startSizeY＝粒子面的垂直尺寸（billboard 的寬×高不再相等，
+  // 舊版一律用 startSize 當長寬＝ayane_multi 的 480×560 被畫成 480×480）。
+  const sizeY = (d.size3D && d.startSizeY) ? mmcAt(d.startSizeY, sys.rng(), sys.rng) * sizeMul : null;
+  // rotation3D（203 顆）：startRotationX/Y＝粒子面繞 X/Y 軸的傾斜。正交投影下可見
+  // 效果＝該軸向壓扁（|cos|）：寬×|cos rotY|、高×|cos rotX|（Unity billboard 三軸
+  // 旋轉的精確投影依 renderMode 而異，此為近似；90° 以 0.05 下限避免消失）。
+  let tiltX = 1, tiltY = 1;
+  if (d.rot3D && !ROT3D_OFF) {
+    const rx = mmcAt(d.startRotationX, sys.rng(), sys.rng);
+    const ry = mmcAt(d.startRotationY, sys.rng(), sys.rng);
+    if (Math.abs(rx) > 1e-6) tiltY = Math.max(0.05, Math.abs(Math.cos(rx)));
+    if (Math.abs(ry) > 1e-6) tiltX = Math.max(0.05, Math.abs(Math.cos(ry)));
+  }
+  // 子發射器繼承（properties 位元 2=size、4=rotation）：尺寸/旋轉以父粒子真值覆寫。
+  if (opts && opts.size != null) size = opts.size;
+  if (opts && opts.rot0 != null) rot0 = opts.rot0;
+  let pOrb = null, pRad = 0, pSpd = 1;
+  // velocityOverLifetime（audit #2：2141 系統 x/y 非零；z 分量 2026-10-26 補抽）、
+  // ForceModule（564 系統非零——hanako Star fx=−0.5、atsuko fx=500）、orbital/
+  // radial（第二輪：3042/1049 顆 enabled 非零，引擎過去完全沒讀——hanako dust 的
+  // 運動幾乎全靠它們）一律以 **GO 空間三分量**存進 p.v/p.f，每幀投影（見 tick）。
+  // speedModifier（第二輪）：Unity 語意＝粒子「沿行進方向的速率乘數」——boke 家族
+  // 全庫 =0＝粒子原地明滅（舊版沒讀、粒子照樣漂）。
+  const gv = [0, 0, 0];
   if (d.velocityOL) {
-    [vx, vy] = goVec(mmcAt(d.velocityOL.x, 0, sys.rng), mmcAt(d.velocityOL.y, 0, sys.rng), mmcAt(d.velocityOL.z, 0, sys.rng), vScale);
+    gv[0] = mmcAt(d.velocityOL.x, sys.rng(), sys.rng);
+    gv[1] = mmcAt(d.velocityOL.y, sys.rng(), sys.rng);
+    gv[2] = mmcAt(d.velocityOL.z, sys.rng(), sys.rng);
+    // space=World（2112 顆）：分量在世界軸上——用 dump 的 wRot 轉回 node 本地
+    // （舊版一律當本地軸＝鏈旋轉過的系統方向整體偏轉：實測 1935 顆 xy 非零者中
+    // 1520 顆偏 >5°、1178 顆 >30°，中位 43°）。
+    const wrotV = (!WSP_OFF && Array.isArray(d.velocityOL.wRot)) ? d.velocityOL.wRot : null;
+    if (wrotV) {
+      const lv = worldToLocal(wrotV, gv);
+      gv[0] = lv[0]; gv[1] = lv[1]; gv[2] = lv[2];
+    }
+    // orbital/radial（同模組）：orbital＝繞發射器 GO 三軸的角速度（rad/秒，Unity
+    // ——實作為速度貢獻 ω×q，見 tickLobbyParticles；寫成速度才能受 LimitVelocity 夾限）
+    // 序列化角量慣例——startRotation 0..2π 實測；文獻未明載單位，故留 orbMul/
+    // radMul 旋鈕供仲裁）。radial＝沿徑向（遠離發射器原點）的速度（單位/秒）。
+    if (velOk && d.velocityOL.orbital) {
+      let o = d.velocityOL.orbital.map((m) => mmcAt(m, sys.rng(), sys.rng));
+      // orbital 軸同受 space 影響（世界空間＝繞世界軸公轉）：角速度向量只轉軸
+      // （rad/s 不隨尺度換算；非均勻鏈下為近似）。
+      const wrotO = (!WSP_OFF && Array.isArray(d.velocityOL.wRot)) ? d.velocityOL.wRot : null;
+      if (wrotO && o.some((x) => Math.abs(x) > 1e-9)) o = worldToLocal(wrotO, o);
+      if (o.some((x) => Math.abs(x) > 1e-9)) pOrb = o.map((x) => x * (Number.isFinite(ORB_MUL) ? ORB_MUL : 1));
+    }
+    if (velOk && d.velocityOL.radial) {
+      const rd = mmcAt(d.velocityOL.radial, sys.rng(), sys.rng);
+      if (Math.abs(rd) > 1e-9) pRad = rd * (Number.isFinite(RAD_MUL) ? RAD_MUL : 1);
+    }
+    if (!VELMOD_OFF && d.velocityOL.speedModifier) {
+      const sm = mmcAt(d.velocityOL.speedModifier, sys.rng(), sys.rng);
+      if (Math.abs(sm - 1) > 1e-9) pSpd = Math.max(0, sm);
+    }
   }
-  if (d.gravity) grav = d.gravity * 9.81 * velMul;
+  // 量綱殘項（已記錄）：重力是世界空間加速度，不是 GO 空間向量——維持「螢幕 y
+  // 方向累加」舊式量綱（velMul 近似）；gravMul 旋鈕供 A/B。
+  let grav = 0;
+  if (d.gravity) grav = d.gravity * 9.81 * velMul * GRAV_MUL;
+  let gf = null;
   if (d.forceOL) {
-    [fx, fy] = goVec(mmcAt(d.forceOL.x, 0, sys.rng), mmcAt(d.forceOL.y, 0, sys.rng), mmcAt(d.forceOL.z, 0, sys.rng), vScale);
+    gf = [mmcAt(d.forceOL.x, sys.rng(), sys.rng),
+          mmcAt(d.forceOL.y, sys.rng(), sys.rng),
+          mmcAt(d.forceOL.z, sys.rng(), sys.rng)];
+    const wrotF = (!WSP_OFF && Array.isArray(d.forceOL.wRot)) ? d.forceOL.wRot : null;
+    if (wrotF) {
+      const lf = worldToLocal(wrotF, gf);
+      gf[0] = lf[0]; gf[1] = lf[1]; gf[2] = lf[2];
+    }
+    if (!gf.some((x) => Math.abs(x) > 1e-9)) gf = null;
   }
-  // startSpeed 的 2D 投影（audit 尾項；2026-10-26 改經 goVec）：Box/Circle/Edge
-  // 發射方向＝+Z（正視無投影）；Cone 系＝半角展開的徑向；Sphere＝徑向投影。
+  // startSpeed 的方向（GO 空間）：Box/BoxShell/BoxEdge/Rectangle/Circle/CircleEdge/
+  // Edge 的發射軸＝本地 +Z——「GO z 是深度軸、螢幕零投影」只在某些鏈成立（airi
+  // particle 鏈正是如此），其餘鏈（hanako dust 的 66°、boke_L_2 的 23°）GO z 有
+  // 螢幕投影：舊版直接不投影＋Z＝這些系統的 startSpeed 整段丟失（第二輪修）。
+  // Cone 系＝半角展開（軸分量 spd）＋徑向分量；Sphere 徑向投影（未實作 +Z）。
   {
-    const spd = mmcAt(d.startSpeed, 0, sys.rng);
+    const spd = mmcAt(d.startSpeed, sys.rng(), sys.rng);
     if (spd > 1e-9) {
-      let sx0 = 0, sy0 = 0;
+      let dx = 0, dy = 0, dz = 0;
       if (st === 4 || st === 8 || st === 9) {
         const half = (sh.angle ?? 25) * Math.PI / 180;
         const phi = sys.rng() * Math.PI * 2;
         const m = spd * Math.tan(half * sys.rng());
-        sx0 = Math.cos(phi) * m; sy0 = Math.sin(phi) * m;
+        dx = Math.cos(phi) * m; dy = Math.sin(phi) * m;
+        if (velOk) dz = spd;
       } else if (st === 0 || st === 2) {
         const phi = sys.rng() * Math.PI * 2;
         const m = spd * Math.sqrt(sys.rng());
-        sx0 = Math.cos(phi) * m; sy0 = Math.sin(phi) * m;
+        dx = Math.cos(phi) * m; dy = Math.sin(phi) * m;
+      } else if (velOk && zSane) {
+        dz = spd;   // 其餘（含 Box 4832 顆）＝沿本地 +Z（z 軸離群者見 zSane）
       }
-      if (sx0 || sy0) {
-        const [dvx, dvy] = goVec(sx0, sy0, 0, vScale);
-        vx += dvx; vy += dvy;
+      // ShapeModule 方向修飾（2026-10-27 第四輪；raw 39/23/9 顆）：
+      // randomDirectionAmount＝發射方向與均勻隨機方向的插值量；sphericalDirectionAmount
+      // ＝朝球面均勻隨機方向插值。未帶 dirMod 的系統（絕大多數）走原路徑不變
+      // （cone 的半角/速度關聯、sphere 的 sqrt(r) 分佈逐字保留＝已驗收行為不動）。
+      const dm = shapeOn ? d.dirMod : null;
+      if (dm && (dm.randomDir > 0 || dm.spherical > 0)) {
+        const nrm = (v) => { const L = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / L, v[1] / L, v[2] / L]; };
+        const rr = () => {
+          const z = sys.rng() * 2 - 1, ph = sys.rng() * Math.PI * 2;
+          const s = Math.sqrt(Math.max(0, 1 - z * z));
+          return [s * Math.cos(ph), s * Math.sin(ph), z];
+        };
+        let d1 = nrm([dx, dy, dz]);
+        if (dm.randomDir > 0) {
+          const q = rr(), k = Math.min(1, dm.randomDir);
+          d1 = nrm([d1[0] + (q[0] - d1[0]) * k, d1[1] + (q[1] - d1[1]) * k, d1[2] + (q[2] - d1[2]) * k]);
+        }
+        if (dm.spherical > 0) {
+          const q = rr(), k = Math.min(1, dm.spherical);
+          d1 = nrm([d1[0] + (q[0] - d1[0]) * k, d1[1] + (q[1] - d1[1]) * k, d1[2] + (q[2] - d1[2]) * k]);
+        }
+        dx = d1[0] * spd; dy = d1[1] * spd; dz = d1[2] * spd;
       }
+      gv[0] += dx; gv[1] += dy; gv[2] += dz;
+    }
+  }
+  // 速度上限（ClampVelocity＝LimitVelocityOverLifetime，1002 顆 enabled）：
+  // limit 是 GO 單位/秒的速度上限、dampen 是「超過上限時每次減少的比例」→ dampen>0
+  // 近似為夾到上限（高頻率下差異 < 100ms），dampen=0 為硬夾；drag 為線性阻力。
+  // 重力曲線（2026-10-27 第四輪）：gravityModifier 有 93 顆是非線性態（curve/two-curves）
+  // ——舊版只看常數值，曲線部分整段丟失。改存曲線，tick 逐幀以生命進度取值。
+  let gravCurve = null;
+  if (d.gravityCurve && d.gravityCurve.mode !== 'scalar' && d.gravityCurve.mode !== 'constant') {
+    gravCurve = d.gravityCurve;
+  }
+  let pLimit = null, pDampen = 0, pDrag = 0;
+  if (velOk && d.clampVelocity) {
+    const cvv = d.clampVelocity;
+    const lim = mmcAt(cvv.limit || { mode: 'scalar', v: 0 }, sys.rng(), sys.rng);
+    if (lim > 1e-9) {
+      pLimit = lim;
+      pDampen = cvv.dampen || 0;
+      const dg = cvv.drag ? mmcAt(cvv.drag, sys.rng(), sys.rng) : 0;
+      if (dg > 1e-9) pDrag = dg;
     }
   }
   // HDR _Color（audit #4）：均勻色（全庫慣例）改疊加繪製——舊版烘進 8-bit 貼圖
   // clip 在 1.0（dust ×4 變硬白點＋加法亮度剩 ×1）。k 拆 floor+frac 層，各層
   // alpha×權重，加法累加＝k×亮度且保留光暈衰減。非均勻色退回烘焙（罕見）。
   const mc = d.matColor;
-  const k = (mc && mc[0] === mc[1] && mc[1] === mc[2] && mc[0] > 0) ? mc[0] : 1;
+  // DSFX：_Color（HDR）已在 fragment 內乘一次，不能再拆 floor/frac 圖層，
+  // 否則會把 11.98 倍再乘 12 次。單一 mesh 交給 HDR 兩段式（float RT）保留 >1。
+  const k = dsfx ? 1 : ((mc && mc[0] === mc[1] && mc[1] === mc[2] && mc[0] >= 0) ? mc[0] : 1);
+  // _Color 全黑（加法下 rgb×0 = 完全不可見）：舊版 k=(uniform && mc[0]>0)?mc[0]:1 會把
+  // 黑色當成 1＝畫成純白（2026-10-26 audit；現庫無黑 _Color 系統，屬未來保護）。
+  if (k <= 0) return;
   const nFull = Math.max(1, Math.floor(k + 1e-6));
   const frac = Math.max(0, k - nFull);
-  // UVModule 幀貼圖（audit #1）
+  // UVModule 幀貼圖（audit #1）。Mesh 不逐幀換圖，出生時先選對固定幀（meshInitialUV）。
   const uvN = d.uvTiles ? (d.uvTiles[0] * d.uvTiles[1]) : 0;
-  const tex0 = uvN > 1 ? (frameTexture(sys, 0) || tex) : tex;
+  // mesh 幾何照算：DSFX 家族現在也支援 mesh 粒子（Mask／Distort／Step 多為 mesh），
+  // 由 mkLayer 依 meshGeo 是否存在選擇 quad 或 mesh 幾何。
+  const meshGeo = meshGeometryFor(sys);
+  // DSFX billboard 也吃 UV module：初始幀先算好，避免第一幀閃 frame 0。
+  const meshUV = (meshGeo || dsfx) ? meshInitialUV(d, sys) : null;
+  const tex0 = dsfx ? tex : (uvN > 1 ? (frameTexture(sys, meshUV ? meshUV.fi : 0) || tex) : tex);
   const layers = [];
-  for (let i = 0; i < nFull; i++) layers.push({ sp: makeLayerSprite(tex0), w: 1 });
-  if (frac > 0.02) layers.push({ sp: makeLayerSprite(tex0), w: frac });
-  if (!layers.length) layers.push({ sp: makeLayerSprite(tex0), w: 1 });
+  const mkLayer = (t0) => (dsfx
+    ? (meshGeo ? makeLayerDsfxMesh(t0) : makeLayerDsfx(t0))
+    : meshGeo ? makeLayerMesh(t0) : { sp: makeLayerSprite(t0), tex: t0 });
+  for (let i = 0; i < nFull; i++) layers.push(Object.assign({ w: 1 }, mkLayer(tex0)));
+  if (frac > 0.02) layers.push(Object.assign({ w: frac }, mkLayer(tex0)));
+  if (!layers.length) layers.push(Object.assign({ w: 1 }, mkLayer(tex0)));
+  function makeLayerDsfx(t0) {
+    const m = createDsfxQuad({
+      texture: t0,
+      textures: dsfxTex || undefined,
+      family: dsfx.family,
+      material: dsfx.material,
+      uvTiles: d.uvTiles,
+      startColor: d.startColor?.rgba || [1, 1, 1, 1],
+      frame: meshUV ? meshUV.fi : 0,
+    });
+    m.position.set(ox, oy);
+    m.rotation = -rot0;
+    sys.container.addChild(m);
+    return { sp: m, tex: t0, ug: m.__dsfx.ug, dsfx: m };
+  }
+  // DSFX mesh 粒子：同一 fragment，幾何改用 MESH_GEOM（Mask／Distort 大宗是 mesh）。
+  function makeLayerDsfxMesh(t0) {
+    const m = createDsfxMesh({
+      geometry: meshGeo,
+      textures: dsfxTex || { _Tex_Main: t0, _Texture: t0 },
+      family: dsfx.family,
+      material: dsfx.material,
+      uvTiles: d.uvTiles || [1, 1],
+      frame: meshUV ? meshUV.fi : 0,
+      tint: (d.startColor?.rgba || [1, 1, 1, 1]).slice(0, 3),
+      alpha: d.startColor?.rgba?.[3] ?? 1,
+    });
+    if (meshGeo.uvWrap) {
+      try { t0.source.style.addressModeU = 'repeat'; t0.source.style.addressModeV = 'repeat'; } catch {}
+    }
+    m.position.set(ox, oy);
+    m.rotation = -rot0;
+    sys.container.addChild(m);
+    return { sp: m, tex: t0, ug: m.__dsfx.ug, dsfx: m };
+  }
+  function makeLayerMesh(t0) {
+    const ug = new UniformGroup({
+      uTint: { value: [1, 1, 1], type: 'vec3<f32>' },
+      uAlpha: { value: 1, type: 'f32' },
+      uFlip: { value: [0, 0], type: 'vec2<f32>' },
+    });
+    // N6：UV 越界的 mesh（sea1/2/3 等 8 個）用 repeat wrap；其餘 mesh UV 在 [0,1] 內，
+    // repeat 與 clamp 等價。貼圖來源共用，對其他系統無影響（它們的 UV 不越界）。
+    if (meshGeo.uvWrap) {
+      try { t0.source.style.addressModeU = 'repeat'; t0.source.style.addressModeV = 'repeat'; } catch {}
+    }
+    const shader = new Shader({
+      glProgram: GlProgram.from({ vertex: MESH_PARTICLE_VERT, fragment: MESH_PARTICLE_FRAG }),
+      resources: { uTex: t0.source, uCol: ug },
+    });
+    const m = new Mesh({ geometry: meshGeo, shader });
+    m.blendMode = 'add';
+    m.position.set(ox, oy);
+    sys.container.addChild(m);
+    return { sp: m, tex: t0, ug };
+  }
   function makeLayerSprite(t0) {
     const sp = new Sprite(t0);
     sp.anchor.set(0.5);
     sp.blendMode = 'add';
-    sp.position.set(ox, -oy);
+    // goVec 已含 Unity y-up → pixi y-down 的翻轉；舊版在此又翻一次＝每顆粒子第一幀
+    // 位置與後續幀（sp.position.set(p.x,p.y)）相差 2·oy，y 偏移大的發射盒會出現
+    // 單幀跳位（2026-10-26 audit）。
+    sp.position.set(ox, oy);
     sp.rotation = -rot0;
     sys.container.addChild(sp);
     return sp;
   }
-  const p = { sp: layers[0].sp, layers, age: 0, life: Math.max(0.05, life), baseSize: size, baseAlpha: 1, rgb: [1,1,1],
-              x: ox, y: oy, vx, vy, grav, fx, fy, rot0, frame: 0,
-              gradU: sys.rng() };   // TwoGradients/rotOL 插值用 per-particle 隨數（Unity Evaluate 語意）
+  // 粒子狀態：q＝GO 空間位置（Unity 公尺）、v＝GO 空間速度、f＝GO 空間加速度；
+  // 每幀經 goProj 投影成螢幕像素（x/y 為快取，供 debug/probe）。重力殘項維持
+  // 螢幕 y 累加（gvy/gy）。kV＝GO 速度→GO 位置的換算（位置用 sScale、速度用
+  // vScale 投影，兩者比即 kV；見 sysAxes）。
+  const p = { sp: layers[0].sp, layers, mesh: !!meshGeo, dsfx: !!dsfx, age: 0, life: Math.max(0.05, life), baseSize: size, sizeY, baseAlpha: 1, rgb: [1,1,1],
+              tiltX, tiltY,
+              // Stretched billboard 參數（renderMode=1；其餘為 null＝舊路徑）。
+              stretch: (d.renderMode === 1 && !STRETCH_OFF && d.renderer)
+                ? { k: d.renderer.lengthScale ?? 1, vk: d.renderer.velocityScale || 0 } : null,
+              id: ++particleIdSeq,
+              x: ox, y: oy, q: [gx0, gy0, gz0], v: gv, f: gf, kV,
+              orb: pOrb, rad: pRad, spd: pSpd, limit: pLimit, dampen: pDampen, drag: pDrag,
+              grav, gravCurve, gvy: 0, gy: 0, rot0,
+              // 錨點 roll（工單 8 N2）：alignment=2 的 billboard 粒子在 Unity 空間
+              // 多轉這個角（Pixi 空間由 rotOut 的負號統一處理）。
+              anchorRoll: (ANCHOR_ROLL_OFF ? 0 : ((ALIGN_ROLL[String(d.path_id)] || 0) * Math.PI) / 180),
+              // custom data 曲線（每顆粒子固定一個 two-curves 隨機值）。
+              cdDef: (dsfx && dsfx.needsCD) ? CD_CURVES[String(d.path_id)] : null,
+              cdRnd: sys.rng(),
+              // 1a 家族：varying 由 vertex 端用 CD 選擇器乘出來，這裡先把選擇器與
+              // 暫存陣列掛在粒子上（見 custom-data.js 的 distort1aVecs）。
+              cdKind: dsfx ? dsfx.family.cdKind : null,
+              cdSel: (dsfx && dsfx.family.cdKind) ? {
+                // 1a 家族的 vertex 端組裝（custom-data.js 的 pair()）：每組選擇器＋
+                // 對應貼圖的 ST（tiling 項要乘 ST，2026-10-31 稽核修正）。
+                dTil1: dsfx.material._CustomData_DistortTiling_CD1XYXY,
+                dOff1: dsfx.material._CustomData_DistortOffset_CD1XYXY,
+                dTil2: dsfx.material._CustomData_DistortTiling_CD2XYXY,
+                dOff2: dsfx.material._CustomData_DistortOffset_CD2XYXY,
+                mTil1: dsfx.material._CustomData_MainTiling_CD1XYXY,
+                mOff1: dsfx.material._CustomData_MainOffset_CD1XYXY,
+                mTil2: dsfx.material._CustomData_MainTiling_CD2XYXY,
+                mOff2: dsfx.material._CustomData_MainOffset_CD2XYXY,
+                kTil1: dsfx.material._CustomData_MaskTiling_CD1XYXY,
+                kOff1: dsfx.material._CustomData_MaskOffset_CD1XYXY,
+                kTil2: dsfx.material._CustomData_MaskTiling_CD2XYXY,
+                kOff2: dsfx.material._CustomData_MaskOffset_CD2XYXY,
+                // Double 專用（R/G 兩層）
+                dTilR1: dsfx.material._CustomData_DistortTilingR_CD1XYXY,
+                dOffR1: dsfx.material._CustomData_DistortOffsetR_CD1XYXY,
+                dTilR2: dsfx.material._CustomData_DistortTilingR_CD2XYXY,
+                dOffR2: dsfx.material._CustomData_DistortOffsetR_CD2XYXY,
+                dTilG1: dsfx.material._CustomData_DistortTilingG_CD1XYXY,
+                dOffG1: dsfx.material._CustomData_DistortOffsetG_CD1XYXY,
+                dTilG2: dsfx.material._CustomData_DistortTilingG_CD2XYXY,
+                dOffG2: dsfx.material._CustomData_DistortOffsetG_CD2XYXY,
+                stD: dsfx.material._Tex_Distort_ST,
+                stM: dsfx.material._Tex_Main_ST,
+                stK: dsfx.material._Tex_Mask_ST,
+                stRG: dsfx.material._Tex_DistortRG_ST,
+              } : null,
+              cdTmp: { t3: [0, 0], t5: [0, 0, 0, 0], t6: [0, 0] },
+              // DSFX 的 UV frame 在建立 mesh 時已設好；Sprite 仍從 0 開始，
+              // 第一幀由 update 依 uvFrameIndex 修正。
+              frame: dsfx && meshUV ? meshUV.fi : 0,
+              gradU: sys.rng(),
+              uvR: (meshUV && meshUV.uvR != null) ? meshUV.uvR : sys.rng(),
+              // PSR flip：出生抽一次逐軸鏡射（見 particleFlipSigns）。
+              flip: FLIP_OFF ? null : particleFlipSigns(d, sys.rng),
+              // SingleRow 隨機列（rowMode=1；全庫目前 0 顆，保留語意）。
+              uvRow: (meshUV && meshUV.uvRow != null) ? meshUV.uvRow
+                : ((d.uvAnim?.type === 1 && (d.uvRowMode ?? 0) === 1) ? sys.rng() : null) };
+              // TwoGradients/rotOL 插值與 UV two-constants 各自獨立隨數（Unity Evaluate 語意）
   if (d.startColor?.mode === 'two-constants') {
     const c = d.startColor, u = sys.rng();
     p.rgb = [0,1,2].map((j) => c.min[j] + (c.max[j] - c.min[j]) * u);
     p.baseAlpha = c.min[3] + (c.max[3] - c.min[3]) * u;
   } else if (d.startColor?.mode === 'constant') {
     p.rgb = d.startColor.rgba.slice(0, 3); p.baseAlpha = d.startColor.rgba[3];
+  } else if (d.startColor?.mode === 'gradient' || d.startColor?.mode === 'two-gradients') {
+    // startColor 梯度態（state 1/3，21 顆；舊版落回純白 1.0＝亮度錯）：Unity 在出生時
+    // 以隨機 u 取梯度值（per-particle 固定）。two-gradients 以 max 側近似（粒子間插值
+    // 未實作，全庫此態樣本極少）。
+    const gset = d.startColor.max || d.startColor.min;
+    if (gset) {
+      const rgb2 = gradRgbAt(gset, p.gradU, [1, 1, 1]);
+      if (rgb2) p.rgb = rgb2;
+      p.baseAlpha = gradAlphaAt(gset, p.gradU);
+    }
+  }
+  // randomizeRotationDirection（InitialModule，產品內 1 顆）：以數值為機率抽旋轉正負號。
+  if (d.randomizeDirection) {
+    const pr = Math.min(1, Math.abs(d.randomizeDirection));
+    if (sys.rng() < pr) rot0 = -rot0;
   }
   const tint = rgbTint(p.rgb);
   for (const L of layers) { L.sp.tint = tint; L.sp.alpha = p.baseAlpha * L.w; }
   sys.parts.push(p);
+  // 子發射器（SubModule）：type 0（birth）＝父粒子出生時生成目標系統粒子。
+  // 位置固定在父粒子（Unity 子發射器不套目標 shape）；death(2)/collision(1)/trigger(3)
+  // 需要粒子死亡/碰撞事件——本站資料 35 顆中僅 birth 有實際目標（見 audit §4）。
+  // emitProbability 抽樣、properties 位元 2(size)/4(rotation) 繼承父值，遞迴上限 3 層。
+  if (sys.subs && !SUB_OFF && ((opts && opts.depth) || 0) < 3) {
+    for (const se of sys.subs) {
+      if (se.type !== 0) continue;
+      if (se.prob < 1 && sys.rng() > se.prob) continue;
+      spawnParticle(se.tgt, { origin: p, depth: ((opts && opts.depth) || 0) + 1,
+                              size: (se.props & 2) ? size : null, rot0: (se.props & 4) ? rot0 : null });
+    }
+  }
 }
 function destroyParts(p) {
-  for (const L of p.layers) L.sp.destroy();
+  for (const L of p.layers) {
+    // DSFX mesh 要走 releaseDsfxMesh：順便清掉 Pixi uniformDirtyGroups 的條目
+    // （key=group.uid，只增不刪；每顆一個 group → 高生成率廳會線性洩漏）。
+    if (L.dsfx) releaseDsfxMesh(L.sp, app.renderer); else L.sp.destroy();
+  }
+  if (p.trailSp) for (const s of p.trailSp) s.destroy();   // 綠帶精靈池（見 tickTrailFor）
 }
-// rotationOverLifetime：僅 dump state 0/3（scalar/two-constants）；state 3 以
-// 出生時 gradU 插值（常量自旋近似）。
-function rotOLAt(mm, t, u) {
+
+// ---- 綠帶拖尾（TrailModule，2026-10-27 第四輪）------------------------------
+// 全庫 17 顆啟用（ch0172_home 的 Oil_0x 兩族）；參數完備（minVertexDistance 取樣
+// 間距、widthOverTrail 沿尾寬度、colorOverTrail 沿尾顏色/透明度、lifetime 尾壽命、
+// sizeAffectsWidth 寬度乘粒子尺寸）。實作＝「逐段貼圖精靈」近似綠帶：沿粒子的
+// 螢幕路徑依 minVertexDistance（本地單位 → px）取樣，每段一個旋轉/拉伸的精靈，
+// 逐段自己的顏色與透明度→沿尾漸淡；加法混合下順序無關。未實作（全庫皆非該值）：
+// ribbonCount>1（=1）、textureMode 非 stretch（=0）、dieWithParticles=false 的殘尾。
+function trailWidthAt(td, u, rng) {
+  const w = td.widthOverTrail;
+  if (!w) return 1;
+  if (w.mode === 'scalar' || w.mode === 'constant') return w.v ?? 1;
+  return mmcAt(w, u, rng);
+}
+function trailPaletteAt(td, u, p) {
+  // u：路徑參數（1＝粒子端、0＝尾端）。Unity 的 colorOverTrail 梯度 t=0 在 trail 起點
+  // （粒子端）、t=1 在尾尖——夜班 6 EB-1：17 條 Oil 的 alpha 梯度是 t0=1.0→t1=0.0，
+  // 舊版直接取 u 會把整條漸層反轉（粒子端透明、尾尖最亮）。故 colorOverTrail 取 1−u；
+  // colorOverLifetime 原本就是以 1−u 取粒子年齡，維持不動。
+  const gT = td.colorOverTrail && (td.colorOverTrail.max || td.colorOverTrail.min);
+  const gL = td.colorOverLifetime && (td.colorOverLifetime.max || td.colorOverLifetime.min);
+  const v = 1 - u;
+  let rgb = gT ? (gradRgbAt(gT, v, null) || [1, 1, 1]) : [1, 1, 1];
+  let a = gT ? gradAlphaAt(gT, v) : 1;
+  if (gL) a *= gradAlphaAt(gL, 1 - u);
+  if (td.inheritParticleColor) {
+    rgb = rgb.map((c, i) => c * ((p.rgb && p.rgb[i]) ?? 1));
+    a *= p.baseAlpha;
+  }
+  return { rgb, a };
+}
+function tickTrailFor(sys, ax, sdt) {
+  const td = sys.def.trail;
+  if (!td || TRAIL_OFF) return;
+  const tex = particleTex(sys.pKey, sys.texName, sys.def.matColor);
+  const pu = ax.pu || 1;
+  const stepPx = Math.max(1, (td.minVertexDistance ?? 0.1) * pu);
+  for (const p of sys.parts) {
+    // 工單 9 T2：trail lifetime 曲線要逐粒子用各自的 age/life 取樣（native 是
+    // per-particle Evaluate）。17 顆皆常數，此改動目前等效但移除休眠 bug。
+    const lifeV = (td.lifetime?.mode === 'scalar' || td.lifetime?.mode === 'constant')
+      ? (td.lifetime.v ?? 1) : mmcAt(td.lifetime, Math.min(1, p.age / p.life), sys.rng);
+    // #7（工單 8 N5）：sizeAffectsLifetime 是「粒子 SIZE」乘 trail 壽命，不是粒子
+    // 壽命秒數（舊版誤用 p.life；全庫 17 顆皆 false＝休眠，修好待未來系統）。
+    // 工單 9 T2（native 0x99251c `fdiv s0,s0,C[i]`，C=1/startLifetime）：trail 的
+    // lifetime 是「粒子生命倍數」——尾長 = lifetime × 該粒子的 startLifetime。
+    const trailLife = Math.max(0.05, lifeV * p.life * (td.sizeAffectsLifetime ? p.baseSize : 1));
+    const pts = (p.trailPts = p.trailPts || []);
+    const last = pts[pts.length - 1];
+    if (!last) {
+      pts.push({ x: p.x, y: p.y, a: 0 });
+    } else if (Math.hypot(p.x - last.x, p.y - last.y) >= stepPx) {
+      pts.push({ x: p.x, y: p.y, a: 0 });   // 固定間距取樣（Unity minVertexDistance 語意）
+    }
+    for (const q of pts) q.a += sdt;
+    while (pts.length && pts[0].a > trailLife) pts.shift();
+    const path = pts.concat([{ x: p.x, y: p.y }]);   // 頭點＝粒子當下位置（會浮動）
+    const pool = (p.trailSp = p.trailSp || []);
+    let used = 0;
+    for (let i = 1; i < path.length; i++) {
+      const a0 = path[i - 1], a1 = path[i];
+      const dx = a1.x - a0.x, dy = a1.y - a0.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 0.05) continue;
+      const u = i / Math.max(1, path.length - 1);
+      // #8（工單 8 N5）：widthOverTrail 的參數化與 colorOverTrail 一致——t=0 在
+      // 粒子端；舊版直接取 u（u=1 在粒子端）＝方向反。17 顆皆常數 0.5 故休眠。
+      const wFactor = trailWidthAt(td, 1 - u, sys.rng);
+      const width = Math.max(0.5, wFactor * (td.sizeAffectsWidth ? (p.baseSize * (p.tiltX ?? 1)) : pu));
+      const pal = trailPaletteAt(td, u, p);
+      let spr = pool[used];
+      if (!spr) {
+        spr = new Sprite(tex || Texture.WHITE);
+        spr.anchor.set(0.5);
+        spr.blendMode = 'add';
+        sys.container.addChild(spr);
+        pool[used] = spr;
+      }
+      used++;
+      spr.visible = true;
+      spr.position.set((a0.x + a1.x) / 2, (a0.y + a1.y) / 2);
+      spr.rotation = Math.atan2(dy, dx);
+      spr.width = len;
+      spr.height = width;
+      spr.alpha = Math.max(0, Math.min(1, pal.a));
+      spr.tint = rgbTint(pal.rgb);
+    }
+    for (let i = used; i < pool.length; i++) pool[i].visible = false;
+  }
+}
+// rotationOverLifetime（2026-10-26 audit 修正）：Unity 語意＝坡速度；序列化值是
+// rad/秒（全庫樣本 π、π/3、10°、−15° 家族——不是「每生命週期」而是「每秒」）→
+// 角度 = ∫v dt ≈ v(t)×已活秒數。舊版乘的是生命週期比例 t＝整體慢 life 倍（boke
+// 6s→慢 6 倍、flower_F 7s→慢 7 倍）；且 state 1/2（curve/two-curves）直接回 0＝
+// 12 顆系統的旋轉整段丟失。
+function rotOLAt(mm, tNorm, age, u) {
   if (!mm) return 0;
-  if (mm.mode === 'scalar' || mm.mode === 'constant') return (mm.v ?? 0) * t;
-  if (mm.mode === 'two-constants') return (mm.min + (mm.max - mm.min) * u) * t;
-  return 0;
+  let v;
+  if (mm.mode === 'scalar' || mm.mode === 'constant') v = mm.v ?? 0;
+  else if (mm.mode === 'two-constants') v = mm.min + (mm.max - mm.min) * u;
+  else v = mmcAt(mm, tNorm, () => u);
+  return v * age;
 }
 
 // ---- 大廳水面波光層（waterMesh）-------------------------------------------

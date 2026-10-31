@@ -1,0 +1,125 @@
+// 後製權重／LGG 單一來源的回歸測試（不啟 electron）。
+// 直接從 renderer/app.js 抽出純函式計算，避免測試與實作各寫一份。
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert';
+
+const root = path.resolve(import.meta.dirname, '..');
+const src = fs.readFileSync(path.join(root, 'renderer/app.js'), 'utf8');
+const start = src.indexOf('const postSlotsFor = (lobby) =>');
+const end = src.indexOf('// URP Panini：viewExtents');
+assert(start > 0 && end > start, '找不到 helper 區塊');
+
+const read = (p) => JSON.parse(fs.readFileSync(path.join(root, 'assets/data', p), 'utf8'));
+const cfgAll = read('lobby_post_config.json');
+const comps = read('lobby_post_components.json');
+const slots = read('lobby_post_slots.json').halls;
+
+const api = new Function('POST_SLOTS', 'POST_COMPONENTS', 'postComponentsFor', `
+  ${src.slice(start, end)}
+  return { postSlotsFor, weightAtKeys, prepareLGG, resolveLGG, effectivePostCfg };
+`)(
+  slots,
+  comps,
+  (lobby) => comps[(lobby || '').toLowerCase()] || null,
+);
+const { effectivePostCfg, prepareLGG, weightAtKeys, postSlotsFor } = api;
+
+let pass = 0;
+const near = (a, b, eps, msg) => {
+  assert(Math.abs(a - b) <= eps, `${msg}: ${a} != ${b} (±${eps})`);
+  pass++;
+};
+
+// 1. _C 靜態權重 0.5：saturation 10（URP 100 制）→ 1.05（4c PLAYER_GAP §0.4）
+{
+  const out = effectivePostCfg('ch0347_home', cfgAll['ch0347_home']);
+  near(out.s, 1.05, 1e-9, 'ch0347 saturation');
+}
+
+// 2. base weight 0.888：曝光在 EV 空間乘權重，再由 _C（w=0.006）朝它的值 lerp；
+//    不是 45.25（全值），也不是單純 2^(5.5×0.888)。
+{
+  const out = effectivePostCfg('ch0082_home', cfgAll['ch0082_home']);
+  const ev = 5.5 * 0.888;
+  near(out.e, Math.pow(2, ev + (5.5 - ev) * 0.006), 1e-6, 'ch0082 exposure');
+  assert(out.e < 45.25 && out.e < Math.pow(2, 5.5 * 0.888) + 0.2, 'ch0082 不應維持全值');
+  pass++;
+  const g0 = cfgAll['ch0082_home'].g[0];
+  near(out.g[0], 1 + (g0 - 1) * 0.888, 1e-9, 'ch0082 gain');
+}
+
+// 3. base weight 0.368：3EV → 2^(3×0.368)，再朝 _C（3EV, w=0.025）lerp
+{
+  const out = effectivePostCfg('ch0325_home', cfgAll['ch0325_home']);
+  const ev = 3 * 0.368;
+  near(out.e, Math.pow(2, ev + (3.0 - ev) * 0.025), 1e-6, 'ch0325 exposure');
+}
+
+// 4. LGG 單一來源：cfg 有值時不得再乘 components（hina 曾是 0.919→0.764）
+{
+  const cfg = cfgAll['hina_home'];
+  const pc = comps['hina_home'];
+  assert(pc?.lg, 'hina 應有 components lg');
+  const out = effectivePostCfg('hina_home', cfg);
+  for (let i = 0; i < 3; i++) near(out.g[i], cfg.g[i], 1e-12, `hina gain[${i}]`);
+  assert(out.g[0] > 0.9, 'hina gain 不應被雙套壓到 0.764');
+  pass++;
+}
+
+// 4b. gamma 同理（ch0080：cfg.gm 已含 _C 的 gamma，不得再乘一次）
+{
+  const cfg = cfgAll['ch0080_home'];
+  const out = effectivePostCfg('ch0080_home', cfg);
+  for (let i = 0; i < 3; i++) near(out.gm[i], cfg.gm[i], 1e-12, `ch0080 gamma[${i}]`);
+}
+
+// 5. 只有 components 有值的 8 廳：用 PrepareLiftGammaGain 換算（不是原值直接乘）
+{
+  const hall = 'azusa_home';
+  assert(!cfgAll[hall]?.g, 'azusa 不應有 legacy g');
+  const out = effectivePostCfg(hall, cfgAll[hall] || {});
+  const want = prepareLGG(comps[hall].lg.gain, 'gain');
+  for (let i = 0; i < 3; i++) near(out.g[i], want[i], 1e-12, `azusa gain[${i}]`);
+}
+
+// 6. _C 曝光曲線：hoshino 峰值 0.3 × 6EV → 3.48×（4c PLAYER_GAP §0.2）
+{
+  const keys = postSlotsFor('hoshino_home').C.keys;
+  near(weightAtKeys(keys, 0), 0.3, 1e-9, 'hoshino w(0)');
+  near(weightAtKeys(keys, 0.25), 0.15, 1e-9, 'hoshino w(0.25)');
+  near(weightAtKeys(keys, 0.5), 0.0, 1e-9, 'hoshino w(0.5)');
+  near(Math.pow(2, 6.0 * 0.3), 3.4822, 1e-3, 'hoshino peak e');
+  // cfg.e 的 64（＝_C 全值）必須讓位給曲線，否則靜態 64 再乘曲線＝雙重曝光
+  const out = effectivePostCfg('hoshino_home', cfgAll['hoshino_home']);
+  near(out.e, 1, 1e-12, 'hoshino 靜態曝光讓位');
+}
+
+// 7. _C 是動畫軌的廳（airi）：靜態路徑不得動 cfg，曝光交給 intro 曲線
+{
+  const cfg = cfgAll['airi_home'];
+  const out = effectivePostCfg('airi_home', cfg);
+  assert(postSlotsFor('airi_home').C.keys, 'airi C 應是動畫軌');
+  near(out.e, cfg.e, 1e-12, 'airi e');
+  near(out.s ?? 1, cfg.s ?? 1, 1e-12, 'airi s');
+  near(out.ch, cfg.ch, 1e-12, 'airi ch');
+  near(out.g[0], cfg.g[0], 1e-12, 'airi gain（單一來源）');
+}
+
+// 7b. 完全不在 slots 表的廳：只做 LGG 單一來源，其餘原值
+{
+  const hall = 'ch0135_home';
+  const cfg = cfgAll[hall];
+  assert(!postSlotsFor(hall), `${hall} 不應在 slots 表`);
+  const out = effectivePostCfg(hall, cfg);
+  near(out.e, cfg.e, 1e-12, 'ch0135 e');
+  near(out.ch, cfg.ch, 1e-12, 'ch0135 ch');
+}
+
+// 8. chise：PPV_D 掛 null → noD（不該套 dof 曲線）
+{
+  assert(postSlotsFor('chise_home')?.noD === true, 'chise 應標 noD');
+  pass++;
+}
+
+console.log(`post weights test: ${pass} assertions PASS`);

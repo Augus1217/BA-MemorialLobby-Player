@@ -1,5 +1,5 @@
 // 互動探針 runner：載入指定 lobby（PROBE=1&probeInteract=1），收集 [interact-probe]
-// JSON 行存 /tmp/bq/interact_<lobby>.json，見 done 或逾時退出。
+// JSON 行存 ~/.cache/ba-probe/<mode>_<lobby>.json，見 done 或逾時退出。
 // 用法：electron tests/interact_main.js（env：LOBBY=Hanako_home）
 const { app, BrowserWindow } = require('electron');
 const { spawn } = require('child_process');
@@ -14,7 +14,7 @@ const TIMEOUT_MS = Number(process.env.TIMEOUT_MS) || (PROBE_MODE === 'beam' ? 30
 let vite = null, win = null, done = false;
 const lines = [];
 
-const outFile = () => `/tmp/bq/${PROBE_MODE}_${LOBBY}.json`;
+const outFile = () => path.join(require('os').homedir(), '.cache', 'ba-probe', `${PROBE_MODE}_${LOBBY}.json`);
 
 function probeDevUrl(timeout = 1000) {
   return new Promise((resolve) => {
@@ -41,7 +41,7 @@ function finish(code, why) {
   try { if (vite) vite.kill(); } catch {}
   app.exit(code);
 }
-app.setPath('userData', `/tmp/bq/ud-interact-${LOBBY}`);
+app.setPath('userData', require('path').join(require('os').homedir(), '.cache', 'ba-probe', `ud-interact-${LOBBY}`));
 app.whenReady().then(async () => {
   try { await ensureVite(); } catch (e) { return finish(2, 'vite 失敗: ' + e.message); }
   win = new BrowserWindow({ width: Number(process.env.WIDTH) || 1600, height: Number(process.env.HEIGHT) || 900, show: true, webPreferences: { contextIsolation: true, backgroundThrottling: false } });
@@ -57,7 +57,9 @@ app.whenReady().then(async () => {
           try {
             const rec = JSON.parse(m[1]);
             win.webContents.capturePage().then((img) => {
-              fs.writeFileSync(`/tmp/bq/${PROBE_MODE}_${rec.file || 'frame'}.png`, img.toPNG());
+              const dir = path.join(require('os').homedir(), '.cache', 'ba-probe');
+              fs.mkdirSync(dir, { recursive: true });
+              fs.writeFileSync(path.join(dir, `${PROBE_MODE}_${rec.file || 'frame'}.png`), img.toPNG());
               console.log('[probe-capture] saved ' + PROBE_MODE + '_' + (rec.file || 'frame') + '.png');
             }).catch((e) => console.log('[probe-capture] fail: ' + e.message));
           } catch {}

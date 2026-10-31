@@ -1,4 +1,4 @@
-// 粒子層驗證 runner：載入 lobby、等粒子累積、capturePage 存 /tmp/bq/particles_<lobby>.png。
+// 粒子層驗證 runner：載入 lobby、等粒子累積、capturePage 存 ~/.cache/ba-probe/particles_<lobby>.png。
 // 用法：LOBBY=Hanako_home WAIT_S=12 electron tests/shot_main.js
 const { app, BrowserWindow } = require('electron');
 const { spawn } = require('child_process');
@@ -37,7 +37,7 @@ function finish(code, why) {
   try { if (vite) vite.kill(); } catch {}
   app.exit(code);
 }
-app.setPath('userData', `/tmp/bq/ud-shot-${LOBBY}`);
+app.setPath('userData', require('path').join(require('os').homedir(), '.cache', 'ba-probe', `ud-shot-${LOBBY}`));
 app.whenReady().then(async () => {
   try { await ensureVite(); } catch (e) { return finish(2, 'vite 失敗: ' + e.message); }
   win = new BrowserWindow({ width: WIDTH, height: HEIGHT, show: true, webPreferences: { contextIsolation: true, backgroundThrottling: false } });
@@ -51,8 +51,10 @@ app.whenReady().then(async () => {
   setTimeout(async () => {
     try {
       const img = await win.webContents.capturePage();
-      fs.writeFileSync(`/tmp/bq/particles_${LOBBY}.png`, img.toPNG());
-      console.log('[shot-runner] saved /tmp/bq/particles_' + LOBBY + '.png');
+      const dir = path.join(require('os').homedir(), '.cache', 'ba-probe');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `particles_${LOBBY}.png`), img.toPNG());
+      console.log('[shot-runner] saved ' + path.join(require('os').homedir(), '.cache', 'ba-probe', 'particles_' + LOBBY + '.png'));
       finish(0);
     } catch (e) { finish(2, 'capture 失敗: ' + e.message); }
   }, WAIT_S * 1000);

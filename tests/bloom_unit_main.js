@@ -44,7 +44,7 @@ function finish(code, why) {
   app.exit(code);
 }
 
-app.setPath('userData', '/tmp/bq/ud-bloom-unit');
+app.setPath('userData', require('path').join(require('os').homedir(), '.cache', 'ba-probe', 'ud-bloom-unit'));
 app.whenReady().then(async () => {
   try { await ensureVite(); } catch (e) { return finish(2, 'vite 失敗: ' + e.message); }
   win = new BrowserWindow({
@@ -55,7 +55,11 @@ app.whenReady().then(async () => {
     console.log('[renderer]', message);
     const dm = message.match(/UNIT T6-DUMP (\S+) data:image\/png;base64,(.+)$/);
     if (dm) {
-      try { fs.writeFileSync(`/tmp/bq/unit_${dm[1]}.png`, Buffer.from(dm[2], 'base64')); } catch {}
+      try {
+        const dir = path.join(require('os').homedir(), '.cache', 'ba-probe');
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, `unit_${dm[1]}.png`), Buffer.from(dm[2], 'base64'));
+      } catch {}
     }
     if (message.includes('UNIT_SUMMARY')) {
       const m = message.match(/UNIT_SUMMARY (\{.*\})/);
