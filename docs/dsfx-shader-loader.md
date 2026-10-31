@@ -574,3 +574,74 @@ geometry（只把參考設 null），所以共用安全。
 | CH0172_home | 574 | 574 → **2** |
 
 像素探針仍 PASS（bright 10.1 萬／7.2 萬、max 255），console 0 錯。
+
+---
+
+## 第十輪（2026-10-31）：剩下的小家族＋兩個讓 87 顆不發射的 bug
+
+### 抽 shader 的範圍要開到 `--all`
+
+`extract_dsfx_glsl.py` 預設只抽 `DSFX/` 前綴，但 WAKAMOFire 是 `FX/FX_SHADER_WAKAMOFire_Ptcle`。
+`--all` 從 25 個 `*shader*` bundle 抽出 **234 個 shader／12,958 個 program／59 MB GLSL**
+（只掃 `*shader*` 檔名，有界；不碰 26k 個 bundle）。
+
+### 新接四族
+
+| shader | 顆數 | blend（pass rtBlend0） | varying | 備註 |
+|---|---|---|---|---|
+| `FX/FX_SHADER_WAKAMOFire_Ptcle` | 7 | SrcAlpha/OneMinusSrcAlpha → `normal-npm` | UV T3 | 三張同源貼圖（Dirt_03）差分＋`_Time` 上捲；`_Color0` 是材質的橘紅 |
+| `DSFX/FX_SHADER_AlwaysView_Add` | 2 | SrcAlpha/One → **`add-npm`** | UV T3 | 只用 `_TextureSample0.w` 當遮罩；`add` 是 ONE/ONE 會過亮 |
+| `DSFX/FX_SHADER_AlphaBlend_2_Roz` | 5 | SrcAlpha/OneMinusSrcAlpha → `normal-npm` | UV T3 | texture × vColor × `_Color0`，RGB 再乘 `_Float0` |
+| `DSFX/FX_SHADER_AlphaBlend_Add_Mask_Channel_0` | 3 | One/OneMinusSrcAlpha → `normal` | UV T4／CD1 T3 | 遮罩取 `.x`（Mask_0 取 alpha） |
+
+**blend 要看 pass 的 `rtBlend0`，不是材質的 `_SrcBlend/_DstBlend`**——後者只有在 pass 的
+state 用 `name` 綁定時才生效（Step_0_MXChar 是綁定的、上面四族不是）。
+
+### bug 1：`emissionRateOf` 對 scalar 模式用了錯的欄位（87 顆 / 44 廳）
+
+```js
+// 舊：scalar/constant 一律回 d.emissionRate
+if (rc && rc.mode !== 'scalar' && rc.mode !== 'constant') return mmcAt(rc, 0, rng);
+return d.emissionRate || 0;
+```
+
+dump 的 `emissionRate` 是去正規化副本，**87 顆是 0 而 `emissionRateCurve.v` 才是真值**
+（WAKAMOFire 火焰：0 vs 10；airi/chise/serina/ch9999/mutsuki 的火、nonomi ×6、
+ch0188 ×3、ch0058 水花…）。修法：scalar/constant 取 `rc.v`，沒有才退回 `emissionRate`。
+回歸：`tests/emission_rate_test.mjs`（含全庫掃描，會印受影響顆數）。
+
+### bug 2：prewarm 在貼圖未就緒時仍推進 burst 排程
+
+`prewarmRefill` 的 burst 段：貼圖沒載入時 `spawnParticle()` 不新增粒子（`emitT` 重排），
+舊版仍把 `burstState.next` 推到 loop 末端（airi 櫻花 0→2.05）→ 載入後整族空白兩個
+模擬秒。修法：`if (sys.parts.length === partsBefore) continue;`（沒生粒子就不推進）。
+
+### 貼圖名：Unity 的重名後綴不是檔名
+
+dump 記的是資產名，重名會變 `FX_TEX_Cherryblossom 1`；實際 PNG 是去後綴那份。
+`texNameVariants()` 會再試一次去 ` \d+`／`(\d+)` 的名字。
+另外**多貼圖家族不再等主貼圖**：WAKAMOFire 的 `tex` 是材質名 `FX_MAT_Wakamofire…`，
+根本沒有 PNG，舊版會永遠卡在「貼圖載入中」→ 一顆都不生。
+
+### activation 窗的缺口（37 顆）
+
+`activation_windows.json` 只涵蓋 175/277 廳。原本「祖先 inactive 且無窗」一律丟掉，
+但沒有窗資料的 102 廳裡有 37 顆是 intro 期才會被 timeline 打開的（ch0092 的
+particle1/particle2）。改成 `!actWin && !sys.intro → continue`：intro 旗標是錄影聚類
+證據，tick 端 intro＋無窗＝intro 期發射、之後停發自然死亡。
+
+### 現況
+
+5,315 / 5,335 = **99.63%** 走真 shader。剩下 15 顆：14 顆 `FX/General Unlit VertexColor`
+（`emissionRate=0`、沒有 renderer 的空容器，本來就不該畫）＋ 1 顆無材質。
+真正未實作＝5 顆：`Step_0_MXChar` 3（varying T4 uv／T5 CD1／T6 CD2）與
+`Explosion_Smoke_Blur_0` 2，兩族都吃 custom data，GLSL 已在
+`spike/dsfx_shaders.json`，等有該廳素材時再接。
+
+### 驗證工具
+
+- `tests/dsfx_family_probe_main.js`：逐系統**峰值**存活探針（`FILTER=` 子字串、
+  `DUMP_SYS=1` 看 clock/burst 排程、`SPAWN_TEST=` 手動生一顆）。一次性特效
+  （`looping=false`）只看最後一幀會誤判 0，必須取樣峰值。
+- `tests/particle_pixels_probe_main.js` 的判準改成「亮像素比例 >0.1% **或** 絕對 >500」，
+  否則粒子稀疏的廳（CH0188 實測 812 亮像素＝0.03%）會被誤判成隱形。
