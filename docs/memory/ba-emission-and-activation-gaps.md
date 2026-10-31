@@ -1,0 +1,69 @@
+---
+name: ba-emission-and-activation-gaps
+description: 2026-10-31 第十輪粒子——**87 顆（44 廳）從來沒發射過**（emissionRateOf 對 scalar
+  模式讀錯欄位）＋prewarm 在貼圖未就緒時推進 burst 排程；貼圖重名後綴與多貼圖主貼圖；
+  **activation 窗只涵蓋 175/277 廳**，無資料的廳漏 37 顆 intro 特效
+metadata:
+  node_type: memory
+  type: project
+  originSessionId: sess_06df2086-6ace-4efd-8be0-489266a598c6
+---
+
+接最後幾族 shader 時挖到的四個「靜默」問題，全部會讓畫面少東西但**不報錯**。
+
+## 1. emissionRateOf 對 scalar 模式讀錯欄位（87 顆 / 44 廳）
+
+`lobby_particles.json` 的 `emissionRate` 是去正規化副本，少數系統是 0，真值在
+`emissionRateCurve.v`。舊碼：
+
+```js
+if (rc && rc.mode !== 'scalar' && rc.mode !== 'constant') return mmcAt(rc, 0, rng);
+return d.emissionRate || 0;          // ← 87 顆這裡是 0
+```
+
+受災：WAKAMOFire 的 5 廳火（0 vs 10）、nonomi ×6、ch0188 ×3、ch0058 水花、
+ayane boke…共 **44 廳 87 顆從頭到尾沒發射過**。
+修：scalar/constant 取 `rc.v`，沒有才退回 `emissionRate`。
+探針：`tests/emission_rate_test.mjs`（全庫掃描＋原始碼守衛）。
+
+## 2. prewarm 在貼圖未就緒時仍推進 burst 排程（整族空白）
+
+`spawnParticle()` 在貼圖未載入時不新增粒子（設 `emitT=0.25` 重排），但
+`prewarmRefill` 的 burst 段照樣把 `burstState.next` 推到 loop 末端
+（airi 櫻花 0 → 2.05）→ 載入完成後要再等兩個**模擬秒**才發。
+修：`if (sys.parts.length === partsBefore) continue;`。
+
+## 3. 貼圖名：Unity 重名後綴不是檔名；多貼圖家族不等主貼圖
+
+- `FX_TEX_Cherryblossom 1`（重名後綴）→ 實際檔案是 `FX_TEX_Cherryblossom.png`。
+  `texNameVariants()` 會再試去 ` \d+`／`(\d+)` 的名字。
+- WAKAMOFire 系統的 `tex` 是**材質名**（`FX_MAT_WakamoLobbyFirePtcl`），根本沒有 PNG；
+  舊版 `spawnParticle` 一律先等主貼圖 → 永遠卡住。修：`family.textures` 存在時
+  不等主貼圖（shader 只採樣 slot）。
+
+## 4. activation 窗只涵蓋 175/277 廳 → 無資料的廳漏 37 顆 intro 特效
+
+`activation_windows.json` 缺 102 廳。舊規則「祖先 inactive 且無窗 → 丟掉」在這些廳
+連 intro 專屬系統都丟（ch0092 的 particle1/particle2）。修：`!actWin && !sys.intro`
+才丟；intro 旗標是錄影聚類證據，tick 端 intro＋無窗＝intro 期發、之後停發自然死亡。
+全庫靠這條救回 **37 顆**。
+
+## 覆蓋率（同日）
+
+5,315 / 5,335 = **99.63%** 走真 shader。剩下 15 顆＝14 顆空容器
+（`FX/General Unlit VertexColor`、emissionRate 0、無 renderer）＋1 顆無材質。
+**真正未實作 5 顆**：`Step_0_MXChar` 3（varying T4 uv／T5 CD1／T6 CD2）＋
+`Explosion_Smoke_Blur_0` 2，兩族都吃 custom data，GLSL 已在 `spike/dsfx_shaders.json`
+（`extract_dsfx_glsl.py --all` 抽出 234 個 shader）。
+
+## 探針紀律
+
+- 一次性特效（`looping=false`）**只看最後一幀會誤判 0**——要取樣峰值
+  （`tests/dsfx_family_probe_main.js`，`DUMP_SYS=1` 可看 clock/burst 排程）。
+- 亮像素判準改「比例 >0.1% **或** 絕對 >500」：CH0188 實測 812 亮像素＝0.03%，
+  原本的比例門檻會把稀疏但正常的廳判成隱形。
+
+## 相關
+
+- [[ba-dsfx-multitex-mesh]]（九族與 uTint 隱形事故）、[[ba-verify-output-not-state]]、
+  [[ba-user-lobbies-scope]]

@@ -14,3 +14,4 @@
 - [挖的，不要猜的](ba-dug-not-guessed.md) — 使用者硬性偏好：每個數值／公式都要有出處（typetree→shader blob→native）；**vertex GLSL 就在同一個 shader blob 裡，不必反組譯**；挖不到的（fudge 排序權重、trail lifetime 單位）要單獨標成「超遊戲近似」
 - [委派 agent 交付驗收](delegated-agent-delivery-audit.md) — 對帳要對工單產出檔名（夜班 7 的 B2/B3/B4/D2 跳號且 REPORT 沒提）；工單裡自己的猜測標「待證」並預期被翻案（AlphaBlend_Add 是 premultiplied-over、needs_backbuffer 全 NO）
 - [驗輸出不是驗狀態](ba-verify-output-not-state.md) — **探針只看 live 顆數／綁定數／console，漏掉「粒子活著但全隱形」的 P0**（uTint/uAlpha 沒進 Pixi 的 uniformStructures）；任何「看不看得到」的宣稱都要有 `extract.pixels` 亮像素探針（`tests/particle_pixels_probe_main.js`）
+- [發射率／activation 窗的靜默缺口](ba-emission-and-activation-gaps.md) — **87 顆（44 廳）從未發射**（`emissionRateOf` 讀錯欄位）＋prewarm 吞掉第一輪 burst＋貼圖重名後綴＋**activation 窗只涵蓋 175/277 廳，漏 37 顆 intro**；覆蓋率 99.63%
