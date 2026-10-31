@@ -99,8 +99,13 @@ app.whenReady().then(async () => {
     if (!best || o.bright > best.bright) best = o;
   }
   if (best) {
+    // 判準：亮像素「比例 > 0.1% 或絕對值 > 500」且 max > 80。
+    // 只看比例會冤枉粒子本來就稀疏的廳（CH0188 是 22 顆 1a 扭曲系、實測 812 亮像素
+    // ＝0.03%，但畫面上確實有粒子）；隱形事故的亮像素是 0，兩個門檻都抓得到。
     const ratio = best.n ? best.bright / best.n : 0;
-    if (ratio < 0.001) failures.push(`亮像素比例 ${(ratio * 100).toFixed(3)}% 過低（粒子可能隱形）`);
+    if (ratio < 0.001 && best.bright < 500) {
+      failures.push(`亮像素過少（比例 ${(ratio * 100).toFixed(3)}%、絕對 ${best.bright}）→ 粒子可能隱形`);
+    }
     if (best.max < 80) failures.push(`最大亮度 ${best.max} 過低`);
   }
   const st = await win.webContents.executeJavaScript('JSON.stringify(globalThis.__dsfxStats || null)');

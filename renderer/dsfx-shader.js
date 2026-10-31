@@ -760,11 +760,121 @@ void main()
     return;
 }`;
 
+// ── 2026-10-31 第七輪：剩下三族（都是 UV 在 T3、不需要 custom data）────────────
+// 原文出自 spike/dsfx_shaders.json（`extract_dsfx_glsl.py --all` 抽了 234 個
+// shader，含 FX/ 前綴的非 DSFX 家族）。
+
+// DSFX/FX_SHADER_AlwaysView_Add —— 貼在鏡頭上的加算光暈（hibiki 的 Flare_1）。
+// 主形狀 RGB 來自 _FX_TEX_FocusLine；_TextureSample0 只取 .w 當遮罩；
+// 再乘材質 _Color（HDR 4.24）與頂點色。pass 的 blend 是 SRC_ALPHA/ONE
+// （材質的 _SrcBlend/_DstBlend 沒有被 pass 用 name 綁定，所以不影響）。
+export const ALWAYSVIEW_ADD_FRAG = `precision highp float;
+precision highp int;
+uniform vec4 _FX_TEX_FocusLine_ST;
+uniform vec4 _Color;
+uniform vec4 _TextureSample0_ST;
+uniform mediump sampler2D _FX_TEX_FocusLine;
+uniform mediump sampler2D _TextureSample0;
+in highp vec4 vs_TEXCOORD3;
+in highp vec4 vs_COLOR0;
+layout(location = 0) out mediump vec4 finalColor;
+vec2 u_xlat0;
+mediump float u_xlat16_0;
+vec4 u_xlat1;
+mediump vec4 u_xlat16_1;
+vec2 u_xlat2;
+void main()
+{
+    u_xlat0.xy = vs_TEXCOORD3.xy * _TextureSample0_ST.xy + _TextureSample0_ST.zw;
+    u_xlat16_0 = texture(_TextureSample0, u_xlat0.xy).w;
+    u_xlat2.xy = vs_TEXCOORD3.xy * _FX_TEX_FocusLine_ST.xy + _FX_TEX_FocusLine_ST.zw;
+    u_xlat16_1 = texture(_FX_TEX_FocusLine, u_xlat2.xy);
+    u_xlat1 = u_xlat16_1 * _Color;
+    u_xlat0.x = u_xlat16_0 * u_xlat1.w;
+    u_xlat1.xyz = u_xlat1.xyz * vs_COLOR0.xyz;
+    u_xlat1.w = u_xlat0.x * vs_COLOR0.w;
+    finalColor = u_xlat1;
+    return;
+}
+`;
+
+// DSFX/FX_SHADER_AlphaBlend_2_Roz —— 櫻花瓣（airi 的 Cherryblossom）。
+// texture × 頂點色 × _Color0，RGB 再乘 _Float0；blend SRC_ALPHA/ONE_MINUS_SRC_ALPHA。
+export const ALPHABLEND_2ROZ_FRAG = `precision highp float;
+precision highp int;
+uniform vec4 _Texture_ST;
+uniform vec4 _Color0;
+uniform float _Float0;
+uniform mediump sampler2D _Texture;
+in highp vec4 vs_TEXCOORD3;
+in highp vec4 vs_COLOR0;
+layout(location = 0) out mediump vec4 finalColor;
+vec4 u_xlat0;
+mediump vec4 u_xlat16_0;
+void main()
+{
+    u_xlat0.xy = vs_TEXCOORD3.xy * _Texture_ST.xy + _Texture_ST.zw;
+    u_xlat16_0 = texture(_Texture, u_xlat0.xy);
+    u_xlat0 = u_xlat16_0 * vs_COLOR0;
+    u_xlat0 = u_xlat0 * _Color0;
+    u_xlat0.xyz = u_xlat0.xyz * vec3(_Float0);
+    finalColor = u_xlat0;
+    return;
+}
+`;
+
+// FX/FX_SHADER_WAKAMOFire_Ptcle —— 程式化火焰（airi／chise／serina／ch9999／
+// mutsuki_newyear 各一組）。三張貼圖同源（Dirt_03）：_MainTex 與 _B/_D 以不同
+// 縮放／偏移採樣，差值當火焰形狀，_Time.yy 做上捲；alpha 由 `vColor.a × diff`
+// 夾限，RGB = 頂點色 × _Color0（材質的橘紅 [1, 0, 0.043]）。
+export const WAKAMOFIRE_FRAG = `precision highp float;
+precision highp int;
+uniform vec4 _Time;
+uniform vec4 _Color0;
+uniform mediump sampler2D _MainTex;
+uniform mediump sampler2D _B;
+uniform mediump sampler2D _D;
+in highp vec4 vs_COLOR0;
+in highp vec4 vs_TEXCOORD3;
+layout(location = 0) out mediump vec4 finalColor;
+vec4 u_xlat0;
+mediump float u_xlat16_0;
+vec4 u_xlat1;
+vec2 u_xlat2;
+mediump float u_xlat16_2;
+mediump float u_xlat16_6;
+void main()
+{
+    u_xlat0.xy = vs_TEXCOORD3.xy * vec2(1.0, 2.0) + vec2(5.82000017, 0.0);
+    u_xlat0.xy = _Time.yy * vec2(-0.450000018, 0.0) + u_xlat0.xy;
+    u_xlat16_0 = texture(_D, u_xlat0.xy).x;
+    u_xlat2.xy = vs_TEXCOORD3.xy + vec2(0.0500000007, 0.0);
+    u_xlat16_2 = texture(_MainTex, u_xlat2.xy).x;
+    u_xlat0.x = (-u_xlat16_0) + u_xlat16_2;
+    u_xlat1 = vs_TEXCOORD3.xyxy * vec4(1.08000004, 0.889999986, 0.800000012, 0.699999988) + vec4(-0.100000001, 0.0, 0.75999999, 0.0);
+    u_xlat2.xy = _Time.yy * vec2(0.0, -2.0) + u_xlat1.zw;
+    u_xlat16_6 = texture(_MainTex, u_xlat1.xy).x;
+    u_xlat16_2 = texture(_B, u_xlat2.xy).x;
+    u_xlat2.x = (-u_xlat16_2) + u_xlat16_6;
+    u_xlat0.x = u_xlat0.x + u_xlat2.x;
+    u_xlat0.x = vs_COLOR0.w * u_xlat0.x + -0.949999988;
+    u_xlat0.x = u_xlat0.x * 19.9999962;
+    u_xlat0.x = clamp(u_xlat0.x, 0.0, 1.0);
+    u_xlat2.x = u_xlat0.x * -2.0 + 3.0;
+    u_xlat0.x = u_xlat0.x * u_xlat0.x;
+    u_xlat0.w = u_xlat0.x * u_xlat2.x;
+    u_xlat0.xyz = vs_COLOR0.xyz * _Color0.xyz;
+    finalColor = u_xlat0;
+    return;
+}
+`;
+
 // 家族表：shader 名 → fragment／blend／需要哪些材質參數。
 // blend 值用 Pixi 的混合模式名：
 //   'add'        = ONE / ONE（Additive_0）
 //   'normal'     = ONE / ONE_MINUS_SRC_ALPHA（premultiplied-over；AlphaBlend_Add 的輸出已預乘）
 //   'normal-npm' = SRC_ALPHA / ONE_MINUS_SRC_ALPHA（straight-over；AlphaBlend_0）
+//   'add-npm'    = SRC_ALPHA / ONE（AlwaysView_Add；Pixi v8 的 blendMap 有這個鍵）
 export const DSFX_FAMILIES = {
   'DSFX/FX_SHADER_Additive_0': {
     key: 'additive', frag: ADDITIVE_FRAG, blendMode: 'add', colorAlpha: false,
@@ -873,6 +983,26 @@ export const DSFX_FAMILIES = {
     },
     matFloats: [],
   },
+  // ── 第七輪：剩下三族。UV 都在 T3、都不吃 custom data。──────────────────────
+  // AlwaysView_Add（2 顆，hibiki Flare_1）：blend 是 SRC_ALPHA/ONE，
+  // 對應 Pixi 的 'add-npm'（'add' 是 ONE/ONE，會少了 alpha 權重而過亮）。
+  'DSFX/FX_SHADER_AlwaysView_Add': {
+    key: 'alwaysViewAdd', frag: ALWAYSVIEW_ADD_FRAG, blendMode: 'add-npm', colorAlpha: true,
+    textures: ['_FX_TEX_FocusLine', '_TextureSample0'], uvSlot: 'T3',
+    paramSource: 'matParams', matFloats: [],
+  },
+  // AlphaBlend_2_Roz（5 顆，airi Cherryblossom）：straight alpha blend。
+  'DSFX/FX_SHADER_AlphaBlend_2_Roz': {
+    key: 'alpha2Roz', frag: ALPHABLEND_2ROZ_FRAG, blendMode: 'normal-npm', colorAlpha: true,
+    textures: ['_Texture'], uvSlot: 'T3',
+    paramSource: 'matParams', matFloats: [],
+  },
+  // WAKAMOFire_Ptcle（7 顆，5 廳的火）：吃 _Time 上捲，是三族裡唯一要 uTime。
+  'FX/FX_SHADER_WAKAMOFire_Ptcle': {
+    key: 'wakamoFire', frag: WAKAMOFIRE_FRAG, blendMode: 'normal-npm', colorAlpha: true,
+    textures: ['_MainTex', '_B', '_D'], uvSlot: 'T3', usesTime: true,
+    paramSource: 'matParams', matFloats: [],
+  },
 };
 
 // DSFX/FX_SHADER_Additive_0 材質表（值取自
@@ -960,6 +1090,9 @@ function materialFromSystem(def, family) {
     ...ADDITIVE_PRESET,
     name: def.matShader || 'DSFX',
     _Color: [c[0], c[1], c[2], family.colorAlpha ? (Number(def.matColorA) || 1) : 1],
+    // `_Color0` 是幾族的實際顏色槽（2_Roz／WAKAMOFire 的 fragment 讀它）；材質
+    // matParams.colors 沒給時沿用 matColor（WAKAMOFire 的橘紅就是走這條）。
+    _Color0: [c[0], c[1], c[2], family.colorAlpha ? (Number(def.matColorA) || 1) : 1],
     _Texture_ST: normalizeTexST(def.matTexST),
   };
   for (const k of family.matFloats) {

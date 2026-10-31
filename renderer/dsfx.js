@@ -245,7 +245,13 @@ export function createDsfxQuad({
   const texMap = { ...(textures || {}) };
   if (texture) texMap._Texture = texMap._Texture || texture;
   if (texture) texMap._Tex_Main = texMap._Tex_Main || texture;
-  if (!texMap._Texture && !texMap._Tex_Main) throw new Error('createDsfxQuad: texture required');
+  // 多貼圖家族（family.textures）只採樣自己列出的 slot，主貼圖可以不存在
+  // （WAKAMOFire 的系統 tex 是材質名、_TextureSample0 預設白圖）。
+  // 單貼圖家族仍要求一張主貼圖，否則一定是資料沒接好。
+  const slots = (family && family.textures) || [];
+  if (!slots.length && !texMap._Texture && !texMap._Tex_Main) {
+    throw new Error('createDsfxQuad: texture required');
+  }
   const geometry = quadGeometry(tx, ty);
   return makeMesh({
     family, textures: texMap, material, geometry, uvTiles, frame,

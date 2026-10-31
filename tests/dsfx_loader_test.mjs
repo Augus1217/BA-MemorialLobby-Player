@@ -242,4 +242,51 @@ ok(!/hlslcc_mtx4x4unity_MatrixV\[0\]/.test(bMc.family.frag), 'MatrixV 乘法已�
 ok(/u_xlat1\.xy = vs_TEXCOORD4\.xy;/.test(bMc.family.frag), 'matcapUV 改由 vs_TEXCOORD4 提供');
 pass += 5;
 
+// ---- 2026-10-31 第七輪：剩下三族（AlwaysView_Add／AlphaBlend_2_Roz／WAKAMOFire）----
+// 原文出自 spike/dsfx_shaders.json（extract_dsfx_glsl.py --all）。
+// blend 值取自 shader pass 的 rtBlend0（不是材質的 _SrcBlend/_DstBlend——
+// 那兩個沒有被 pass 用 name 綁定，改它們不影響混合）。
+const avDef = {
+  name: 'Flare_1', material: { m_PathID: '701' }, renderMode: 0,
+  matShader: 'DSFX/FX_SHADER_AlwaysView_Add', matColor: [4.237, 4.237, 4.237], matColorA: 1,
+  matSlots: { _FX_TEX_FocusLine: { tex: 'FX_TEX_Flare_00', st: [1, 1, 0, 0] } },
+  matParams: { floats: {}, colors: { _Color: [4.237, 4.237, 4.237, 1] } },
+};
+const bAv = dsfxBindingFor(avDef);
+ok(!!bAv && bAv.family.key === 'alwaysViewAdd', 'AlwaysView_Add 綁定');
+assert.equal(bAv.blendMode, 'add-npm', 'AlwaysView_Add 是 SrcAlpha/One（不是 ONE/ONE）');
+assert.equal(bAv.textures._FX_TEX_FocusLine, 'FX_TEX_Flare_00');
+assert.equal(bAv.textures._TextureSample0, null, '缺少的 _TextureSample0 由引擎綁白圖');
+ok(/texture\(_TextureSample0, u_xlat0\.xy\)\.w/.test(bAv.family.frag), 'Frag 只用 _TextureSample0 的 .w');
+pass += 5;
+
+const rozDef = {
+  name: 'Cherryblossom', material: { m_PathID: '702' }, renderMode: 0,
+  matShader: 'DSFX/FX_SHADER_AlphaBlend_2_Roz', matColor: [2.297, 2.297, 2.297], matColorA: 1,
+  matSlots: { _Texture: { tex: 'FX_TEX_Cherryblossom', st: [1, 1, 0, 0] } },
+  matParams: { floats: { _Float0: 1.35 }, colors: { _Color0: [2.297, 2.297, 2.297, 1] } },
+};
+const bRoz = dsfxBindingFor(rozDef);
+ok(!!bRoz && bRoz.family.key === 'alpha2Roz', 'AlphaBlend_2_Roz 綁定');
+assert.equal(bRoz.blendMode, 'normal-npm', '2_Roz 是 straight-over');
+assert.equal(bRoz.material._Float0, 1.35, '_Float0 從 matParams 取');
+assert.deepEqual(bRoz.material._Color0, [2.297, 2.297, 2.297, 1], '_Color0 取材質值（不是 matColor 別名）');
+pass += 4;
+
+const wakDef = {
+  name: 'particle', material: { m_PathID: '703' }, renderMode: 0,
+  matShader: 'FX/FX_SHADER_WAKAMOFire_Ptcle', matColor: [1, 0, 0.04265], matColorA: 1,
+  matSlots: { _MainTex: { tex: 'FX_TEX_Dirt_03', st: [1.4, 1.29, -0.14, 1.59] },
+              _B: { tex: 'FX_TEX_Dirt_03', st: [1, 1, 0, 0] },
+              _D: { tex: 'FX_TEX_Dirt_03', st: [1, 1, 0, 0] } },
+  matParams: { floats: {}, colors: {} },
+};
+const bWak = dsfxBindingFor(wakDef);
+ok(!!bWak && bWak.family.key === 'wakamoFire', 'WAKAMOFire 綁定（非 DSFX/ 前綴也要命中）');
+ok(bWak.family.usesTime, 'WAKAMOFire 需要 _Time 捲動');
+assert.equal(bWak.textures._B, 'FX_TEX_Dirt_03');
+assert.deepEqual(bWak.material._Color0.slice(0, 3), [1, 0, 0.04265],
+  'matParams 沒有 _Color0 時沿用 matColor（火焰的橘紅）');
+pass += 4;
+
 console.log(`dsfx loader: ${pass} assertions passed`);

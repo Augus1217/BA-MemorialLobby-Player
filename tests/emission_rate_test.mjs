@@ -1,0 +1,81 @@
+// 發射率與 prewarm burst 排程的回歸測試（2026-10-31 第七輪的兩個真 bug）。
+//
+// 事故 1：`emissionRateOf` 對 scalar/constant 模式直接回 `d.emissionRate`，但 dump 的
+//   這個欄位少數系統是 0，真值在 `emissionRateCurve.v`（WAKAMOFire 火焰：0 vs 10）
+//   → airi／chise／serina／ch9999／mutsuki_newyear 的火整組不生。
+// 事故 2：`prewarmRefill` 的 burst 段在貼圖還沒載入（spawnParticle 沒新增粒子）時
+//   仍然把 `burstState.next` 推到 loop 末端（airi 櫻花 next=2.05）→ 載入後要再等
+//   兩個模擬秒才發，實測整族空白。
+//
+// 兩個都在 app.js 內（非 export），照 particle_size_cap_test 的做法抽原始碼來跑。
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert';
+
+const root = path.resolve(import.meta.dirname, '..');
+const src = fs.readFileSync(path.join(root, 'renderer/app.js'), 'utf8');
+const data = JSON.parse(fs.readFileSync(path.join(root, 'assets/data/lobby_particles.json'), 'utf8'));
+
+function grab(name, endMark) {
+  const start = src.indexOf(name);
+  assert(start > 0, `找不到 ${name}`);
+  const end = src.indexOf(endMark, start);
+  assert(end > start, `找不到 ${name} 的結尾`);
+  return src.slice(start, end);
+}
+const mmcAtSrc = grab('function mmcAt(', '\nfunction ');
+const rateSrc = grab('function emissionRateOf(', '\nfunction ');
+const emissionRateOf = new Function(`${mmcAtSrc}\n${rateSrc}\nreturn emissionRateOf;`)();
+
+let pass = 0;
+const ok = (cond, msg) => { assert(cond, msg); pass++; };
+
+// 1. WAKAMOFire 的資料形狀：emissionRate=0、rc={mode:'scalar', v:10} → 10
+{
+  ok(emissionRateOf({ emissionRate: 0, emissionRateCurve: { mode: 'scalar', v: 10 } }, Math.random) === 10,
+     'scalar 模式用 rc.v（事故 1）');
+  ok(emissionRateOf({ emissionRate: 40, emissionRateCurve: { mode: 'scalar', v: 40 } }, Math.random) === 40,
+     '兩者一致時不受影響');
+  ok(emissionRateOf({ emissionRate: 7 }, Math.random) === 7, '沒有曲線時退回 emissionRate');
+  ok(emissionRateOf({ emissionRate: 0, emissionRateCurve: { mode: 'constant', v: 3 } }, Math.random) === 3,
+     'constant 模式同樣用 rc.v');
+  const twoC = { mode: 'two-constants', min: 2, max: 4, mul: 1 };
+  const v = emissionRateOf({ emissionRate: 99, emissionRateCurve: twoC }, () => 0.5);
+  ok(v > 1.9 && v < 4.1, `two-constants 走取樣（得到 ${v}）`);
+}
+
+// 2. 全庫掃描：scalar/constant 且 rc.v>0 的系統，舊式（只看 emissionRate）會有幾顆 0
+{
+  let affected = 0, affectedSystems = 0;
+  const names = [];
+  for (const [lobby, v] of Object.entries(data)) {
+    for (const s of v.systems || []) {
+      const rc = s.emissionRateCurve;
+      if (!rc || (rc.mode !== 'scalar' && rc.mode !== 'constant')) continue;
+      if (typeof rc.v === 'number' && rc.v > 0 && !((s.emissionRate || 0) > 0)) {
+        affected++;
+        affectedSystems++;
+        names.push(`${lobby}/${s.name}`);
+      }
+    }
+  }
+  ok(affected > 0, '全庫仍存在「emissionRate=0 但 rc.v>0」的系統（此修正有實益）');
+  console.log(`  [info] emissionRate=0／rc.v>0 的系統: ${affectedSystems}（${names.slice(0, 4).join(', ')}…）`);
+}
+
+// 3. prewarm 的 burst 排程只有在真的生出粒子後才推進（事故 2 的原始碼守衛）
+{
+  ok(/if \(sys\.parts\.length === partsBefore\) continue;/.test(src),
+     'prewarm burst 段有「沒生粒子就不推進排程」的守衛');
+  ok(/const partsBefore = sys\.parts\.length;/.test(src), 'burst 段有記 partsBefore');
+}
+
+// 4. 多貼圖家族的主貼圖可以缺席（WAKAMOFire 的 tex 是材質名，沒有 PNG）
+{
+  ok(/const multiTex = !!\(dsfx && dsfx\.family\.textures/.test(src),
+     'spawnParticle 對多貼圖家族不再等主貼圖');
+  ok(/const slots = \(family && family\.textures\) \|\| \[\];/.test(fs.readFileSync(
+    path.join(root, 'renderer/dsfx.js'), 'utf8')), 'createDsfxQuad 允許多貼圖家族沒有主貼圖');
+}
+
+console.log(`emission rate / prewarm burst: ${pass} assertions passed`);

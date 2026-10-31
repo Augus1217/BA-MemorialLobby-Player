@@ -11235,6 +11235,15 @@ function makePlaceholderTex(name) {
   return t;
 }
 
+// Unity 對重名資產會加「 1」「(1)」後綴；dump 記的是資產名，實際 PNG 是去後綴
+// 的那一份（如 FX_TEX_Cherryblossom 1 → FX_TEX_Cherryblossom.png）。
+function texNameVariants(texName) {
+  const out = [texName];
+  const m = String(texName || '').match(/^(.*?)[ _]\(?\d+\)?$/);
+  if (m && m[1] && !out.includes(m[1])) out.push(m[1]);
+  return out;
+}
+
 function particleTex(lobbyKey, texName, matColor) {
   // DSFX/FX_SHADER_Additive_0 的 _Color HDR 倍率：**均勻色（r=g=b，全庫慣例）
   // 不烘焙**——改由 spawnParticle 疊加繪製（audit #4：烘進 8-bit 會 clip 在 1.0，
@@ -11247,11 +11256,18 @@ function particleTex(lobbyKey, texName, matColor) {
     // 貼圖解析順序：assets/particles/common/<tex>.png（2026-10-24 批次 dump，
     // 材質名命名，全廳共用）→ assets/particles/<lobby>/<tex>.png（舊 per-lobby
     // 慣例，Hanako 的 star_a/boke_a 等）→ 佔位貼圖（開發期）。
-    const urls = [assetUrl(`assets/particles/common/${texName}.png`),
-                  assetUrl(`assets/particles/${lobbyKey}/${texName}.png`)];
+    // 每個候選名都試「原名」與「去重名後綴」兩種：Unity 的 " 1" 後綴不是檔名的一部分。
+    const variants = texNameVariants(texName);
+    const urls = [];
+    for (const n of variants) {
+      urls.push(assetUrl(`assets/particles/common/${n}.png`));
+      urls.push(assetUrl(`assets/particles/${lobbyKey}/${n}.png`));
+    }
     particleTexUrl[key] = urls[0];
-    particleTexCache[key] = Assets.load(urls[0])
-      .catch(() => Assets.load(urls[1]))
+    const tryLoad = (i) => (i >= urls.length
+      ? Promise.reject(new Error('no variant: ' + texName))
+      : Assets.load(urls[i]).catch(() => tryLoad(i + 1)));
+    particleTexCache[key] = tryLoad(0)
       .then((t) => {
         if (uniform || !matColor || (matColor[0] === 1 && matColor[1] === 1 && matColor[2] === 1)) return t;
         try {
@@ -11424,7 +11440,16 @@ function worldToLocal(wr, w) {
 // scalar 欄位是「上限值」不是率本身，舊版直接拿它當率＝永遠以最大速率發射。
 function emissionRateOf(d, rng) {
   const rc = d.emissionRateCurve;
-  if (rc && rc.mode !== 'scalar' && rc.mode !== 'constant') return Math.max(0, mmcAt(rc, 0, rng));
+  if (rc) {
+    // scalar／constant：真值在 rc.v。dump 的 `emissionRate` 是去正規化的副本，
+    // 少數系統是 0 而 rc.v 才對（WAKAMOFire 火焰 emissionRate=0、rc.v=10 →
+    // 舊版永遠不發）。rc.v 是序列化的 MinMaxCurve 本體，優先採用。
+    if (rc.mode === 'scalar' || rc.mode === 'constant') {
+      const v = typeof rc.v === 'number' ? rc.v : d.emissionRate;
+      return Math.max(0, v || 0);
+    }
+    return Math.max(0, mmcAt(rc, 0, rng));
+  }
   return d.emissionRate || 0;
 }
 function gradAlphaAt(grad, t) {
@@ -11601,6 +11626,31 @@ function initLobbyParticles(lobbyKey) {
   particleLayer.label = 'lobbyParticles';
   // 診斷鉤子：像素探針（tests/particle_pixels_probe_main.js）需要直接抓粒子層。
   window.__particleLayerRef = particleLayer;
+  // 系統內部狀態（探針用）：clock／emitT／burstState／noEmit／actWin。
+  // 只讀不改——新接家族「綁定成功但一顆都不生」時，光看 live 分不出是
+  // 發射率、burst 排程還是 activation 窗把它關掉。
+  window.__particleSystemsRef = () => particleSystems.map((s) => ({
+    name: s.def.name, live: s.parts.length, clock: +(s.clock || 0).toFixed(2), emitT: s.emitT,
+    sim: s.def.simulationSpeed, loop: s.def.looping, dur: s.def.duration, delay: s.def.startDelay,
+    rate: s.def.emissionRate, rc: s.def.emissionRateCurve,
+    noEmit: !!s.noEmit, actWin: s.actWin || null, wasInWin: !!s.wasInWin,
+    bursts: (s.burstState || []).map((b) => ({ t: b.t, cycles: b.cycles, repeat: b.repeat,
+      prob: b.probability, next: b.next, firedCount: b.firedCount, firedLoop: b.firedLoop })),
+  }));
+  // 手動生一顆（探針用）：回傳前後顆數與例外訊息。用於「burst 有跑但 live 恆 0」。
+  window.__spawnTest = (name) => {
+    const s = particleSystems.find((x) => (x.def.name || '').includes(name));
+    if (!s) return { err: 'no such system' };
+    const before = s.parts.length;
+    try {
+      const b = dsfxBindingFor(s.def, DSFX_MODE);
+      spawnParticle(s);
+      return { before, after: s.parts.length, err: null, texName: s.texName, pKey: s.pKey,
+               dsfx: b ? b.family.key : null, slots: b ? b.textures : null,
+               texResolved: !!particleTex(s.pKey, s.texName, s.def.matColor) };
+    }
+    catch (e) { return { before, after: s.parts.length, err: String(e && e.message || e) }; }
+  };
   spine.addChild(particleLayer);   // 繼承 spine 的相機/縮放變換（遊戲中粒子掛 SkeletonUtility root 下，同空間）
   // 背景宿主：spine 的前一個 sibling（畫在角色之下、bg 之上），變換每幀同步 spine
   if (spine.parent) {
@@ -11833,6 +11883,7 @@ function prewarmRefill(sys) {
       const t0 = bs.t ?? 0;
       const nPer = Math.round(mmcAt(bs.count, 0, sys.rng));
       if (!(nPer > 0)) continue;
+      const partsBefore = sys.parts.length;
       const kMin = Math.max(0, Math.ceil((durB - life - t0) / rep));
       const kMaxAll = Math.floor((durB - 1e-6 - t0) / rep);
       const kMax = cycles > 0 ? Math.min(cycles - 1, kMaxAll) : kMaxAll;
@@ -11853,6 +11904,10 @@ function prewarmRefill(sys) {
       // burstState 與 d.bursts 同序（建 sysRec 時 map 出來）。
       const st = sys.burstState[bi];
       if (st) {
+        // 貼圖還沒載入時 spawnParticle 不新增粒子（見上面 rate 段的 break）——
+        // 這時**不能**推進排程，否則整族第一個週期的 burst 被吞掉（airi 櫻花：
+        // prewarm 沒生半顆卻把 next 推到 2.05，載入後要等 2 個模擬秒才再發）。
+        if (sys.parts.length === partsBefore) continue;
         if (cycles === 0) st.next = Math.max(rep, (kMax + 1) * rep);
         else { st.firedLoop = 0; st.firedCount = cycles; }
       }
@@ -12284,8 +12339,12 @@ function spawnParticle(sys, opts) {
   let dsfx = dsfxBindingFor(d, DSFX_MODE);
   // CD 系統需要曲線資料；沒有資料就退回 Sprite（不能拿全 0 的 CD 去畫）。
   if (dsfx && dsfx.needsCD && !CD_CURVES[String(d.path_id)]) dsfx = null;
-  const tex = particleTex(sys.pKey, sys.texName, d.matColor);
-  if (!tex) { sys.emitT = 0.25; return; }   // 貼圖載入中，稍後再發
+  // 多貼圖家族（family.textures）只採樣 slot 貼圖，系統的 `tex`（常是材質名，
+  // 例如 WAKAMOFire 的 FX_MAT_WakamoLobbyFirePtcl，根本沒有 PNG）不是必要條件——
+  // 舊版一律先等主貼圖，等不到就永遠不生（airi 火焰／櫻花整組空白）。
+  const multiTex = !!(dsfx && dsfx.family.textures && dsfx.family.textures.length);
+  const tex = multiTex ? null : particleTex(sys.pKey, sys.texName, d.matColor);
+  if (!multiTex && !tex) { sys.emitT = 0.25; return; }   // 貼圖載入中，稍後再發
   // 多貼圖家族（Mask／Distort）：逐 slot 載入；任一 slot 還沒好就延後發射，
   // 避免用白圖畫出錯誤形狀。matSlots 沒解析到的 slot 留空 → shader 取樣白色。
   let dsfxTex = null;
