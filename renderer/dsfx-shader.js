@@ -931,6 +931,178 @@ void main()
 }
 `;
 
+// DSFX/FX_SHADER_Step_0_MXChar —— 角色剪影遮罩版的 Step_0（ch0069/ch0294 的星）。
+// varying：UV 在 T4、CD1 全四分量 T5、CD2 在 T6（與 Step_0 的 T3/T4/T5 不同）。
+// 材質 _EnableDither=0／_EnableGrayscale=0 → 用非 dither 變體（k1）。
+// blend 由材質 _SrcBlend=5/_DstBlend=10 決定（pass 用 name 綁定）→ straight-over。
+export const STEP0_MXCHAR_FRAG = `precision highp float;
+precision highp int;
+uniform 	vec4 _Time;
+vec4 _Tex_Main_ST;
+vec4 _Color;
+vec4 _Tex_Mask_ST;
+float _Cull_Mode;
+float _Multiply;
+float _Custom_Data_Mask_Offset_Use;
+float _Mask_Speed_Y;
+float _Mask_Speed_X;
+float _Step_Custom_DataVertex_color_Use;
+float _Step_Power;
+float _Step_Scroll_Use;
+float _Custom_Data_Main_Offset_Use;
+float _Main_Speed_Y;
+float _Main_Speed_X;
+float _ZWrite_Mode;
+float _RGBRGBA;
+float _Vertex_Alpha_Use;
+mediump float _DitherThreshold;
+mediump float _GrayBrightness;
+uniform mediump sampler2D _Tex_Main;
+uniform mediump sampler2D _Tex_Mask;
+in highp vec4 vs_TEXCOORD4;
+in highp vec4 vs_TEXCOORD5;
+in highp vec4 vs_COLOR0;
+in highp vec4 vs_TEXCOORD6;
+layout(location = 0) out mediump vec4 finalColor;
+vec2 u_xlat0;
+bool u_xlatb0;
+vec2 u_xlat1;
+mediump vec4 u_xlat16_1;
+vec4 u_xlat2;
+vec3 u_xlat3;
+float u_xlat4;
+bvec2 u_xlatb4;
+vec2 u_xlat6;
+bvec2 u_xlatb6;
+bool u_xlatb9;
+void main()
+{
+    u_xlat0.xy = vs_TEXCOORD4.xy * _Tex_Mask_ST.xy + _Tex_Mask_ST.zw;
+    u_xlat1.x = _Time.y * _Mask_Speed_X;
+    u_xlat1.y = _Time.y * _Mask_Speed_Y;
+    u_xlat0.xy = u_xlat0.xy + u_xlat1.xy;
+    u_xlatb6.x = vec4(0.0, 0.0, 0.0, 0.0)!=vec4(_Custom_Data_Mask_Offset_Use);
+    u_xlat6.xy = u_xlatb6.x ? vs_TEXCOORD6.xy : vec2(0.0, 0.0);
+    u_xlat0.xy = u_xlat6.xy + u_xlat0.xy;
+    u_xlat0.x = texture(_Tex_Mask, u_xlat0.xy).x;
+    u_xlat3.x = (-vs_COLOR0.w) + 1.0;
+    u_xlatb6.xy = notEqual(vec4(0.0, 0.0, 0.0, 0.0), vec4(_Step_Scroll_Use, _Step_Custom_DataVertex_color_Use, _Step_Scroll_Use, _Step_Custom_DataVertex_color_Use)).xy;
+    u_xlat3.x = (u_xlatb6.y) ? u_xlat3.x : vs_TEXCOORD5.x;
+    u_xlat3.x = (u_xlatb6.x) ? u_xlat3.x : _Step_Power;
+    u_xlatb0 = u_xlat0.x>=u_xlat3.x;
+    u_xlat0.x = u_xlatb0 ? 1.0 : float(0.0);
+    u_xlat3.xy = vs_TEXCOORD4.xy * _Tex_Main_ST.xy + _Tex_Main_ST.zw;
+    u_xlat3.xy = _Time.yy * vec2(_Main_Speed_X, _Main_Speed_Y) + u_xlat3.xy;
+    u_xlatb9 = vec4(0.0, 0.0, 0.0, 0.0)!=vec4(_Custom_Data_Main_Offset_Use);
+    u_xlat1.xy = bool(u_xlatb9) ? vs_TEXCOORD5.zw : vec2(0.0, 0.0);
+    u_xlat3.xy = u_xlat3.xy + u_xlat1.xy;
+    u_xlat16_1 = texture(_Tex_Main, u_xlat3.xy);
+    u_xlat3.xyz = u_xlat16_1.xyz * vs_COLOR0.xyz;
+    u_xlat3.xyz = u_xlat0.xxx * u_xlat3.xyz;
+    u_xlat0.x = u_xlat0.x * _Color.w;
+    u_xlat3.xyz = u_xlat3.xyz * _Color.xyz;
+    u_xlat3.xyz = u_xlat3.xyz * vec3(vec3(_Multiply, _Multiply, _Multiply));
+    u_xlatb4.xy = notEqual(vec4(0.0, 0.0, 0.0, 0.0), vec4(_RGBRGBA, _Vertex_Alpha_Use, _RGBRGBA, _RGBRGBA)).xy;
+    u_xlat1.x = (u_xlatb4.x) ? u_xlat16_1.w : u_xlat16_1.x;
+    u_xlat4 = (u_xlatb4.y) ? 1.0 : vs_COLOR0.w;
+    u_xlat2.xyz = u_xlat3.xyz * u_xlat1.xxx;
+    u_xlat0.x = u_xlat0.x * u_xlat1.x;
+    u_xlat0.x = u_xlat4 * u_xlat0.x;
+    u_xlat2.w = u_xlat0.x * _Multiply;
+    u_xlat2.w = clamp(u_xlat2.w, 0.0, 1.0);
+    finalColor = u_xlat2;
+    return;
+}
+`;
+
+// DSFX/FX_SHADER_Explosion_Smoke_Blur_0 —— 兩層煙（R/G 色各自隨 CD 淡出）＋
+// 「Blur」其實是同一張煙貼圖的多重取樣（單 pass，不是額外模糊）。ch0355。
+// varying：UV 在 T3、CD1 在 T4、CD2 在 T5。
+export const EXPLOSION_SMOKE_BLUR0_FRAG = `precision highp float;
+precision highp int;
+uniform 	vec4 _Time;
+vec4 _Tex_Main_ST;
+vec4 _GColor;
+vec4 _RColor;
+float _ZTest_Mode;
+float _Mutiply;
+float _GColor_Glow_Value;
+float _GDisappear_Offset;
+float _GCustom_Data_Use;
+float _Color_Custom_Data_Use;
+float _Shadow_Glow_Value;
+float _Shadow_Value;
+float _Step_Custom_DataVertex_color_Use;
+float _BDisappear_Offset;
+float _BCustom_Data_Use;
+float _Shadow_Color_Multiply;
+float _Custom_Data_Main_Offset_Use;
+float _Main_Speed_Y;
+float _Main_Speed_X;
+float _Cull_Mode;
+float _ZWrite_Mode;
+float _BStep_Glow_Value;
+float _Vertex_Alpha_Use;
+uniform mediump sampler2D _Tex_Main;
+in highp vec4 vs_TEXCOORD3;
+in highp vec4 vs_TEXCOORD4;
+in highp vec4 vs_COLOR0;
+in highp vec4 vs_TEXCOORD5;
+layout(location = 0) out mediump vec4 finalColor;
+float u_xlat0;
+vec4 u_xlat1;
+mediump vec4 u_xlat16_1;
+vec4 u_xlat2;
+bvec2 u_xlatb2;
+vec3 u_xlat3;
+bvec2 u_xlatb3;
+float u_xlat4;
+float u_xlat5;
+float u_xlat6;
+bool u_xlatb9;
+void main()
+{
+    u_xlat0 = (-vs_COLOR0.w) + 1.0;
+    u_xlatb3.xy = notEqual(vec4(0.0, 0.0, 0.0, 0.0), vec4(_BCustom_Data_Use, _Step_Custom_DataVertex_color_Use, _BCustom_Data_Use, _BCustom_Data_Use)).xy;
+    u_xlat0 = (u_xlatb3.y) ? u_xlat0 : vs_TEXCOORD4.w;
+    u_xlat0 = (u_xlatb3.x) ? u_xlat0 : _BDisappear_Offset;
+    u_xlat3.xy = vs_TEXCOORD3.xy * _Tex_Main_ST.xy + _Tex_Main_ST.zw;
+    u_xlat3.xy = _Time.yy * vec2(_Main_Speed_X, _Main_Speed_Y) + u_xlat3.xy;
+    u_xlatb9 = vec4(0.0, 0.0, 0.0, 0.0)!=vec4(_Custom_Data_Main_Offset_Use);
+    u_xlat1.xy = bool(u_xlatb9) ? vs_TEXCOORD4.xy : vec2(0.0, 0.0);
+    u_xlat3.xy = u_xlat3.xy + u_xlat1.xy;
+    u_xlat16_1 = texture(_Tex_Main, u_xlat3.xy);
+    u_xlat3.x = u_xlat16_1.z + _Shadow_Value;
+    u_xlat3.x = (-u_xlat3.x) + u_xlat0;
+    u_xlat0 = (-u_xlat0) + u_xlat16_1.z;
+    u_xlat0 = u_xlat0 * _BStep_Glow_Value;
+    u_xlat0 = clamp(u_xlat0, 0.0, 1.0);
+    u_xlat0 = u_xlat0 * u_xlat16_1.w;
+    u_xlat0 = u_xlat0 * _RColor.w;
+    u_xlat0 = u_xlat0 * _Mutiply;
+    u_xlat3.x = u_xlat3.x * _Shadow_Glow_Value;
+    u_xlat3.x = clamp(u_xlat3.x, 0.0, 1.0);
+    u_xlat6 = (-u_xlat16_1.x) + _Shadow_Color_Multiply;
+    u_xlat3.x = u_xlat3.x * u_xlat6 + u_xlat16_1.x;
+    u_xlat3.xyz = u_xlat3.xxx * vs_COLOR0.xyz;
+    u_xlat1.xzw = u_xlat3.xyz * _RColor.xyz;
+    u_xlatb2.xy = notEqual(vec4(0.0, 0.0, 0.0, 0.0), vec4(_Color_Custom_Data_Use, _GCustom_Data_Use, _Color_Custom_Data_Use, _Color_Custom_Data_Use)).xy;
+    u_xlat2.xzw = (u_xlatb2.x) ? vs_TEXCOORD5.xyz : _GColor.xyz;
+    u_xlat5 = (u_xlatb2.y) ? vs_TEXCOORD4.z : _GDisappear_Offset;
+    u_xlat4 = u_xlat16_1.y + (-u_xlat5);
+    u_xlat4 = u_xlat4 * _GColor_Glow_Value;
+    u_xlat4 = clamp(u_xlat4, 0.0, 1.0);
+    u_xlat3.xyz = (-u_xlat3.xyz) * _RColor.xyz + u_xlat2.xzw;
+    u_xlat3.xyz = vec3(u_xlat4) * u_xlat3.xyz + u_xlat1.xzw;
+    u_xlat1.xyz = u_xlat3.xyz * vec3(vec3(_Mutiply, _Mutiply, _Mutiply));
+    u_xlatb3.x = vec4(0.0, 0.0, 0.0, 0.0)!=vec4(_Vertex_Alpha_Use);
+    u_xlat3.x = (u_xlatb3.x) ? 1.0 : vs_COLOR0.w;
+    u_xlat1.w = u_xlat3.x * u_xlat0;
+    finalColor = u_xlat1;
+    return;
+}
+`;
+
 // 家族表：shader 名 → fragment／blend／需要哪些材質參數。
 // blend 值用 Pixi 的混合模式名：
 //   'add'        = ONE / ONE（Additive_0）
@@ -1044,6 +1216,21 @@ export const DSFX_FAMILIES = {
       vs_TEXCOORD6: 'uCD4',
     },
     matFloats: [],
+  },
+  // ── 第九輪（最後兩族，都吃 custom data）────────────────────────────────
+  'DSFX/FX_SHADER_Step_0_MXChar': {
+    key: 'step0MXChar', frag: STEP0_MXCHAR_FRAG, blendMode: 'normal-npm', colorAlpha: true,
+    textures: ['_Tex_Main', '_Tex_Mask'], usesTime: true, paramSource: 'matParams', matFloats: [],
+    varyings: {
+      vs_TEXCOORD4: 'vec4(uv, 0.0, 0.0)',
+      vs_TEXCOORD5: 'uCD',
+      vs_TEXCOORD6: 'uCD2',
+    },
+  },
+  'DSFX/FX_SHADER_Explosion_Smoke_Blur_0': {
+    key: 'explosionSmokeBlur0', frag: EXPLOSION_SMOKE_BLUR0_FRAG, blendMode: 'normal-npm', colorAlpha: true,
+    textures: ['_Tex_Main'], usesTime: true, paramSource: 'matParams',
+    uvSlot: 'T3', cd1: 'T4', cd2: 'T5', matFloats: [],
   },
   // AlphaBlend_Add_Mask_Channel_0（3 顆，ch0092）：Mask_0 的通道版，
   // varying 同配置（UV 在 T4、CD1 在 T3），blend 是 premult-over。

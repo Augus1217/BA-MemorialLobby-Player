@@ -100,7 +100,8 @@ pass += 1;
 
 // 2026-10-31 起 AlphaBlend_Add／AlphaBlend_0／Mask_0／Distort_0／Step_0 已收錄；
 // 仍未收錄的 Matcap／Step_Distort／1a 家族不套任何現有 fragment。
-assert.equal(dsfxBindingFor({ ...bokeDef, matShader: 'DSFX/FX_SHADER_Step_0_MXChar' }), null);
+// Step_0_MXChar 於 2026-10-31 第九輪接上（原本這裡斷言「未實作 → null」）。
+assert.equal(dsfxBindingFor({ ...bokeDef, matShader: 'DSFX/FX_SHADER_Step_0_MXChar' })?.family.key, 'step0MXChar');
 // custom data（2026-10-31 第五輪）：CDM 系統現在可以綁，但標記 needsCD——由呼叫端
 // 確認曲線資料存在（沒有資料就退回 Sprite）。
 const cdBind = dsfxBindingFor({ ...bokeDef, modules: { CustomDataModule: true } });
@@ -307,6 +308,39 @@ assert.equal(bMch.family.cd1, 'T3', 'CD1（offset 用）在 T3');
 assert.equal(bMch.blendMode, 'normal', 'blend 是 premult-over（One/OneMinusSrcAlpha）');
 ok(/texture\(_Tex_Mask, u_xlat1\.xy\)\.x/.test(bMch.family.frag), '遮罩取 .x 通道');
 assert.equal(bMch.material._Main_Speed_X, 0.1, '捲動速度從 matParams 取');
+pass += 6;
+
+// ---- 2026-10-31 第九輪：最後兩族（都吃 custom data）----
+const mxDef = {
+  name: 'star', material: { m_PathID: '705' }, renderMode: 0,
+  matShader: 'DSFX/FX_SHADER_Step_0_MXChar', matColor: [1, 1, 1], matColorA: 1,
+  modules: { CustomDataModule: true },
+  matSlots: { _Tex_Mask: { tex: 'FX_TEX_Mask', st: [1, 1, 0, 0] } },
+  matParams: { floats: { _Step_Power: 1.2 }, colors: {} },
+};
+const bMx = dsfxBindingFor(mxDef);
+ok(!!bMx && bMx.family.key === 'step0MXChar', 'Step_0_MXChar 綁定');
+ok(bMx.needsCD, 'MXChar 標記 needsCD（CDM=true）');
+assert.equal(bMx.family.varyings.vs_TEXCOORD4, 'vec4(uv, 0.0, 0.0)', 'UV 在 T4');
+assert.equal(bMx.family.varyings.vs_TEXCOORD5, 'uCD', 'CD1 全四分量在 T5');
+assert.equal(bMx.family.varyings.vs_TEXCOORD6, 'uCD2', 'CD2 在 T6');
+assert.equal(bMx.blendMode, 'normal-npm', 'blend 由材質 _SrcBlend/_DstBlend 決定 → straight-over');
+pass += 6;
+
+const smDef = {
+  name: 'smoke3', material: { m_PathID: '706' }, renderMode: 0,
+  matShader: 'DSFX/FX_SHADER_Explosion_Smoke_Blur_0', matColor: [1, 1, 1], matColorA: 1,
+  modules: { CustomDataModule: true },
+  matSlots: { _Tex_Main: { tex: 'Spine_TEX_Smoke_Trail_2', st: [1, 1, 0, 0] } },
+  matParams: { floats: {}, colors: {} },
+};
+const bSm = dsfxBindingFor(smDef);
+ok(!!bSm && bSm.family.key === 'explosionSmokeBlur0', 'Explosion_Smoke_Blur_0 綁定');
+assert.equal(bSm.family.uvSlot, 'T3');
+assert.equal(bSm.family.cd1, 'T4');
+assert.equal(bSm.family.cd2, 'T5');
+assert.equal(bSm.blendMode, 'normal-npm');
+ok(!/^y$/m.test(bSm.family.frag), 'fragment 尾端沒有抽取雜訊（曾出現孤立 "y" 讓 shader 編不過）');
 pass += 6;
 
 console.log(`dsfx loader: ${pass} assertions passed`);

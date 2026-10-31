@@ -12030,7 +12030,11 @@ function tickLobbyParticles(dt) {
             // Unity 每次發射前擲 probability（<1 時只有該比例的批會發）
             if (sys.rng() < (bs.probability ?? 1)) {
               const n = Math.round(mmcAt(bs.count, 0, sys.rng));
+              const before = sys.parts.length;
               for (let i = 0; i < n && sys.parts.length < cap; i++) spawnParticle(sys);
+              // 貼圖還沒載入時 spawnParticle 不新增粒子——這一幀不要消耗這批，
+              // 下一幀重試（否則 burst 被吃掉，之後要等下一個 repeat 才有）。
+              if (n > 0 && sys.parts.length === before && before < cap) break;
             }
             bs.next += Math.max(bs.repeat || 0.01, 0.01);
           }
@@ -12042,11 +12046,17 @@ function tickLobbyParticles(dt) {
           // （舊版每 loop 只發一次，65 條 cycles 2–30 的 burst 少發 cycles-1 次）。
           const rep = Math.max(bs.repeat || 0.01, 0.01);
           while ((bs.firedCount | 0) < bs.cycles && tt >= bs.t + (bs.firedCount | 0) * rep) {
-            bs.firedCount = (bs.firedCount | 0) + 1;
+            let spawned = true;
             if (sys.rng() < (bs.probability ?? 1)) {
               const n = Math.round(mmcAt(bs.count, 0, sys.rng));
+              const before = sys.parts.length;
               for (let i = 0; i < n && sys.parts.length < cap; i++) spawnParticle(sys);
+              // 同上：貼圖未就緒時不消耗這次發射（cycles=1 的系統否則永遠 0 顆，
+              // ch0355 的 smoke 就是這樣整組空白）。
+              if (n > 0 && sys.parts.length === before && before < cap) spawned = false;
             }
+            if (!spawned) break;
+            bs.firedCount = (bs.firedCount | 0) + 1;
           }
         }
       }

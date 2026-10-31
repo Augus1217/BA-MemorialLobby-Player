@@ -94,4 +94,15 @@ const ok = (cond, msg) => { assert(cond, msg); pass++; };
   ok(kept > 0, `有 ${kept} 顆靠這條規則才畫得到（ch0092 particle1/2 這一類）`);
 }
 
+// 6. tick 的 burst 也不能在「貼圖未就緒、沒生粒子」時消耗掉這次發射
+{
+  const guards = (src.match(/sys\.parts\.length === before && before < cap/g) || []).length;
+  ok(guards >= 2, `tick 的兩個 burst 分支都有「沒生粒子就不消耗」守衛（找到 ${guards} 處）`);
+  ok(/if \(!spawned\) break;/.test(src), 'cycles>=1 分支不會吞掉發射');
+  // ch0355 的 smoke：actWin 在 intro 9.17s 才開、cycles=1
+  const sm = data.ch0355_home.systems.filter((x) => /Explosion_Smoke_Blur_0/.test(x.matShader || ''));
+  ok(sm.length === 2 && sm.every((x) => (x.modules || {}).CustomDataModule),
+     'ch0355 的 smoke3/smoke4 是 cycles=1＋CDM（正是會被吞掉的形狀）');
+}
+
 console.log(`emission rate / prewarm burst: ${pass} assertions passed`);
