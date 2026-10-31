@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import { readFileSync, writeFileSync, createReadStream, statSync } from 'fs';
 import { resolve, join } from 'path';
+import { createHash } from 'crypto';
 
 export default defineConfig({
   base: './',
@@ -84,6 +85,22 @@ export default defineConfig({
       } catch (e) {
         console.warn('[build] Failed to copy index.html:', e.message);
       }
+    },
+  }, {
+    name: 'inject-csp-hashes',
+    // index.html 有兩段 inline script；CSP 以 sha256 白名單放行（不用
+    // 'unsafe-inline'）。在最終 HTML 上計算，dev server 與 build 都套用。
+    // 注意：CSP meta 必須排在這些 script 之前，index.html 已放在 <head> 開頭。
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const hashes = [];
+        for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
+          if (!m[1].trim()) continue;
+          hashes.push(`'sha256-${createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+        }
+        return html.split('__CSP_SCRIPT_SRC__').join(hashes.join(' '));
+      },
     },
   }],
 });
