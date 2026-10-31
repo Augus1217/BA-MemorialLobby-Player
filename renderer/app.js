@@ -11592,6 +11592,39 @@ function particlesFxEnabled() {
   return settingsPref('ba_particles', false);
 }
 
+// 粒子系統「會不會被畫」的**單一判準**——init 迴圈與 __particleCensus 共用同一份，
+// 避免「普查用具重新實作的規則」這種自我安慰（2026-10-31）。
+// 回 { reason } 表示不畫；reason 為 null 時另回 actWin 與 texName 供 init 使用。
+//   inactive-no-window：自身或祖先 GO inactive，且沒有 activation 窗、也不是 intro 專屬
+//                       （Unity 語意：GO 停用＝整棵子樹不渲染/不模擬）
+//   no-material        ：沒有材質引用（FX/intro_fx 的空容器）
+//   no-texture         ：材質沒有任何可用貼圖（連 DSFX slot 都沒有）→ 無從取樣
+function particleGate(sys, pKey, mode = DSFX_MODE) {
+  const actWin = (ACTIVATION_WINDOWS && ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)]) || null;
+  if (sys.goActive === false || sys.ancInactive === true) {
+    // 沒有 activation 資料的廳（102/277）會讓「祖先 inactive 但 intro 期出現」的系統
+    // 整批漏掉（全庫 37 顆，ch0092 的 particle1/particle2 就是）。intro 旗標是 dump 的
+    // 錄影聚類證據，可信度低於 timeline 窗但高於「一律丟」；tick 端 intro+無窗＝
+    // intro 期發射、intro 後停發自然死亡（sys.noEmit）。
+    if (!actWin && !sys.intro) return { reason: 'inactive-no-window' };
+  }
+  if (!sys.material || Number(sys.material.m_PathID) === 0) return { reason: 'no-material' };
+  // 貼圖：sys.tex（2026-10-24 批次 dump，材質名＝common/ 檔名）→ 舊映射
+  // PARTICLE_TEX_BY_MAT（per-lobby 舊檔）→ DSFX 家族的 slot 貼圖。
+  // 多貼圖家族（Step_0 等）的主貼圖可以是 null（Unity def_texture="white"）——
+  // 只要材質的某個 slot 有貼圖就放行，交給 shader 取樣。
+  let texName = sys.tex || (PARTICLE_TEX_BY_MAT && PARTICLE_TEX_BY_MAT[String(sys.material.m_PathID)]);
+  if (!texName) {
+    const b = dsfxBindingFor(sys, mode);
+    const t = b && b.textures;
+    // 家族 slot 全掃（Matcap 用 _Main_Tex/_Matcap_Tex，舊版硬編四選一會把 50 顆全丟掉）
+    const slotTex = t && (Object.values(t).find(Boolean));
+    if (slotTex) texName = slotTex;
+  }
+  if (!texName) return { reason: 'no-texture' };
+  return { reason: null, actWin, texName };
+}
+
 function initLobbyParticles(lobbyKey) {
   teardownLobbyParticles();
   if (!particlesFxEnabled()) { log(`[particles] ${lobbyKey}: 特殊效果未啟用（實驗性設定，預設關閉）`); return; }
@@ -11637,6 +11670,43 @@ function initLobbyParticles(lobbyKey) {
     bursts: (s.burstState || []).map((b) => ({ t: b.t, cycles: b.cycles, repeat: b.repeat,
       prob: b.probability, next: b.next, firedCount: b.firedCount, firedLoop: b.firedLoop })),
   }));
+  // 全庫普查（探針用）：對每個廳的每個系統跑**同一套** particleGate，回報
+  // 「會畫 / 不畫的原因」。不依賴 spine 素材，所以能在任何一廳載入後掃全庫。
+  // key 省略＝全部廳。
+  window.__particleCensus = (onlyKey) => {
+    const out = { total: 0, drawn: 0, dropped: {}, byLobby: {}, samples: {} };
+    const keys = onlyKey ? [onlyKey] : Object.keys(LOBBY_PARTICLES || {});
+    for (const k of keys) {
+      const d = LOBBY_PARTICLES && LOBBY_PARTICLES[k];
+      if (!d || !d.systems) { out.dropped['lobby-missing'] = (out.dropped['lobby-missing'] || 0) + 1; continue; }
+      let drawn = 0;
+      for (const sys of d.systems) {
+        out.total++;
+        const g = particleGate(sys, k);
+        if (!g.reason) {
+          drawn++;
+          // 通過 gate 但「資料上永遠不會生粒子」：發射率 0、沒有 burst、沒有
+          // rateOverDistance，也不是 subEmitter 的目標（那些由母系統觸發）。
+          const rc = sys.emissionRateCurve;
+          const rr = (rc && typeof rc.v === 'number') ? rc.v : (sys.emissionRate || 0);
+          const noBurst = !(sys.bursts || []).some((b) => (b.count && (b.count.v ?? 1)) > 0);
+          const noRod = !sys.rateOverDistance;
+          if (rr <= 0 && noBurst && noRod) {
+            out.neverEmits = (out.neverEmits || 0) + 1;
+            (out.neverEmitsSamples || (out.neverEmitsSamples = [])).length < 8 &&
+              out.neverEmitsSamples.push(`${k}/${sys.name}`);
+          }
+          continue;
+        }
+        out.dropped[g.reason] = (out.dropped[g.reason] || 0) + 1;
+        (out.samples[g.reason] || (out.samples[g.reason] = [])).length < 8 &&
+          out.samples[g.reason].push(`${k}/${sys.name}`);
+      }
+      out.drawn += drawn;
+      out.byLobby[k] = { systems: d.systems.length, drawn };
+    }
+    return out;
+  };
   // 手動生一顆（探針用）：回傳前後顆數與例外訊息。用於「burst 有跑但 live 恆 0」。
   window.__spawnTest = (name) => {
     const s = particleSystems.find((x) => (x.def.name || '').includes(name));
@@ -11694,35 +11764,12 @@ function initLobbyParticles(lobbyKey) {
   // 覆寫）。Star 家族 2026-10-26 用戶核可解禁——與其他粒子統一由實驗性
   // 開關（ba_particles）管理，不再個別封鎖。
   for (const sys of def.systems) {
-    // 靜態活性（2026-10-26 audit）：自身 GO 或「任一祖先 GO」m_IsActive=false →
-    // 遊戲整棵子樹不渲染/不模擬（Unity GO active 語意）。dump 端 goActive=自身、
-    // ancInactive=祖先（舊資料無 ancInactive→視為 false，行為不變）。
-    // activation 窗（timeline m_IsActive/control track 真值）存在時以「窗」為準——
-    // 全庫 437 顆系統自身 GO 靜態 inactive 但有窗（akane Star_intro/dust_1、
-    // akari start*/start_02），舊版在 init 直接 continue ＝遊戲 intro 期會出現的
-    // 特效我們完全漏掉；反之祖先 inactive 無窗的 509 顆是幽靈（不該畫）。
-    const actWin = ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)] || null;
-    if (sys.goActive === false || sys.ancInactive === true) {
-      // 沒有 activation 資料的廳（102/277）會讓「祖先 inactive 但 intro 期出現」
-      // 的系統整批漏掉（全庫 37 顆，ch0092 的 particle1/particle2 就是）。
-      // intro 旗標是 dump 的錄影聚類證據，可信度低於 timeline 窗但高於「一律丟」；
-      // tick 端 intro+無窗＝intro 期發射、intro 後停發自然死亡（sys.noEmit）。
-      if (!actWin && !sys.intro) continue;
+    const gate = particleGate(sys, pKey);
+    if (gate.reason) {
+      if (gate.reason === 'no-texture') log(`[particles] 無貼圖映射: ${sys.name} mat=${sys.material && sys.material.m_PathID}`);
+      continue;
     }
-    if (!sys.material || Number(sys.material.m_PathID) === 0) continue;   // FX/intro_fx 無材質引用（JSON 內 m_PathID 為字串）
-    // 貼圖：sys.tex（2026-10-24 批次 dump，材質名＝common/ 檔名）→ 舊映射
-    // PARTICLE_TEX_BY_MAT（per-lobby 舊檔）→ 跳過。
-    // 2026-10-31：DSFX 多貼圖家族（Step_0 等）的主貼圖可以是 null（Unity 端
-    // def_texture="white"）——只要材質的某個 slot 有貼圖就放行，交給 shader 取樣。
-    let texName = sys.tex || PARTICLE_TEX_BY_MAT[String(sys.material.m_PathID)];
-    if (!texName) {
-      const b = dsfxBindingFor(sys, DSFX_MODE);
-      const t = b && b.textures;
-      // 家族 slot 全掃（Matcap 用 _Main_Tex/_Matcap_Tex，舊版硬編四選一會把 50 顆全丟掉）
-      const slotTex = t && (Object.values(t).find(Boolean));
-      if (slotTex) texName = slotTex;
-    }
-    if (!texName) { log(`[particles] 無貼圖映射: ${sys.name} mat=${sys.material.m_PathID}`); continue; }
+    const { actWin, texName } = gate;
     if (psOnly && !psOnly.test(sys.name)) continue;
     const container = new Container();
     container.eventMode = 'none';
