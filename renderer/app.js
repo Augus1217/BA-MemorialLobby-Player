@@ -9023,6 +9023,7 @@ async function loadBootData() {
   try { Object.assign(ALIGN_ROLL, await json('assets/data/alignment_roll.json')); } catch {}
   // custom data 曲線（138 顆 enabled CDM 系統；工單 8 N3 定案 t＝正規化歲數）。
   try { Object.assign(CD_CURVES, await json('assets/data/custom_data_curves.json')); } catch {}
+  try { Object.assign(ORB_OFFSETS, await json('assets/data/orbital_offsets.json')); } catch {}
   LOBBY_TRANSFORMS = transforms;
   STUDENT_ICONS = icons || {};
   CHAT_ANCHORS = chat || {};
@@ -11100,6 +11101,10 @@ const ALIGN_ROLL = {};
 // 粒子 path_id → custom data 曲線（cd1/cd2 各 4 通道）。工單 7 A4／工單 8 N3：
 // t＝age/startLifetime（正規化歲數）、每顆粒子各自 Evaluate。
 const CD_CURVES = {};
+// velocityOverLifetime 的公轉中心偏移（工單 10 T2）：{path_id: [x,y,z]}，本地單位。
+// Unity 語意＝"The position of the center of orbit"；2,061 顆系統非零（中位 0.5）。
+// 舊版轉換器沒輸出這個欄位 → 引擎一律以發射器原點為公轉中心（中位 34px 偏差）。
+const ORB_OFFSETS = {};
 const MESH_PARTICLE_VERT = `in vec2 aPosition; in vec2 aUV; out vec2 vUV;
   uniform mat3 uProjectionMatrix; uniform mat3 uWorldTransformMatrix; uniform mat3 uTransformMatrix;
   void main(void){
@@ -11180,6 +11185,8 @@ const GRAV_MUL = Number(/(?:[&?#])gravMul=([\d.]+)/.exec(location.search + locat
 const VELMOD_OFF = /(?:[&?#])velmod=0/.test(location.search + location.hash);
 // orbital/radial 強度旋鈕（視覺仲裁用：量綱/語意有文獻不確定處，見 audit 文件）。
 const ORB_MUL = Number(/(?:[&?#])orbMul=([\d.]+)/.exec(location.search + location.hash)?.[1]);
+// orbOffset=off：關閉「公轉中心偏移」（工單 10 T2 的 A/B 閘；預設開）。
+const ORB_OFF_ = /(?:[&?#])orbOffset=off/.test(location.search + location.hash);
 const RAD_MUL = Number(/(?:[&?#])radMul=([\d.]+)/.exec(location.search + location.hash)?.[1]);
 // wsp=0：關閉「世界空間（space=World）轉框」語意（velocityOL 線性＋orbital），供 A/B。
 const WSP_OFF = /(?:[&?#])wsp=0/.test(location.search + location.hash);
@@ -12146,9 +12153,15 @@ function tickLobbyParticles(dt) {
         // 實測：dust_02 因此跑到 3.6 單位/秒，超過遊戲的 limit=1）。
         let vx = v[0], vy = v[1], vz = v[2];
         if (p.orb) {
-          vx += p.orb[1] * q[2] - p.orb[2] * q[1];
-          vy += p.orb[2] * q[0] - p.orb[0] * q[2];
-          vz += p.orb[0] * q[1] - p.orb[1] * q[0];
+          // 公轉繞「發射器原點 ＋ orbitalOffset」（Unity: "position of the center of orbit"）。
+          // 舊版直接用 q（＝以發射器為中心）→ 2,061 顆系統的圓心偏掉（中位 34px）。
+          const oc = p.orbC;
+          const qx = q[0] - (oc ? oc[0] : 0);
+          const qy = q[1] - (oc ? oc[1] : 0);
+          const qz = q[2] - (oc ? oc[2] : 0);
+          vx += p.orb[1] * qz - p.orb[2] * qy;
+          vy += p.orb[2] * qx - p.orb[0] * qz;
+          vz += p.orb[0] * qy - p.orb[1] * qx;
         }
         if (p.limit) {
           const L = Math.hypot(vx, vy, vz);
@@ -12420,7 +12433,11 @@ function spawnParticle(sys, opts) {
   // 例如 WAKAMOFire 的 FX_MAT_WakamoLobbyFirePtcl，根本沒有 PNG）不是必要條件——
   // 舊版一律先等主貼圖，等不到就永遠不生（airi 火焰／櫻花整組空白）。
   const multiTex = !!(dsfx && dsfx.family.textures && dsfx.family.textures.length);
-  const tex = multiTex ? null : particleTex(sys.pKey, sys.texName, d.matColor);
+  // DSFX 系統**不烘 matColor**：fragment 已經乘 _Color（dsfx-shader.js 的乘法鏈），
+  // 貼圖再烘一次＝c²（0..1 變暗、>1 被 8-bit 夾成 1 再乘＝HDR 全失）。
+  // 影響 137 顆／34 廳（非均勻 matColor 且非 1）；Hanako 13 顆全是均勻或 1，不受影響。
+  // 來源：工單 10 T6（shader 原文乘法鏈 vs app.js 烘焙路徑逐項對照）。
+  const tex = multiTex ? null : particleTex(sys.pKey, sys.texName, dsfx ? null : d.matColor);
   if (!multiTex && !tex) { sys.emitT = 0.25; return; }   // 貼圖載入中，稍後再發
   // 多貼圖家族（Mask／Distort）：逐 slot 載入；任一 slot 還沒好就延後發射，
   // 避免用白圖畫出錯誤形狀。matSlots 沒解析到的 slot 留空 → shader 取樣白色。
@@ -12849,6 +12866,8 @@ function spawnParticle(sys, opts) {
               id: ++particleIdSeq,
               x: ox, y: oy, q: [gx0, gy0, gz0], v: gv, f: gf, kV,
               orb: pOrb, rad: pRad, spd: pSpd, limit: pLimit, dampen: pDampen, drag: pDrag,
+              // 公轉中心偏移（本地單位，與 q 同一空間；見 ORB_OFFSETS 註解）。
+              orbC: (!ORB_OFF_ && pOrb) ? (ORB_OFFSETS[String(d.path_id)] || null) : null,
               grav, gravCurve, gvy: 0, gy: 0, rot0,
               // 錨點 roll（工單 8 N2）：alignment=2 的 billboard 粒子在 Unity 空間
               // 多轉這個角（Pixi 空間由 rotOut 的負號統一處理）。
