@@ -775,6 +775,168 @@
       --cur-hx: 2; --cur-hy: 2;
     }
     html.ba-cursor-off, html.ba-cursor-off * { cursor: auto !important; }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       BA 官方 UI 主題層（2026-10-30）
+       ───────────────────────────────────────────────────────────────────────
+       每個數值都來自遊戲 bundle 內的 UI 貼圖（JP 2025-07-02 烘焙，
+       `uis-00_images-*textures*.bundle`），量測方式：
+         · 取色 = 解成 PNG 後，對 alpha>200 的像素做 4-bit 量化取眾數
+         · 斜角 = Image_AngleBtn_Deco 逐列量左右邊界，dx/dy = 0.532 / 0.565（28.0° / 29.4°）
+         · 圓角 = Img_Frame_Story 的 alpha 邊界，約 0.25 × 高度
+       沿用「形狀語彙」而不是直接貼圖：貼圖是 9-slice 素材、解析度固定，
+       在 DPI/縮放不同的桌面視窗會糊；色值與角度才是可攜的設計真值。
+       ═══════════════════════════════════════════════════════════════════════ */
+    :root {
+      /* 深藍板（Popup_Image_Bg 內填，96.8% 的暗像素） */
+      --ba-ink: #3c4466;
+      /* 面板漸層終點：由 --ba-ink 壓暗 14%（衍生值，非量測；用來做單向漸層） */
+      --ba-ink-2: color-mix(in srgb, var(--ba-ink) 86%, #000);
+      /* 淺藍外框（Popup_Image_Bg 外框，81.4%） */
+      --ba-surface: #d0daf6;
+      /* 斜面主色／次色（Image_AngleBtn_Deco，70.4% / 20.2%） */
+      --ba-surface-2: #e4ecf8;
+      --ba-surface-3: #c4dcf4;
+      /* 淡藍底（Common_Bg_Texture_Type01，30.7%） */
+      --ba-pale: #cedae4;
+      /* 純白（Common_Gradient 100%、Img_Frame_Story 97.1%） */
+      --ba-white: #fcfcfc;
+      /* 青色強調（Common_plus_Selectable_Btn_stroke 的飽和藍像素：
+         #088ce4 佔 48.1%、亮階 #a0d4f4 6.3%、深階 #008ce0 5.6%——同一條漸層） */
+      --ba-accent: #088ce4;
+      --ba-accent-2: #a0d4f4;
+      /* 斜切：Image_AngleBtn_Deco 邊緣 28°；投影量 = 0.53 × 元件高度 */
+      --ba-slant: 28deg;
+      --ba-cut: 18px;          /* 34px 高的文字鈕：0.53 × 34 ≈ 18 */
+      --ba-radius: 13px;       /* 40px 圖示鈕：0.337 × 40 ≈ 13（Img_Frame_Story 圓角比） */
+      /* 遊戲 ja/kr/en 客戶端的 UI 字體（il2cpp UseLocalizeFont → Malgun Gothic；
+         assets/fonts/BA-MalgunGothic.ttf，27,133 glyphs，繁中僅缺「桌」→ 系統字補） */
+      --uiFont: 'BA MalgunGothic', 'Malgun Gothic', 'Noto Sans TC',
+                'Microsoft JhengHei', 'PingFang TC', sans-serif;
+    }
+
+    /* ── 全域字體：原本是 Segoe UI（Windows 系統字，與遊戲無關） ── */
+    html, body { font-family: var(--uiFont); }
+
+    /* ── 圖示鈕（HUD 的 ⓘ ▶ ☰ ×）：圓形 → 圓角方板 ──
+       依據：Common_plus_Selectable_Btn_stroke 是圓角方板（不是圓形），
+       圓角比例取 Img_Frame_Story 的 0.25×邊長。 */
+    .btn {
+      background: color-mix(in srgb, var(--ba-ink) 88%, transparent);
+      color: var(--ba-white);
+      border: 1px solid color-mix(in srgb, var(--ba-surface) 34%, transparent);
+      border-radius: var(--ba-radius);
+    }
+    .btn:hover {
+      background: color-mix(in srgb, var(--ba-accent) 55%, var(--ba-ink));
+      border-color: color-mix(in srgb, var(--ba-accent-2) 80%, transparent);
+    }
+
+    /* ── 控制列按鈕：平行四邊形（Image_AngleBtn_Deco 的 28° 斜切） ── */
+    .ctl-btn {
+      background: color-mix(in srgb, var(--ba-ink) 86%, transparent);
+      color: var(--ba-surface-2);
+      border: 1px solid color-mix(in srgb, var(--ba-surface) 26%, transparent);
+      border-radius: 2px;
+      /* 左邊上緣內縮、右邊下緣內縮＝同一方向的斜切（量測到的平行四邊形） */
+      clip-path: polygon(var(--ba-cut) 0, 100% 0, calc(100% - var(--ba-cut)) 100%, 0 100%);
+      padding-left: calc(var(--ba-cut) + 6px);
+      padding-right: calc(var(--ba-cut) + 6px);
+    }
+    .ctl-btn:hover {
+      background: color-mix(in srgb, var(--ba-accent) 45%, var(--ba-ink));
+      border-color: color-mix(in srgb, var(--ba-accent-2) 70%, transparent);
+      color: var(--ba-white);
+    }
+    .ctl-btn.on {
+      background: color-mix(in srgb, var(--ba-accent) 70%, var(--ba-ink));
+      border-color: var(--ba-accent-2);
+      color: var(--ba-white);
+      box-shadow: none;
+    }
+    .ctl-sep { background: color-mix(in srgb, var(--ba-surface) 18%, transparent); }
+    .ctl-row .lbl { color: var(--ba-surface-3); }
+
+    /* ── 面板（設定／匯出）：深藍 + 淺藍細框 + 青色頂條 ──
+       底色＝Popup_Image_Bg 的 #3c4466；外框＝同貼圖的 #d0daf6；
+       頂條＝Common_plus_Selectable_Btn_stroke 的 #008ce0。 */
+    #exportPanel, #settingsPanel {
+      background: linear-gradient(168deg, var(--ba-ink) 0%, var(--ba-ink-2) 100%);
+      border: 1px solid color-mix(in srgb, var(--ba-surface) 30%, transparent);
+      border-radius: var(--ba-radius);
+      color: var(--ba-white);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .62);
+    }
+    #exportPanel::before, #settingsPanel::before {
+      content: ''; position: absolute; left: 0; top: 0;
+      width: 84px; height: 3px; background: var(--ba-accent);
+      border-radius: var(--ba-radius) 0 0 0;
+    }
+    .panel-title { color: var(--ba-white); }
+    .panel-title::before, .panel-title::after {
+      background: linear-gradient(90deg, transparent, var(--ba-accent));
+    }
+    .panel-row .lbl, #expChar { color: var(--ba-surface-3); }
+
+    /* ── 文字鈕（取消／確定／開始匯出）：平行四邊形 + 青色 primary ── */
+    .sbtn, .btnTxt {
+      background: color-mix(in srgb, var(--ba-ink) 92%, var(--ba-surface) 8%);
+      border: 1px solid color-mix(in srgb, var(--ba-surface) 30%, transparent);
+      color: var(--ba-white);
+      border-radius: 2px;
+      clip-path: polygon(var(--ba-cut) 0, 100% 0, calc(100% - var(--ba-cut)) 100%, 0 100%);
+      padding-left: calc(var(--ba-cut) + 8px);
+      padding-right: calc(var(--ba-cut) + 8px);
+    }
+    .sbtn:hover, .btnTxt:hover {
+      background: color-mix(in srgb, var(--ba-accent) 45%, var(--ba-ink));
+      border-color: color-mix(in srgb, var(--ba-accent-2) 70%, transparent);
+    }
+    .sbtn.primary, .btnTxt.primary {
+      background: var(--ba-accent);
+      border-color: var(--ba-accent-2);
+      color: var(--ba-white);
+      box-shadow: none;
+    }
+    .sbtn.primary:hover, .btnTxt.primary:hover {
+      background: color-mix(in srgb, var(--ba-accent) 82%, #fff);
+    }
+
+    /* ── 分段／分頁：選中＝青色實底（原本是紫藍漸層） ── */
+    .segs button, .set-tabs button {
+      background: color-mix(in srgb, var(--ba-ink) 80%, transparent);
+      border: 1px solid color-mix(in srgb, var(--ba-surface) 22%, transparent);
+      color: var(--ba-surface-3);
+      border-radius: 2px;
+    }
+    .segs button:hover, .set-tabs button:hover {
+      background: color-mix(in srgb, var(--ba-accent) 30%, var(--ba-ink));
+      color: var(--ba-white);
+    }
+    .segs button.on, .set-tabs button.on {
+      background: var(--ba-accent);
+      border-color: var(--ba-accent-2);
+      color: var(--ba-white);
+      box-shadow: none;
+    }
+    .ck input { accent-color: var(--ba-accent); }
+
+    /* ── 側欄（學生列表）：沿用面板色，選中＝青色左緣 ── */
+    #sidePanel {
+      background: color-mix(in srgb, var(--ba-ink) 93%, transparent);
+      border-right: 1px solid color-mix(in srgb, var(--ba-surface) 22%, transparent);
+    }
+    #infoPanel {
+      background: color-mix(in srgb, var(--ba-ink) 95%, transparent);
+      border-left: 1px solid color-mix(in srgb, var(--ba-surface) 22%, transparent);
+    }
+    .sb-group-head { color: var(--ba-surface-3); }
+    .sb-keyhint { color: color-mix(in srgb, var(--ba-surface-3) 70%, transparent); }
+    .sb-pin:hover { background: color-mix(in srgb, var(--ba-accent) 40%, transparent); color: var(--ba-white); }
+
+    /* ── 載入畫面：深藍底 + 青色轉圈（原本是紫色系） ── */
+    #loading { color: var(--ba-surface); background: color-mix(in srgb, var(--ba-ink) 72%, transparent); }
+    #loading .spin { border-color: color-mix(in srgb, var(--ba-surface) 20%, transparent); border-top-color: var(--ba-accent-2); }
   </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).

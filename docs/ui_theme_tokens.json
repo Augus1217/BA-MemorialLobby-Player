@@ -1,0 +1,128 @@
+{
+  "generated_by": "scripts/extract_ui_theme.py",
+  "bundles": {
+    "ink": {
+      "texture": "Popup_Image_Bg",
+      "bundle": "uis-00_images-_mxload-textures-2025-07-02_assets_all_56311866.bundle",
+      "size": [
+        534,
+        348
+      ]
+    },
+    "surface": {
+      "texture": "Popup_Image_Bg",
+      "bundle": "uis-00_images-_mxload-textures-2025-07-02_assets_all_56311866.bundle",
+      "size": [
+        534,
+        348
+      ]
+    },
+    "surface_2": {
+      "texture": "Image_AngleBtn_Deco",
+      "bundle": "uis-00_images-_mxload-textures-2025-07-02_assets_all_56311866.bundle",
+      "size": [
+        480,
+        126
+      ]
+    },
+    "pale": {
+      "texture": "Common_Bg_Texture_Type01",
+      "bundle": "uis-00_images-_mxload-textures-2025-07-02_assets_all_56311866.bundle",
+      "size": [
+        482,
+        251
+      ]
+    },
+    "accent": {
+      "texture": "Common_plus_Selectable_Btn_stroke",
+      "bundle": "uis-00_images-_mxload-textures-2025-07-30_assets_all_1801150722.bundle",
+      "size": [
+        64,
+        64
+      ]
+    }
+  },
+  "tokens": {
+    "ink": [
+      {
+        "hex": "#3c4464",
+        "share": 0.9732
+      },
+      {
+        "hex": "#3c4468",
+        "share": 0.0141
+      },
+      {
+        "hex": "#3c4868",
+        "share": 0.0019
+      }
+    ],
+    "surface": [
+      {
+        "hex": "#d0d8f4",
+        "share": 0.8104
+      },
+      {
+        "hex": "#d0dcf4",
+        "share": 0.0745
+      },
+      {
+        "hex": "#ccd8f4",
+        "share": 0.0391
+      }
+    ],
+    "surface_2": [
+      {
+        "hex": "#e4ecf8",
+        "share": 0.7036
+      },
+      {
+        "hex": "#c4dcf4",
+        "share": 0.2022
+      },
+      {
+        "hex": "#c4d8f4",
+        "share": 0.024
+      }
+    ],
+    "pale": [
+      {
+        "hex": "#d0dce4",
+        "share": 0.2566
+      },
+      {
+        "hex": "#e8ecf0",
+        "share": 0.1909
+      },
+      {
+        "hex": "#ccd8e4",
+        "share": 0.1684
+      }
+    ],
+    "accent": [
+      {
+        "hex": "#088ce4",
+        "share": 0.4814
+      },
+      {
+        "hex": "#a0d4f4",
+        "share": 0.0625
+      },
+      {
+        "hex": "#008ce0",
+        "share": 0.0557
+      }
+    ]
+  },
+  "shapes": {
+    "slant": {
+      "left_dxdy": -0.532,
+      "right_dxdy": -0.565
+    },
+    "corner_radius": {
+      "inset_px": 30,
+      "height_px": 89,
+      "ratio": 0.337
+    }
+  }
+}
