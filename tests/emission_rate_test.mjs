@@ -78,4 +78,20 @@ const ok = (cond, msg) => { assert(cond, msg); pass++; };
     path.join(root, 'renderer/dsfx.js'), 'utf8')), 'createDsfxQuad 允許多貼圖家族沒有主貼圖');
 }
 
+// 5. 「祖先 inactive＋無窗＋intro」不該被整批丟掉（沒有 activation 資料的 102 廳）
+{
+  ok(/if \(!actWin && !sys\.intro\) continue;/.test(src),
+     'init 對 ancInactive 的系統保留 intro 旗標者（無窗時 intro 期仍要發）');
+  const windows = JSON.parse(fs.readFileSync(path.join(root, 'assets/data/activation_windows.json'), 'utf8'));
+  let kept = 0;
+  for (const [lobby, v] of Object.entries(data)) {
+    const w = windows[lobby.toLowerCase()] || windows[lobby] || null;
+    for (const sy of v.systems || []) {
+      const act = w ? w[String(sy.path_id)] : null;
+      if ((sy.goActive === false || sy.ancInactive === true) && !act && sy.intro) kept++;
+    }
+  }
+  ok(kept > 0, `有 ${kept} 顆靠這條規則才畫得到（ch0092 particle1/2 這一類）`);
+}
+
 console.log(`emission rate / prewarm burst: ${pass} assertions passed`);

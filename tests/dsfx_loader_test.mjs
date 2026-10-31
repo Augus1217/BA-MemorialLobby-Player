@@ -157,7 +157,9 @@ pass += 5;
 // （2026-10-31 普查：AlphaBlend 5 顆 CDUse=1 的系統 CDM 全 false）。
 ok(!!dsfxBindingFor({ ...abAdd, matFloats: { ...abAdd.matFloats, _Custom_Data_Offset_Use: 1 } }),
    'CDUse=1 但 CDM=false → 仍可綁（TEXCOORD 恆 0）');
-assert.equal(dsfxBindingFor({ ...ab0, matShader: 'DSFX/FX_SHADER_AlphaBlend_Add_Mask_Channel_0' }), null);
+// Mask_Channel_0 於 2026-10-31 第八輪接上（原本這裡斷言「未實作 → null」）。
+assert.equal(dsfxBindingFor({ ...ab0, matShader: 'DSFX/FX_SHADER_AlphaBlend_Add_Mask_Channel_0' })
+  ?.family.key, 'alphaMaskChannel0');
 pass += 3;
 
 // ---- 2026-10-31 第四輪：多貼圖家族（Mask_0／Distort_0）----
@@ -288,5 +290,23 @@ assert.equal(bWak.textures._B, 'FX_TEX_Dirt_03');
 assert.deepEqual(bWak.material._Color0.slice(0, 3), [1, 0, 0.04265],
   'matParams 沒有 _Color0 時沿用 matColor（火焰的橘紅）');
 pass += 4;
+
+// ---- 2026-10-31 第八輪：AlphaBlend_Add_Mask_Channel_0（ch0092）----
+// varying 與 Mask_0 同配置（UV 在 T4、CD1 在 T3）；遮罩取 .x，blend 是 premult-over。
+const mchDef = {
+  name: 'particle1', material: { m_PathID: '704' }, renderMode: 4,
+  matShader: 'DSFX/FX_SHADER_AlphaBlend_Add_Mask_Channel_0', matColor: [1, 1, 1], matColorA: 1,
+  matSlots: { _Tex_Main: { tex: 'FX_TEX_Main_01', st: [1, 1, 0, 0] },
+              _Tex_Mask: { tex: 'FX_TEX_Mask_01', st: [1, 1, 0, 0] } },
+  matParams: { floats: { _Multiply: 1, _RGBRGBA: 0, _Main_Speed_X: 0.1 }, colors: {} },
+};
+const bMch = dsfxBindingFor(mchDef);
+ok(!!bMch && bMch.family.key === 'alphaMaskChannel0', 'Mask_Channel_0 綁定');
+assert.equal(bMch.family.uvSlot, 'T4', 'UV 在 T4');
+assert.equal(bMch.family.cd1, 'T3', 'CD1（offset 用）在 T3');
+assert.equal(bMch.blendMode, 'normal', 'blend 是 premult-over（One/OneMinusSrcAlpha）');
+ok(/texture\(_Tex_Mask, u_xlat1\.xy\)\.x/.test(bMch.family.frag), '遮罩取 .x 通道');
+assert.equal(bMch.material._Main_Speed_X, 0.1, '捲動速度從 matParams 取');
+pass += 6;
 
 console.log(`dsfx loader: ${pass} assertions passed`);

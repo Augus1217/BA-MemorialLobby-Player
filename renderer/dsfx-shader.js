@@ -869,6 +869,68 @@ void main()
 }
 `;
 
+// DSFX/FX_SHADER_AlphaBlend_Add_Mask_Channel_0 —— 主圖 × 遮罩的「通道」版（ch0092）。
+// 與 Mask_0 的差別：遮罩取 .x 通道（Mask_0 取 alpha）、且 premultiplied-over
+// （pass blend src=One／dst=OneMinusSrcAlpha → Pixi 'normal'）。varying 同 Mask_0：
+// UV 在 T4，CD1（offset 用）在 T3。原文：spike/dsfx_shaders.json。
+export const ALPHABLEND_MASKCHANNEL0_FRAG = `precision highp float;
+precision highp int;
+uniform vec4 _Time;
+uniform vec4 _Tex_Main_ST;
+uniform vec4 _Color;
+uniform vec4 _Tex_Mask_ST;
+uniform float _ZWrite_Mode;
+uniform float _ZOffsetFactor;
+uniform float _ZOffsetUnits;
+uniform float _Cull_Mode;
+uniform float _Custom_Data_MainMask_Offset_Use;
+uniform float _Main_Speed_X;
+uniform float _Main_Speed_Y;
+uniform float _RGBRGBA;
+uniform float _Mask_Speed_X;
+uniform float _Mask_Speed_Y;
+uniform float _Multiply;
+uniform mediump sampler2D _Tex_Main;
+uniform mediump sampler2D _Tex_Mask;
+in highp vec4 vs_TEXCOORD3;
+in highp vec4 vs_TEXCOORD4;
+in highp vec4 vs_COLOR0;
+layout(location = 0) out mediump vec4 finalColor;
+vec3 u_xlat0;
+vec4 u_xlat1;
+vec4 u_xlat2;
+bvec2 u_xlatb6;
+vec2 u_xlat7;
+mediump float u_xlat16_9;
+void main()
+{
+    u_xlat0.xy = vs_TEXCOORD4.xy * _Tex_Main_ST.xy + _Tex_Main_ST.zw;
+    u_xlatb6.xy = notEqual(vec4(0.0, 0.0, 0.0, 0.0), vec4(_Custom_Data_MainMask_Offset_Use, _RGBRGBA, _Custom_Data_MainMask_Offset_Use, _RGBRGBA)).xy;
+    u_xlat1 = u_xlatb6.x ? vs_TEXCOORD3 : vec4(0.0, 0.0, 0.0, 0.0);
+    u_xlat1.xy = _Time.yy * vec2(_Main_Speed_X, _Main_Speed_Y) + u_xlat1.xy;
+    u_xlat7.xy = _Time.yy * vec2(_Mask_Speed_X, _Mask_Speed_Y) + u_xlat1.zw;
+    u_xlat0.xy = u_xlat0.xy + u_xlat1.xy;
+    u_xlat2 = texture(_Tex_Main, u_xlat0.xy);
+    u_xlat0.xyz = u_xlat2.xyz * vs_COLOR0.xyz;
+    u_xlat2.xyz = (u_xlatb6.y) ? u_xlat2.www : u_xlat2.xyz;
+    u_xlat0.xyz = u_xlat0.xyz * _Color.xyz;
+    u_xlat0.xyz = u_xlat2.xyz * u_xlat0.xyz;
+    u_xlat1.xy = vs_TEXCOORD3.xy * _Tex_Mask_ST.xy + _Tex_Mask_ST.zw;
+    u_xlat1.xy = u_xlat1.xy + u_xlat7.xy;
+    u_xlat16_9 = texture(_Tex_Mask, u_xlat1.xy).x;
+    u_xlat0.xyz = vec3(u_xlat16_9) * u_xlat0.xyz;
+    u_xlat1.xyz = u_xlat0.xyz * vec3(vec3(_Multiply, _Multiply, _Multiply));
+    u_xlat0.x = vs_COLOR0.w * vs_COLOR0.w;
+    u_xlat0.x = u_xlat0.x * u_xlat2.x;
+    u_xlat0.x = u_xlat0.x * _Color.w;
+    u_xlat0.x = u_xlat16_9 * u_xlat0.x;
+    u_xlat1.w = u_xlat0.x * _Multiply;
+    u_xlat1.w = clamp(u_xlat1.w, 0.0, 1.0);
+    finalColor = u_xlat1;
+    return;
+}
+`;
+
 // 家族表：shader 名 → fragment／blend／需要哪些材質參數。
 // blend 值用 Pixi 的混合模式名：
 //   'add'        = ONE / ONE（Additive_0）
@@ -982,6 +1044,13 @@ export const DSFX_FAMILIES = {
       vs_TEXCOORD6: 'uCD4',
     },
     matFloats: [],
+  },
+  // AlphaBlend_Add_Mask_Channel_0（3 顆，ch0092）：Mask_0 的通道版，
+  // varying 同配置（UV 在 T4、CD1 在 T3），blend 是 premult-over。
+  'DSFX/FX_SHADER_AlphaBlend_Add_Mask_Channel_0': {
+    key: 'alphaMaskChannel0', frag: ALPHABLEND_MASKCHANNEL0_FRAG, blendMode: 'normal', colorAlpha: true,
+    textures: ['_Tex_Main', '_Tex_Mask'], uvSlot: 'T4', cd1: 'T3',
+    usesTime: true, paramSource: 'matParams', matFloats: [],
   },
   // ── 第七輪：剩下三族。UV 都在 T3、都不吃 custom data。──────────────────────
   // AlwaysView_Add（2 顆，hibiki Flare_1）：blend 是 SRC_ALPHA/ONE，

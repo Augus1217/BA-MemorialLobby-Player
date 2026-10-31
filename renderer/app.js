@@ -11703,7 +11703,11 @@ function initLobbyParticles(lobbyKey) {
     // 特效我們完全漏掉；反之祖先 inactive 無窗的 509 顆是幽靈（不該畫）。
     const actWin = ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)] || null;
     if (sys.goActive === false || sys.ancInactive === true) {
-      if (!actWin) continue;
+      // 沒有 activation 資料的廳（102/277）會讓「祖先 inactive 但 intro 期出現」
+      // 的系統整批漏掉（全庫 37 顆，ch0092 的 particle1/particle2 就是）。
+      // intro 旗標是 dump 的錄影聚類證據，可信度低於 timeline 窗但高於「一律丟」；
+      // tick 端 intro+無窗＝intro 期發射、intro 後停發自然死亡（sys.noEmit）。
+      if (!actWin && !sys.intro) continue;
     }
     if (!sys.material || Number(sys.material.m_PathID) === 0) continue;   // FX/intro_fx 無材質引用（JSON 內 m_PathID 為字串）
     // 貼圖：sys.tex（2026-10-24 批次 dump，材質名＝common/ 檔名）→ 舊映射
