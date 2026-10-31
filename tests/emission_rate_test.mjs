@@ -80,8 +80,12 @@ const ok = (cond, msg) => { assert(cond, msg); pass++; };
 
 // 5. 「祖先 inactive＋無窗＋intro」不該被整批丟掉（沒有 activation 資料的 102 廳）
 {
-  ok(/if \(!actWin && !sys\.intro\) continue;/.test(src),
-     'init 對 ancInactive 的系統保留 intro 旗標者（無窗時 intro 期仍要發）');
+  // 2026-10-31 把判準抽成 particleGate（init 與普查共用同一份，避免「普查用自己
+  // 重寫的規則」自我安慰）——所以這裡驗的是 gate 的內容 + init 確實呼叫它。
+  ok(/if \(!actWin && !sys\.intro\) return \{ reason: 'inactive-no-window' \};/.test(src),
+     'particleGate 對 ancInactive 的系統保留 intro 旗標者（無窗時 intro 期仍要發）');
+  ok(/const gate = particleGate\(sys, pKey\);/.test(src),
+     'init 迴圈呼叫 particleGate（判準只有一份）');
   const windows = JSON.parse(fs.readFileSync(path.join(root, 'assets/data/activation_windows.json'), 'utf8'));
   let kept = 0;
   for (const [lobby, v] of Object.entries(data)) {
