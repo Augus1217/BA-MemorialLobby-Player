@@ -1,11 +1,11 @@
 node_modules/
 # assets/：不追蹤遊戲素材（全部從 Worker 串流）。官方資料 assets/data/ 也一併
 # 撤出 public repo（改由 private Assets repo 的 core pack 串流，避免公開散佈
-# 官方遊戲資料）；只保留自製的 assets/ui/ui_i18n.json（app 自己的 UI 字典）。
+# 官方遊戲資料）；public repo 只保留自製的 UI 字典與仿製 clickfx 模組。
 assets/*
 !assets/ui/
+assets/ui/*.png
 !assets/ui/ui_i18n.json
-!assets/loading/
 !assets/clickfx/
 # clickfx 目錄只收自製的仿製模組（clickFx.js/.css）；
 # FX_TEX_* 為遊戲原版貼圖，由 private Assets repo 管線供給，不進 public repo
