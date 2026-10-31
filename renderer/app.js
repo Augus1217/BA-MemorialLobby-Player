@@ -6185,6 +6185,15 @@ function assetUrl(p) {
 // dev 與網頁版維持相對路徑（vite／Pages 直接服務 assets/）。
 function applyUiThemeTextures() {
   const map = {
+    // v3：遊戲 NGUI Common atlas sprite（出處對照見 index.html UI Kit v3 註解）
+    popup: 'popup_bg.png', btnpri: 'btn_primary.png', btnwhite: 'btn_white_tint.png',
+    tab: 'tab_btn.png', menubg: 'menu_bg.png',
+    raius5: 'raius5.png', raius10: 'raius10.png', raius10sel: 'raius10_sel.png',
+    raius10btn: 'raius10_btn.png',
+    raius20: 'raius20.png', titlebg: 'title_bg.png',
+    radioon: 'radio_on.png', radiobg: 'radio_bg.png',
+    dotline: 'dotline.png', slide: 'slide_bg.png', circle: 'btn_circle.png',
+    // v2 殘留（loading 等處仍在用）
     dots: 'tex_dots.png', angle: 'angle_deco.png',
     grad: 'grad.png', frame: 'frame_story.png',
   };

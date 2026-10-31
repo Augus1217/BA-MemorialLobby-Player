@@ -938,182 +938,222 @@
     #loading { color: var(--ba-surface); background: color-mix(in srgb, var(--ba-ink) 72%, transparent); }
     #loading .spin { border-color: color-mix(in srgb, var(--ba-surface) 20%, transparent); border-top-color: var(--ba-accent-2); }
     /* ═══════════════════════════════════════════════════════════════════════
-       BA UI Kit v2（2026-10-31）
+       BA UI Kit v3（2026-11-01）
        ───────────────────────────────────────────────────────────────────────
-       與前一代（只換顏色）的差別：**直接用遊戲自己的 UI 貼圖當材質**，
-       不是用 CSS 模擬色塊。貼圖來源 `uis-00_images-*-textures*.bundle`：
-         · tex_dots.png   = Common_Bg_Texture_Type01（三角形紋底，BA 選單的招牌底紋）
-         · angle_deco.png = Image_AngleBtn_Deco（斜帶裝飾，按鈕/標題帶用）
-         · grad.png       = Common_Gradient（白色漸層，面板頂部打光）
-         · frame_story.png= Img_Frame_Story（圓角框，HUD 圖示鈕的形狀依據）
-       版面語彙（全部可回指量測值）：
-         · 面板＝白底＋三角紋＋青色左側豎條標題（不是圓角深色卡片）
-         · 主鈕＝青色漸層＋白字；次鈕＝白底＋鈷藍字＋1px 藍框
-         · 選取＝青色底＋白色斜切右緣（Image_AngleBtn_Deco 的 28°）
-       文字顏色以 #33405f（遊戲深藍墨）為主，對比度 ≥ 7:1。
+       v2 只用了 4 張雜項貼圖、形狀仍是 CSS 猜的。v3 直接解析遊戲的
+       NGUI Common atlas（prologdepengroup-assets-_mx-uis-atlas-_mxprolog
+       bundle 內 4096×2048 貼圖＋UIAtlas 定義，Common 頁 488 sprite、
+       每個帶 NGUI 9-slice mBorder），以及遊戲自己的設定視窗 prefab
+       （MemoryLobbyAni，908 個可讀 NGUI widget）。每個值都有出處：
+       - 視窗底板 Common_Popup_Bg 118×215 border(48,48,145,65)，遊戲選項窗
+         2098×1110 tint #F8F8F8；sprite 底部 y>184 是烘焙陰影 → 裁到 184，
+         改用 CSS shadow；上緣 border 145 是遊戲彈窗的標題帶分隔線（x0.5=72px）
+       - 主按鈕 Common_Btn_Normal_B_S_Pt 251×140（遊戲內 244×136，無 border 純貼圖）
+       - 次按鈕 Common_Btn_BG 68×70 border(29,29,25,38)，遊戲 tint(141,228,255)
+       - 分頁 Common_Tab_Normal_Btn 78×79 border(30,30,30,30)
+       - 選取列 Common_Bg_Raius10px tint(209,237,255)＝#D1EDFF
+       - accent 豎條 Common_Square_Bg 6×45 tint(92,211,255)＝#5CD3FF
+       - 文字色（UILabel mColor 直出）：#2C4663 主／α.70 次／#506E8E 三級／
+         #005E87 藍（6 處）／#6A7B8E 弱化；字級 48/50/56/36/42
+       - 分隔線 Common_Dotline（NGUI type2=tiled）高 4；細線 tint(182,214,229)
+       尺度：CSS px = NGUI×0.5——本播放器設定頁的內容密度高於遊戲選項窗
+       （遊戲一列 240 單位），0.5 讓字級與控制項比例貼近遊戲觀感且內容放得下。
        ═══════════════════════════════════════════════════════════════════════ */
     :root {
-      --ba-panel-bg: linear-gradient(180deg, #ffffff 0%, #f2f6fd 46%, #e6eefb 100%);
-      --ba-panel-ink: #33405f;
-      --ba-panel-muted: #6d7c9e;
-      --ba-panel-line: #c3d2ec;
+      --ba-panel-ink: #2c4663;            /* UILabel 75 處的主墨色 (44,70,99) */
+      --ba-panel-muted: #6a7b8e;          /* (106,123,142) */
+      --ba-panel-line: #b6d6e5;           /* 細線 tint (182,214,229) */
+      --ba-panel-line-2: #cdd4da;         /* (205,212,218) */
+      --ba-accent-bar: #5cd3ff;           /* 選項窗 6×45 豎條 tint */
+      --ba-sel-bg: #d1edff;               /* 選取列 tint (209,237,255) */
+      --ba-link: #005e87;                 /* UILabel 藍字 (0,94,135) */
+      --ba-tex-popup: url("assets/ui/popup_bg.png");
+      --ba-tex-btnpri: url("assets/ui/btn_primary.png");
+      --ba-tex-btnwhite: url("assets/ui/btn_white.png");
+      --ba-tex-tab: url("assets/ui/tab_btn.png");
+      --ba-tex-menubg: url("assets/ui/menu_bg.png");
+      --ba-tex-raius5: url("assets/ui/raius5.png");
+      --ba-tex-raius10: url("assets/ui/raius10.png");
+      --ba-tex-raius10sel: url("assets/ui/raius10_sel.png");
+      --ba-tex-raius10btn: url("assets/ui/raius10_btn.png");
+      --ba-tex-raius20: url("assets/ui/raius20.png");
+      --ba-tex-titlebg: url("assets/ui/title_bg.png");
+      --ba-tex-radioon: url("assets/ui/radio_on.png");
+      --ba-tex-radiobg: url("assets/ui/radio_bg.png");
+      --ba-tex-dotline: url("assets/ui/dotline.png");
+      --ba-tex-slide: url("assets/ui/slide_bg.png");
+      --ba-tex-circle: url("assets/ui/btn_circle.png");
+      /* 舊 v2 變數保留（loading／其他殘留引用），面板不再使用 */
       --ba-tex-dots: url("assets/ui/tex_dots.png");
       --ba-tex-angle: url("assets/ui/angle_deco.png");
       --ba-tex-grad: url("assets/ui/grad.png");
     }
 
-    /* ── 面板：BA 選單視窗 ─────────────────────────────────────────────── */
+    /* ── 面板：遊戲彈窗 Common_Popup_Bg 真身（border-image 9-slice） ──
+       slice 48/48/145/34（原 65 含烘焙陰影已裁），×0.5 → 24/24/72/17；
+       上緣 72px 是遊戲彈窗的標題帶（含 y=145 的分隔線），內容從那之後排。 */
     #exportPanel, #settingsPanel {
-      background:
-        var(--ba-tex-grad) left top / 100% 90px no-repeat,
-        linear-gradient(180deg, rgba(255,255,255,.90), rgba(255,255,255,.94)),
-        var(--ba-tex-dots) left top / 190px auto repeat,
-        var(--ba-panel-bg);
-      border: 1px solid #ffffff;
-      border-radius: 10px;
-      box-shadow:
-        0 22px 64px rgba(8, 16, 40, .55),
-        0 0 0 1px rgba(60, 68, 102, .16),
-        inset 0 1px 0 #ffffff;
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-popup) 48 48 145 34 fill / 24px 24px 17px 24px stretch;
+      background: #f8f8f8;   /* 遊戲視窗 tint (248,248,248)，fill 區的保險底色 */
+      box-shadow: 0 18px 54px rgba(8, 16, 40, .45);
       color: var(--ba-panel-ink);
     }
-    /* 右上角斜帶裝飾（遊戲按鈕同款材質，低透明度當紋理） */
-    #exportPanel::before, #settingsPanel::before {
-      content: ''; position: absolute; right: 0; top: 0; width: 190px; height: 64px;
-      background: var(--ba-tex-angle) right top / auto 128px no-repeat;
-      opacity: .5; pointer-events: none; border-radius: 0 10px 0 0;
-    }
-    #exportPanel::after, #settingsPanel::after {
-      content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
-      background: linear-gradient(180deg, #38a9f0, #088ce4 40%, #6fc0f5);
-      border-radius: 10px 0 0 10px; pointer-events: none;
-    }
+    /* 基礎層（v1）的青色頂條／斜帶裝飾全部中和：遊戲視窗沒有這些 */
+    #exportPanel::before, #settingsPanel::before,
+    #exportPanel::after, #settingsPanel::after { content: none !important; }
     .panel-title {
-      color: var(--ba-panel-ink); font-weight: 700; letter-spacing: .10em;
-      font-size: 16px;
+      color: var(--ba-panel-ink); font-weight: 700; letter-spacing: .02em;
+      font-size: 24px;   /* UILabel 48 ×0.5 */
     }
-    .panel-title::before { background: linear-gradient(90deg, #088ce4, rgba(8,140,228,0)); width: 26px; height: 3px; }
-    .panel-title::after { background: linear-gradient(90deg, rgba(60,68,102,.22), rgba(60,68,102,0)); height: 1px; }
+    .panel-title::before, .panel-title::after { content: none; }
     #expChar { color: var(--ba-panel-muted); }
     .panel-row .lbl { color: var(--ba-panel-muted); font-weight: 500; }
     #settingsPanel .lbl, #exportPanel .lbl { color: var(--ba-panel-muted); }
+    /* 區段標題＝遊戲的 accent 豎條 6×45 → 3×22 + 21px 字（42×0.5） */
     #settingsPanel .set-head {
-      color: #0b6fbe; font-weight: 700; letter-spacing: .08em;
-      border-left: 3px solid #088ce4; padding-left: 8px;
+      color: var(--ba-panel-ink); font-weight: 700; letter-spacing: .04em;
+      font-size: 21px; line-height: 22px;
+      border-left: 3px solid var(--ba-accent-bar); padding-left: 10px;
     }
-    #settingsPanel, #exportPanel { font-size: 14px; }
+    #settingsPanel, #exportPanel { font-size: 15px; }
 
-    /* 面板內的輸入元件：白底＋藍框 */
+    /* 面板內的輸入元件：Common_Bg_Raius5px 9-slice（遊戲輸入框同款圓角） */
     #settingsPanel input[type="text"], #settingsPanel input[type="number"],
     #settingsPanel select, #exportPanel input, #exportPanel select,
     #expTalkSel, #expCustomRow input {
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-raius5) 5 fill / 5px stretch;
       background: #ffffff; color: var(--ba-panel-ink);
-      border: 1px solid var(--ba-panel-line); border-radius: 6px;
       box-shadow: inset 0 1px 2px rgba(60,68,102,.06);
     }
     #settingsPanel input:focus, #settingsPanel select:focus,
     #exportPanel input:focus, #exportPanel select:focus,
-    #expTalkSel:focus { border-color: #088ce4; outline: 2px solid rgba(8,140,228,.18); }
+    #expTalkSel:focus { outline: 2px solid rgba(92,211,255,.55); outline-offset: 1px; }
     #settingsPanel input::placeholder, #exportPanel input::placeholder { color: #9aa8c4; }
     .ck { color: var(--ba-panel-ink); }
-    .ck input { accent-color: #088ce4; }
+    /* 勾選＝遊戲自己的 radio：Common_Btn_Radio_BG / _On（選項窗 60×60 直出） */
+    .ck input, input[type="checkbox"].ba-ck,
+    #settingsPanel input[type="checkbox"], #exportPanel input[type="checkbox"] {
+      appearance: none; -webkit-appearance: none;
+      width: 24px; height: 24px; margin: 0 6px 0 0; vertical-align: middle;
+      border: 0; border-radius: 0; background: transparent;
+      background-image: var(--ba-tex-radiobg); background-size: 100% 100%;
+      cursor: pointer; flex: none;
+    }
+    .ck input:checked, input[type="checkbox"].ba-ck:checked,
+    #settingsPanel input[type="checkbox"]:checked, #exportPanel input[type="checkbox"]:checked {
+      background-image: var(--ba-tex-radioon);
+    }
 
-    /* ── 按鈕：白底鈷藍字（次）／青色漸層白字（主） ─────────────────── */
+    /* ── 按鈕：次＝Common_Bg_Raius10px × 遊戲 tint(141,228,255)（原典：
+          選項窗用 Common_Btn_BG×同 tint，但該 sprite 在 prolog atlas 的
+          Combat 頁被相鄰 sprite 覆蓋（裁出含暗底）→ 以同頁乾淨的 Raius10px
+          乘同一 tint 替代，tint 值仍是遊戲 mColor 直出）；
+          主＝Common_Btn_Normal_B_S_Pt 光澤按鈕本尊 ─────────────────── */
     .sbtn, .btnTxt {
-      background: linear-gradient(180deg, #ffffff, #e8f0fc);
-      color: #2f5da8; font-weight: 700; letter-spacing: .04em;
-      border: 1px solid #b9cdf0; border-radius: 7px;
-      box-shadow: 0 1px 0 #ffffff inset, 0 2px 6px rgba(30, 60, 120, .10);
-      transition: background .18s, box-shadow .18s, transform .12s;
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-raius10btn) 10 fill / 5px stretch;
+      background: transparent;
+      color: var(--ba-panel-ink); font-weight: 700; letter-spacing: .02em;
+      box-shadow: none;
+      clip-path: none;   /* 基礎層(v1)的平行四邊形裁切要中和——遊戲按鈕不是斜切 */
+      transition: filter .15s;
     }
-    .sbtn:hover, .btnTxt:hover {
-      background: linear-gradient(180deg, #ffffff, #d8e8fb);
-      border-color: #7fb4ea; color: #1d4c96;
-    }
+    .sbtn:hover, .btnTxt:hover { filter: brightness(1.06); }
     .sbtn:active, .btnTxt:active { transform: translateY(1px); }
     .sbtn.primary, .btnTxt.primary {
-      background: linear-gradient(180deg, #3fb0f2 0%, #088ce4 55%, #0673bd 100%);
-      border-color: #0a6cb0; color: #ffffff;
-      box-shadow: 0 1px 0 rgba(255,255,255,.55) inset, 0 4px 14px rgba(8,140,228,.35);
+      border: 0; border-image: none;
+      background-image: var(--ba-tex-btnpri);
+      background-size: 100% 100%;
+      color: #ffffff;
       text-shadow: 0 1px 1px rgba(6, 60, 110, .35);
     }
-    .sbtn.primary:hover, .btnTxt.primary:hover {
-      background: linear-gradient(180deg, #5cc0f7 0%, #189df0 55%, #0a80cc 100%);
-    }
-    .sbtn.danger {
-      background: linear-gradient(180deg, #ffffff, #ffe9e9);
-      border-color: #f0b4b4; color: #b3312f;
-    }
-    .sbtn.danger:hover { background: linear-gradient(180deg, #fff5f5, #ffdcdc); border-color: #e08b8b; }
+    .sbtn.primary:hover, .btnTxt.primary:hover { filter: brightness(1.07); }
+    .sbtn.danger { color: #b3312f; }
+    .sbtn.danger:hover { filter: brightness(1.05); }
     .sbtn:disabled, .btnTxt:disabled { opacity: .5; }
 
-    /* 分段鈕（.segs）＝斜切小標籤 */
+    /* 分段鈕（.segs）＝遊戲圓角語彙（去掉 v2 的斜切；遊戲選項列都是圓角） */
     .segs button {
-      background: #ffffff; color: #3c5480; border: 1px solid var(--ba-panel-line);
-      border-radius: 4px; font-weight: 600;
-      clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-raius5) 5 fill / 5px stretch;
+      background: transparent; color: #506e8e; font-weight: 600;
+      clip-path: none;
       padding-left: 13px; padding-right: 13px;
     }
-    .segs button:hover { background: #eaf3ff; border-color: #8ec0ee; color: #1d4c96; }
+    .segs button:hover { filter: brightness(.96); color: var(--ba-link); }
     .segs button.on {
-      background: linear-gradient(180deg, #3fb0f2, #088ce4); color: #fff; border-color: #0a6cb0;
-      box-shadow: 0 2px 10px rgba(8,140,228,.35);
+      border-image: var(--ba-tex-raius10sel) 10 fill / 10px stretch;
+      color: var(--ba-link);
     }
     .segs button.dis { opacity: .4; }
 
-    /* 分頁（設定視窗）：斜切 tab，選取＝青色底 */
+    /* 分頁（設定視窗）＝Common_Tab_Normal_Btn 9-slice；選取＝遊戲選取藍（Raius10×tint） */
     .set-tabs { border-bottom: 1px solid var(--ba-panel-line); padding-bottom: 0; gap: 6px; }
     .set-tabs button {
-      background: #eef4fd; color: #4a5f8a; border: 1px solid var(--ba-panel-line);
-      border-bottom: none; border-radius: 6px 6px 0 0; font-weight: 700;
-      clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%);
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-tab) 30 fill / 15px stretch;
+      background: transparent;
+      color: #506e8e; font-weight: 700;
+      clip-path: none;
       padding-left: 22px; padding-right: 22px; margin-bottom: -1px;
     }
-    .set-tabs button:hover { background: #e2eefc; color: #1d4c96; }
+    .set-tabs button:hover { filter: brightness(.97); color: var(--ba-link); }
     .set-tabs button.on {
-      background: linear-gradient(180deg, #3fb0f2, #088ce4); color: #fff;
-      border-color: #0a6cb0; box-shadow: 0 -2px 10px rgba(8,140,228,.25);
+      border-image: var(--ba-tex-raius10sel) 10 fill / 10px stretch;
+      color: var(--ba-link);
     }
 
-    /* ── 側欄：BA 學生清單（淺色） ─────────────────────────────────── */
+    /* ── 側欄：遊戲清單語彙（白卡列＋選取藍；標題帶回歸素色） ──────── */
     #sidePanel {
-      background:
-        var(--ba-tex-dots) left top / 300px auto repeat,
-        linear-gradient(180deg, #ffffff 0%, #eef4fd 60%, #e3ecfa 100%);
+      background: #e9eef5;
       border-right: 1px solid #ffffff;
       box-shadow: 6px 0 30px rgba(10, 20, 50, .35), 1px 0 0 rgba(60,68,102,.14);
       color: var(--ba-panel-ink);
     }
-    #sidePanel .sb-head { border-bottom: 1px solid var(--ba-panel-line); }
+    #sidePanel .sb-head {
+      background: #f8f8f8;
+      border-bottom: 1px solid var(--ba-panel-line);
+    }
     #sbSearch {
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-raius5) 5 fill / 5px stretch;
       background: #ffffff; color: var(--ba-panel-ink);
-      border: 1px solid var(--ba-panel-line); border-radius: 6px;
       box-shadow: inset 0 1px 2px rgba(60,68,102,.06);
     }
     #sbSearch::placeholder { color: #9aa8c4; }
-    #sbSearch:focus { border-color: #088ce4; outline: 2px solid rgba(8,140,228,.18); }
-    #sbClose { color: #4a5f8a; background: #ffffff; border: 1px solid var(--ba-panel-line); }
-    #sbClose:hover { background: #eaf3ff; color: #1d4c96; }
-    .sb-item { color: #3c4a6b; border-radius: 5px; }
-    .sb-item:hover { background: rgba(8, 140, 228, .10); color: #14406f; }
-    .sb-item.is-active, .sb-item.on {
-      background: linear-gradient(90deg, #088ce4, #3fb0f2 72%, rgba(63,176,242,.15));
-      color: #ffffff; font-weight: 700;
-      clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    #sbSearch:focus { outline: 2px solid rgba(92,211,255,.55); outline-offset: 1px; }
+    #sbClose { color: #506e8e; background: transparent; border: 0; }
+    #sbClose:hover { filter: brightness(.9); color: var(--ba-link); }
+    /* 清單列＝白色圓角卡（Raius5）＋柔和投影；選取＝遊戲選取藍 + accent 豎條 */
+    .sb-item {
+      color: #2c4663;
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-raius5) 5 fill / 5px stretch;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(50, 70, 110, .14);
     }
-    .sb-group-head { color: #7d8bab; }
+    .sb-item:hover { filter: brightness(.965); color: var(--ba-link); }
+    .sb-item.is-active, .sb-item.on, .sb-item.cur {
+      border-image: var(--ba-tex-raius10sel) 10 fill / 10px stretch;
+      color: var(--ba-link); font-weight: 700;
+      box-shadow: inset 3px 0 0 var(--ba-accent-bar);
+      clip-path: none;
+    }
+    .sb-group-head { color: #6a7b8e; }
     .sb-pin { color: #8fa1c4; }
-    .sb-pin:hover { background: rgba(8,140,228,.14); color: #0b6fbe; }
+    .sb-pin:hover { background: rgba(92,211,255,.25); color: var(--ba-link); }
     .sb-pin.is-pin { color: #e2a600; }
-    #sbList::-webkit-scrollbar-thumb { background: #c3d2ec; }
-    #sbList::-webkit-scrollbar-thumb:hover { background: #a9bde0; }
+    #sbList::-webkit-scrollbar-thumb { background: #b6d6e5; }
+    #sbList::-webkit-scrollbar-thumb:hover { background: #8fc0dd; }
 
-    /* 側欄底部控制列（深色殘留區塊改成同一個淺色語言） */
-    #sidePanel .ctl-row .lbl { color: #6d7c9e; }
+    /* 側欄底部控制列 */
+    #sidePanel .ctl-row .lbl { color: #6a7b8e; }
     #sidePanel .ctl-sep { background: var(--ba-panel-line); }
 
 
-    /* 面板內既有的 inline 淺色字（為深色主題寫的）→ 統一改成深藍墨 */
+    /* 面板內既有的 inline 淺色字（為深色主題寫的）→ 統一改成遊戲三級墨色 */
     #settingsPanel [style*="color:#c6d2f5"],
     #settingsPanel [style*="color:#e6ebff"],
     #settingsPanel [style*="color:#9aa4e0"],
@@ -1123,93 +1163,115 @@
     #exportPanel [style*="color:#c6d2f5"],
     #exportPanel [style*="color:#e6ebff"],
     #exportPanel [style*="color:#9aa4e0"],
-    #exportPanel [style*="color:#dbe4ff"] { color: #5f6f92 !important; }
+    #exportPanel [style*="color:#dbe4ff"] { color: #506e8e !important; }
     /* 設定面板內的深色 select（ClickFX 樣式、空間排序…） */
     #settingsPanel select {
       background: #ffffff !important; color: var(--ba-panel-ink) !important;
-      border: 1px solid var(--ba-panel-line) !important;
+      border: 1px solid var(--ba-panel-line) !important; border-image: none;
     }
-    /* 下載進度條：淺底＋青色填滿 */
+    /* 下載進度條＝Common_Sound_SlideBg 9-slice（左右圓端），填滿＝accent */
     #settingsPanel progress, #settingsPanel .bar {
-      background: #dfe9f8 !important; border-color: #c3d2ec !important;
+      background: transparent !important; border: 0 !important;
+      height: 14px; border-radius: 0;
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-slide) 60 60 0 0 fill / 0 7px stretch;
+      background-color: #cdd4d9 !important;
+      overflow: hidden;
+    }
+    #settingsPanel progress::-webkit-progress-bar { background: transparent; }
+    #settingsPanel progress::-webkit-progress-value,
+    #settingsPanel .bar > * {
+      background: var(--ba-accent-bar);
     }
 
 
-    /* ── 側欄 v2 修正：清單列／底部控制列改淺色系 ─────────────────── */
-    .sb-item { color: #2f3d5c; }
+    /* ── 側欄底部控制鈕：同一套次按鈕語彙 ─────────────────────────── */
     .sb-item .sb-keyhint { color: #93a3c2; }
-    .sb-item.cur {
-      background: linear-gradient(90deg, #088ce4, #3fb0f2 72%, rgba(63,176,242,.12));
-      color: #ffffff; font-weight: 700;
-      clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
-    }
-    .sb-item.cur .sb-keyhint { color: rgba(255,255,255,.82); }
+    .sb-item.cur .sb-keyhint { color: var(--ba-link); }
     #sidePanel .ctl-btn {
-      background: linear-gradient(180deg, #ffffff, #e9f1fc);
-      border: 1px solid #c3d2ec; color: #2f5da8; border-radius: 6px;
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-raius10btn) 10 fill / 5px stretch;
+      background: transparent; color: var(--ba-panel-ink);
       clip-path: none; padding-left: 12px; padding-right: 12px;
     }
-    #sidePanel .ctl-btn:hover { background: linear-gradient(180deg, #ffffff, #d8e8fb); border-color: #7fb4ea; color: #1d4c96; }
+    #sidePanel .ctl-btn:hover { filter: brightness(1.06); color: var(--ba-link); }
     #sidePanel .ctl-btn.on {
-      background: linear-gradient(180deg, #3fb0f2, #088ce4); color: #fff; border-color: #0a6cb0;
-      box-shadow: 0 2px 10px rgba(8,140,228,.3);
+      border-image: var(--ba-tex-raius10sel) 10 fill / 10px stretch;
+      color: var(--ba-link);
     }
     #sidePanel .ctl-btn.off { opacity: .45; }
     .panel-row .lbl { white-space: nowrap; }
 
 
-    /* ── 設定面板內的清單/摘要（原為深色主題寫死淺色字） ───────────── */
-    .spaceSummary { color: #5f6f92; }
-    #settingsPanel .spaceName { color: #2f3d5c; }
-    #settingsPanel .spaceMeta { color: #7d8bab; }
-    #settingsPanel .spaceGroupHead { color: #2f3d5c; }
-    #settingsPanel .spaceGroupHead .sg-sub { color: #7d8bab; }
+    /* ── 設定面板內的清單/摘要 ────────────────────────────────────── */
+    .spaceSummary { color: #506e8e; }
+    #settingsPanel .spaceName { color: #2c4663; }
+    #settingsPanel .spaceMeta { color: #6a7b8e; }
+    #settingsPanel .spaceGroupHead { color: #2c4663; }
+    #settingsPanel .spaceGroupHead .sg-sub { color: #6a7b8e; }
     #settingsPanel .spaceGroupHead .sg-arrow { color: #93a3c2; }
-    #settingsPanel .spaceGroup { border-color: #d5e0f2; background: rgba(255,255,255,.62); }
-    #settingsPanel .spaceGroupHead:hover { background: rgba(8,140,228,.07); }
-    #settingsPanel .spaceGroup .spaceRow:hover { background: rgba(8,140,228,.06); }
-    #settingsPanel .spaceDel, #settingsPanel .spaceDl { color: #4a5f8a; }
-    #settingsPanel .spaceDel:hover, #settingsPanel .spaceDl:hover { color: #0b6fbe; background: rgba(8,140,228,.12); }
-    #setSpaceList::-webkit-scrollbar-thumb, #settingsPanel::-webkit-scrollbar-thumb { background: #c3d2ec; }
+    /* 區塊卡＝Common_Bg_Raius5px 9-slice（遊戲區段卡 1552×240… 本尊） */
+    #settingsPanel .spaceGroup {
+      border: 0; border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-raius5) 5 fill / 5px stretch;
+      background: #ffffff;
+    }
+    #settingsPanel .spaceGroupHead:hover { background: rgba(92,211,255,.10); }
+    #settingsPanel .spaceGroup .spaceRow:hover { background: rgba(92,211,255,.08); }
+    #settingsPanel .spaceDel, #settingsPanel .spaceDl { color: #506e8e; }
+    #settingsPanel .spaceDel:hover, #settingsPanel .spaceDl:hover { color: var(--ba-link); background: rgba(92,211,255,.15); }
+    #setSpaceList::-webkit-scrollbar-thumb, #settingsPanel::-webkit-scrollbar-thumb { background: #b6d6e5; }
 
 
-    /* ── 確認對話框：與面板同一套 BA 語言 ─────────────────────────── */
+    /* ── 確認對話框：Common_Popup_Bg 本尊（小彈窗就是它在遊戲的用途） ── */
     #skipConfirmBox, #appConfirmBox {
-      background:
-        var(--ba-tex-grad) left top / 100% 70px no-repeat,
-        linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.95)),
-        var(--ba-tex-dots) left top / 180px auto repeat,
-        var(--ba-panel-bg);
-      border: 1px solid #ffffff; border-radius: 10px 22px 10px 10px;
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-popup) 48 48 145 34 fill / 24px 24px 17px 24px stretch;
+      background: #f8f8f8;
       color: var(--ba-panel-ink);
-      box-shadow: 0 20px 56px rgba(8,16,40,.5), 0 0 0 1px rgba(60,68,102,.16);
+      box-shadow: 0 18px 54px rgba(8,16,40,.45);
+      border-radius: 0;
     }
     #skipConfirmTitle, #appConfirmTitle { color: var(--ba-panel-ink); font-weight: 700; opacity: 1; }
-    #skipConfirmMsg, #appConfirmMsg { color: #5f6f92; opacity: 1; }
-    /* 面板右上角的斜切（Image_AngleBtn_Deco 的 28° 語彙） */
-    #exportPanel, #settingsPanel { border-radius: 10px 22px 10px 10px; }
-    #exportPanel::before, #settingsPanel::before { border-radius: 0 22px 0 0; }
+    #skipConfirmMsg, #appConfirmMsg { color: #506e8e; opacity: 1; }
 
 
-    /* 資源狀態的語意色：白底要改用深階，否則對比不足 */
-    #settingsPanel #setAssetsStatus { color: #5f6f92; }
+    /* 資源狀態的語意色 */
+    #settingsPanel #setAssetsStatus { color: #506e8e; }
     #settingsPanel #setAssetsStatus .ok { color: #1f7a3f; }
     #settingsPanel #setAssetsStatus .warn { color: #a8690a; }
-    #settingsPanel #setSpaceMsg { color: #5f6f92; }
+    #settingsPanel #setSpaceMsg { color: #506e8e; }
     #settingsPanel #setSpaceMsg.warn { color: #a8690a; }
 
-    /* ── HUD 圖示鈕：沿用深色（疊在大廳上不搶戲），形狀改用圓角方板 ── */
+    /* ── HUD 圖示鈕：遊戲的白色圓鈕＋深藍墨圖示（Common_Icon_Close 的
+          遊戲 tint 就是 (15,33,64)；底板用 Common_Btn_Circle_W 白圓） ── */
     .btn {
-      background: rgba(28, 34, 58, .55);
-      border: 1px solid rgba(214, 226, 250, .38);
-      border-radius: 10px;
-      color: #f2f6ff;
-      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+      background: var(--ba-tex-circle) center / 100% 100% no-repeat;
+      border: 0; border-radius: 50%;
+      color: #0f2140;
+      filter: drop-shadow(0 2px 8px rgba(10, 20, 50, .35));
     }
     .btn:hover {
-      background: rgba(8, 140, 228, .62);
-      border-color: rgba(190, 226, 255, .85);
-      box-shadow: 0 0 14px rgba(8, 140, 228, .45);
+      background: var(--ba-tex-circle) center / 100% 100% no-repeat,
+        radial-gradient(circle, rgba(92,211,255,.45), rgba(92,211,255,.45));
+      color: #08415e;
+      box-shadow: 0 0 14px rgba(92, 211, 255, .45);
+    }
+    /* 資訊面板（角色介紹）：同彈窗底板 */
+    #infoPanel {
+      border-style: solid; border-color: transparent;
+      border-image: var(--ba-tex-popup) 48 48 145 34 fill / 24px 24px 17px 24px stretch;
+      background: #f8f8f8;
+      color: var(--ba-panel-ink);
+      box-shadow: 0 18px 54px rgba(8,16,40,.45);
+    }
+    #infoPanel .info-head, #infoName { color: var(--ba-panel-ink); }
+    #infoPanel [data-i18n], #infoPanel .muted { color: #506e8e; }
+    /* 分隔線（hr / .sep）：Common_Dotline 平鋪（遊戲 type2 tiled 用法，高 4→2px） */
+    #settingsPanel hr, #exportPanel hr, .dotline-sep {
+      border: 0; height: 3px;
+      background: var(--ba-tex-dotline) left center / 10px 3px repeat-x;
+      opacity: .55;
     }
 
   </style>
