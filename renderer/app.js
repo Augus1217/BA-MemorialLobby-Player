@@ -6261,6 +6261,13 @@ function applyUiThemeTextures() {
     dots: 'tex_dots.png', angle: 'angle_deco.png',
     grad: 'grad.png', frame: 'frame_story.png',
   };
+  // HUD 圖示（遊戲原版 sprite）：用 CSS mask 上色（白 sprite × 遊戲 tint），
+  // 所以給的是 --ico 變數而不是 <img src>。
+  for (const [id, f] of [['icoInfo', 'icon_info.png'], ['icoSkip', 'icon_skip.png'],
+                         ['icoStudents', 'icon_menu.png']]) {
+    const el = document.getElementById(id);
+    if (el) el.style.setProperty('--ico', `url("${assetUrl('assets/ui/' + f)}")`);
+  }
   const st = document.documentElement.style;
   for (const [k, f] of Object.entries(map)) {
     st.setProperty(`--ba-tex-${k}`, `url("${assetUrl('assets/ui/' + f)}")`);
@@ -7132,7 +7139,9 @@ function renderSidebar() {
 function toggleSidebar(force) {
   const open = typeof force === 'boolean' ? force : !sidePanel.classList.contains('open');
   sidePanel.classList.toggle('open', open);
-  btnStudents.textContent = open ? '✕' : '☰';
+  const icoSt = document.getElementById('icoStudents');
+  if (icoSt) icoSt.style.setProperty('--ico',
+    `url("${assetUrl('assets/ui/' + (open ? 'icon_close.png' : 'icon_menu.png'))}")`);
   if (open) renderSidebar();
   // 焦點衛生（同設定面板）：關閉時收回焦點，避免 Space/Enter 觸發隱藏按鈕重開
   if (!open) {

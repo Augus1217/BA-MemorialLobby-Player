@@ -1257,6 +1257,20 @@
       color: #08415e;
       box-shadow: 0 0 14px rgba(92, 211, 255, .45);
     }
+    /* ── HUD 圖示：直接用遊戲原版 sprite（Common_Icon_Info / Common_Skip_Icon /
+          Common_Icon_Menu_Small / Common_Icon_Close，切自 prolog NGUI Common atlas）。
+          遊戲給這些圖示的 tint 是 (15,33,64)＝深藍墨，所以配白圓鈕剛好。 ── */
+    /* 用 mask 上色：遊戲的圖示是**白色 sprite**，靠 m_Color tint 成深藍墨
+       （Common_Icon_Close 的 tint 實測 (15,33,64)）。直接放 <img> 會變成白底白圖。 */
+    .btn-ico {
+      width: 58%; height: 58%; display: block; pointer-events: none;
+      background-color: #0f2140;                       /* 遊戲 tint (15,33,64) */
+      -webkit-mask: var(--ico) center / contain no-repeat;
+      mask: var(--ico) center / contain no-repeat;
+    }
+    #btnInfo .btn-ico, #btnSkip .btn-ico { width: 54%; height: 54%; }
+    .btn:hover .btn-ico { background-color: #08415e; }
+
     /* 資訊面板（角色介紹）：同彈窗底板 */
     #infoPanel {
       border-style: solid; border-color: transparent;
@@ -1313,8 +1327,8 @@
       <div id="titleBlock">
         <div id="charName"></div>
       </div>
-      <button id="btnInfo" class="btn" data-i18n-title="hud.info" title="角色介紹"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.6"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/></svg></button>
-      <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 6l6.5 6-6.5 6z"/><path d="M13.5 6l6.5 6-6.5 6z"/></svg></button>
+      <button id="btnInfo" class="btn" data-i18n-title="hud.info" title="角色介紹"><span class="btn-ico" id="icoInfo" aria-hidden="true"></span></button>
+      <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><span class="btn-ico" id="icoSkip" aria-hidden="true"></span></button>
     </div>
   </div>
 
@@ -1336,7 +1350,7 @@
     </div>
   </div>
 
-  <button id="btnStudents" class="btn" data-i18n-title="hud.students" title="學生列表">☰</button>
+  <button id="btnStudents" class="btn" data-i18n-title="hud.students" title="學生列表"><span class="btn-ico" id="icoStudents" aria-hidden="true"></span></button>
   <div id="sidePanel">
     <div class="sb-head">
       <input id="sbSearch" type="text" data-i18n-ph="sidebar.searchPh" data-i18n-aria-label="a11y.searchStudents" placeholder="搜尋學生 / 名稱 / ID…" />
