@@ -647,6 +647,21 @@ let cam = { x: 0, y: 0, scale: 1 };
 let charScale = 1;
 let sceneScale = 1;
 
+// ── 可見寬（spine 單位）：3000（2026-11-01 重校）──
+// 舊值 2800 的註解自承是「目測值反解 D=120」，而 D=120 與 boot 相機 far=100
+// 矛盾（角色會在遠平面外）→ 那個推導是錯的，但它**碰巧算對了總量**：
+// 用同一種量法（綠色遮罩取兩顆眼球的質心距離）對 4 張遊戲幀與我們舊版截圖量：
+//   game  g02/g28/game_15s/game_16s = 130.0 / 129.5 / 129.8 / 130.0  → 129.82
+//   ours  ours_0 / ours_1           = 131.0 / 131.3                 → 131.15
+//   ⇒ 舊版只大 1.02%（單一 aspect，1.836:1，1920×1046）
+// 但舊版沒有 aspect 層；把新實作的 UIManualScaleByAspect（×1.0596 @1.836:1）
+// 算進去，基準必須同步放大：2800 × 1.0102 × 1.0596 = 2997.2 → **3000**（殘餘 +0.10%）。
+// 3000 同時是個整數 authored 值，比 2800 更像真值。
+// 交叉驗證：boot level1 的 UI Root（z=11.43、scale=0.0007864727）推出的可見高
+// 2543 spine 單位 ⇒ 寬 3391——與量測差 13%，故**不採用**那條鏈（大廳的執行期
+// 父階層不在 prefab 內，靜態取不到；UI Root 只是候選之一）。
+const VISIBLE_W_SPINE = 3000;
+
 // ── UIManualScaleByAspect：遊戲對大廳角色容器的 aspect 縮放（2026-11-01 APK 取證）──
 // 每個大廳 prefab 都掛一個 UIManualScaleByAspect，scaleTransforms 指向
 // HanakoLobbySpine 這類「角色容器」節點。序列化值（275/277 廳有）：
@@ -657,13 +672,9 @@ let sceneScale = 1;
 // MostNarrow(1.3333)，t 夾在 [0,1]，再 scale = 1 + (mostNarrowScale−1)·t。
 // 也就是：19.5:9 → ×1.0、4:3 → ×1.15、更窄一律 ×1.15、更寬一律 ×1.0。
 //
-// **預設關閉**（`?aspectScale=on` 開啟）——理由寫清楚，免得日後誤會成漏做：
-// 這層乘在 charScale 上，開啟後 1.836:1 會把角色再放大 5.95%；但唯一有客觀
-// 量測的對照（Hanako 錄影 1920×1046，眼距 117.3 vs 105.4）顯示我們**已經**
-// 大 11.3%，再乘 1.06 會變成大 17.9%。形狀是對的，但底下的
-// `charScale = vw/2800` 基準還沒被 authored 值釘住（見上方 D 矛盾）。
-// 基準一確定，把這個閘的預設翻過來就完成。
-const ASPECT_SCALE_OFF = !/(?:[&?#])aspectScale=on/.test(location.search + location.hash);
+// 預設**開啟**：基準已由 authored 值釘住（VISIBLE_W_SPINE，見上方），
+// 這一層是遊戲實作的事實，沒有理由關掉。`?aspectScale=off` 可 A/B。
+const ASPECT_SCALE_OFF = /(?:[&?#])aspectScale=off/.test(location.search + location.hash);
 const ASPECT_WIDE = 2.1666667;      // ScreenService.MostWideAspectRatio
 const ASPECT_NARROW = 1.3333333;    // ScreenService.MostNarrowAspectRatioDefault
 let LOBBY_ASPECT = null;            // { lobby: {wide, narrow} }
@@ -866,7 +877,7 @@ function fitScene() {
     // 除數裡的「200」＝2×節點 scale 100 這個假設尚未被 authored 值證實。
     // 2800 暫時不動（單一 aspect 的錄影量測不足以分離兩個未知數），但新增
     // 遊戲確實有的 UIManualScaleByAspect 層（見 aspectScaleFor）做 A/B。
-    charScale = vw / 2800;
+    charScale = vw / VISIBLE_W_SPINE;
     const aspScale = aspectScaleFor(currentLobby, vw, vh);
     if (aspScale) charScale *= aspScale;
     sceneBiasY = cameraTargetY * charScale;               // 相機線置於畫面垂直中央
@@ -10369,6 +10380,18 @@ if (BA_DEBUG.layout) {
       if (!el || el.style.display === 'none') return 0;
       return Math.round(parseFloat(el.style.width || el.style.height || 0));
     };
+    // skeleton 自身包圍盒（spine 單位，未乘 charScale）——用來核對
+    // 「可見高 = 2543 spine 單位」這類推導（含 BG/Glow 的全域盒會被撐爆，不能用）
+    let spineLocal = null;
+    try {
+      const lb = spine ? spine.getLocalBounds() : null;
+      if (lb && lb.maxX > lb.minX && lb.maxY > lb.minY) {
+        spineLocal = {
+          x: Math.round(lb.minX), y: Math.round(lb.minY),
+          w: Math.round(lb.maxX - lb.minX), h: Math.round(lb.maxY - lb.minY),
+        };
+      }
+    } catch {}
     let spineBox = null;
     try {
       const b = spine ? spine.getBounds() : null;  // pixi 全域（螢幕像素）包圍盒
@@ -10385,6 +10408,7 @@ if (BA_DEBUG.layout) {
       charScale, sceneScale, cameraTargetY,
       spinePos: spine ? { x: Math.round(spine.x), y: Math.round(spine.y) } : null,
       spineBox,   // 螢幕像素包圍盒（世界包圍盒 × charScale）
+      spineLocal, // skeleton 本地包圍盒（spine 單位）
       bars: { top: bar('lbTop'), bottom: bar('lbBottom'), left: bar('lbLeft'), right: bar('lbRight') },
     };
   };
