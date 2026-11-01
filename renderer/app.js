@@ -9900,7 +9900,14 @@ async function init() {
   let resizeTimer = null;
   window.addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => { if (spine && fitted) fitScene(); positionChat(); }, 80);
+    resizeTimer = setTimeout(() => {
+      if (spine && fitted) fitScene();
+      positionChat();
+      // Panini 的視口半徑（uPanini.xy）是由 **aspect** 算的，而 applyPostGrade 只在
+      // 換廳/換模式時呼叫 → resize 之後快取的是舊 aspect，會有一幀（到下一幀為止）
+      // 用錯的投影參數（桌布模式熱切換時看得到）。這裡補一次重算。
+      try { if (baPostFilter) applyPostGrade(currentLobby); } catch {}
+    }, 80);
   });
   // input
   canvas.addEventListener('pointerdown', onPointerDown);
@@ -11400,7 +11407,11 @@ function texNameVariants(texName) {
   return out;
 }
 
+// Unity 的「材質沒有貼圖」＝取樣預設白貼圖（1×1 white）。gate 會給 '__white'。
+const NOTEX_OFF = /(?:[&?#])notex=off/.test(location.search + location.hash);
+
 function particleTex(lobbyKey, texName, matColor) {
+  if (texName === '__white') return Texture.WHITE;
   // DSFX/FX_SHADER_Additive_0 的 _Color HDR 倍率：**均勻色（r=g=b，全庫慣例）
   // 不烘焙**——改由 spawnParticle 疊加繪製（audit #4：烘進 8-bit 會 clip 在 1.0，
   // dust ×4 變硬白點＋加法亮度剩 ×1）。非均勻色才烘焙（罕見 fallback）。
@@ -11770,14 +11781,25 @@ function particleGate(sys, pKey, mode = DSFX_MODE) {
   // 多貼圖家族（Step_0 等）的主貼圖可以是 null（Unity def_texture="white"）——
   // 只要材質的某個 slot 有貼圖就放行，交給 shader 取樣。
   let texName = sys.tex || (PARTICLE_TEX_BY_MAT && PARTICLE_TEX_BY_MAT[String(sys.material.m_PathID)]);
+  let binding = null;
   if (!texName) {
-    const b = dsfxBindingFor(sys, mode);
-    const t = b && b.textures;
+    binding = dsfxBindingFor(sys, mode);
+    const t = binding && binding.textures;
     // 家族 slot 全掃（Matcap 用 _Main_Tex/_Matcap_Tex，舊版硬編四選一會把 50 顆全丟掉）
     const slotTex = t && (Object.values(t).find(Boolean));
     if (slotTex) texName = slotTex;
   }
-  if (!texName) return { reason: 'no-texture' };
+  if (!texName) {
+    // **Unity 語意**：材質沒有貼圖＝取樣預設白（1×1 white），不是「不要畫」。
+    // 全庫 13 顆的材質 _MainTex 是 path 0，例如 ch0176 的 FX_MAT_Camera_Flash_3500：
+    // _Color=(2.008,2.008,2.008,1)、shader=DSFX/Additive_0、blend One/Zero
+    // ＝ HDR 白閃。舊版在這裡直接判 no-texture 丟掉 ⇒ 那 13 顆整顆不畫。
+    // 只放行「認得出 DSFX shader 家族」的（連家族都認不出才丟）。
+    if (!NOTEX_OFF && (binding || dsfxBindingFor(sys, mode))) {
+      return { reason: null, actWin, texName: '__white' };
+    }
+    return { reason: 'no-texture' };
+  }
   return { reason: null, actWin, texName };
 }
 
