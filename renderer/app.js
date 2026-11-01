@@ -646,6 +646,50 @@ const CAMERA = { maxScale: 4, weight: 0.5 };
 let cam = { x: 0, y: 0, scale: 1 };
 let charScale = 1;
 let sceneScale = 1;
+
+// ── UIManualScaleByAspect：遊戲對大廳角色容器的 aspect 縮放（2026-11-01 APK 取證）──
+// 每個大廳 prefab 都掛一個 UIManualScaleByAspect，scaleTransforms 指向
+// HanakoLobbySpine 這類「角色容器」節點。序列化值（275/277 廳有）：
+//   mostWideScale   = 1.0   （Header：「19.5:9 일 때의 확대량」）
+//   mostNarrowScale = 1.15  （Header：「4:3 일 때의 확대량」，274/277 廳）
+// 公式取自 native `UIManualScaleByAspect.Refresh`（libil2cpp 0x3B6DE20，
+// 主路徑 0x3B6E044–0x3B6E0C8）：把 aspect 從 MostWide(2.1667) 線性映射到
+// MostNarrow(1.3333)，t 夾在 [0,1]，再 scale = 1 + (mostNarrowScale−1)·t。
+// 也就是：19.5:9 → ×1.0、4:3 → ×1.15、更窄一律 ×1.15、更寬一律 ×1.0。
+//
+// **預設關閉**（`?aspectScale=on` 開啟）——理由寫清楚，免得日後誤會成漏做：
+// 這層乘在 charScale 上，開啟後 1.836:1 會把角色再放大 5.95%；但唯一有客觀
+// 量測的對照（Hanako 錄影 1920×1046，眼距 117.3 vs 105.4）顯示我們**已經**
+// 大 11.3%，再乘 1.06 會變成大 17.9%。形狀是對的，但底下的
+// `charScale = vw/2800` 基準還沒被 authored 值釘住（見上方 D 矛盾）。
+// 基準一確定，把這個閘的預設翻過來就完成。
+const ASPECT_SCALE_OFF = !/(?:[&?#])aspectScale=on/.test(location.search + location.hash);
+const ASPECT_WIDE = 2.1666667;      // ScreenService.MostWideAspectRatio
+const ASPECT_NARROW = 1.3333333;    // ScreenService.MostNarrowAspectRatioDefault
+let LOBBY_ASPECT = null;            // { lobby: {wide, narrow} }
+const _UNSET = Symbol('unset');   // 哨兵：不能用 null（資料未載入時 null===null 會讓快取判斷失效）
+let _aspectLower = null, _aspectFor = _UNSET;
+
+function aspectScaleFor(lobbyKey, vw, vh) {
+  if (ASPECT_SCALE_OFF || !vh) return 1;
+  // 資料鍵是小寫目錄名（hanako_home），lobby_index 是混合大小寫（Hanako_home）
+  // → 建一張小寫索引（275 筆，成本可忽略）。
+  if (_aspectFor !== LOBBY_ASPECT) {
+    _aspectLower = new Map();
+    for (const [k, v] of Object.entries(LOBBY_ASPECT || {})) _aspectLower.set(k.toLowerCase(), v);
+    _aspectFor = LOBBY_ASPECT;
+  }
+  const rec = LOBBY_ASPECT?.[lobbyKey] || _aspectLower.get(String(lobbyKey).toLowerCase());
+  const narrow = rec ? rec.narrow : 1.15;   // 沒有資料 → 用 274/277 廳的標準值
+  const wide = rec ? rec.wide : 1.0;
+  const aspect = vw / vh;
+  if (aspect >= ASPECT_WIDE) return wide;
+  if (aspect <= ASPECT_NARROW) return narrow;
+  const t = (ASPECT_WIDE - aspect) / (ASPECT_WIDE - ASPECT_NARROW);
+  // 兩端各用各的端點值（wide 端 9 廳不是 1.0，native 對稱處理）
+  return wide + (narrow - wide) * t;
+}
+
 let sceneXTarget = 0;        // 場景內容水平置中目標（stabilize 依動畫表演空間校正）
 let sceneBiasY = 0;
 let fitted = false;
@@ -815,7 +859,16 @@ function fitScene() {
     // 水平 fov 恆定 ⇒ 可見寬固定 2800 spine 單位：charScale = vw/2800。
     // （16:9 時 = vh/1575，與舊值一致；非 16:9 時舊 vh/1575 會過度放大，
     //   實測 1.2565:1 下 ~1.42×——CH0230 與實機錄影並排比對發現。）
+    //
+    // 2026-11-01（APK 取證）：boot 場景的常駐相機是 perspective、vfov 10°、
+    // near 9 / far 100；lobby_camera_config 的 SetClipPlane=0／SetFieldOfView=0
+    // ⇒ 大廳不改這三個值。**far=100 意味 D<100，與上式反解的 D=120 矛盾**——
+    // 除數裡的「200」＝2×節點 scale 100 這個假設尚未被 authored 值證實。
+    // 2800 暫時不動（單一 aspect 的錄影量測不足以分離兩個未知數），但新增
+    // 遊戲確實有的 UIManualScaleByAspect 層（見 aspectScaleFor）做 A/B。
     charScale = vw / 2800;
+    const aspScale = aspectScaleFor(currentLobby, vw, vh);
+    if (aspScale) charScale *= aspScale;
     sceneBiasY = cameraTargetY * charScale;               // 相機線置於畫面垂直中央
   }
 
@@ -6404,7 +6457,7 @@ function langLabel(mode) {
 // 廳的官方名稱（LocalizeEtcExcel）。lobby_display_names.json 的鍵就是
 // lobby_index 的鍵（CH0060_home 等），查不到回 null 讓呼叫端退回代號。
 // cn（簡中）沒有官方表 → 退回繁中（BA 繁簡用字差異小於顯示代號的落差）。
-let _lobbyNamesLower = null, _lobbyNamesFor = null;
+let _lobbyNamesLower = null, _lobbyNamesFor = _UNSET;
 function lobbyDisplayName(lobbyKey, short = false) {
   if (!LOBBY_NAMES || !lobbyKey) return null;
   // 鍵是 CH0060_home（混合大小寫），單獨 toLowerCase() 查不到 →
@@ -9024,7 +9077,7 @@ async function loadBootData() {
   const [camera, idx, transforms, icons, chat, touch, zones, schedule, voiceIdx,
          timelines, clipMix, clipGraph, spineMix, titleVoices, flash,
          bgmCsv, studentsCsv, subtitles, dialogTypes, postConfig, charProfiles, lobbyParticles,
-         pools, postComponents, activationWins, postSlots, meshGeom, lobbyNames] = await Promise.all([
+         pools, postComponents, activationWins, postSlots, meshGeom, lobbyNames, lobbyAspect] = await Promise.all([
     settle(json('assets/data/lobby_camera_config.json')),
     settle(json('assets/data/lobby_index.json').catch(() => json('assets/lobby_index.json'))),
     settle(json('assets/data/lobby_transforms.json')),
@@ -9053,6 +9106,7 @@ async function loadBootData() {
     settle(json('assets/data/lobby_post_slots.json')),
     settle(json('assets/data/mesh_geom.json')),
     settle(json('assets/data/lobby_display_names.json')),
+    settle(json('assets/data/lobby_aspect_scale.json')),
   ]);
 
   if (camera?.MaxScale != null) CAMERA.maxScale = camera.MaxScale;
@@ -9089,6 +9143,7 @@ async function loadBootData() {
   LOBBY_PARTICLES = lobbyParticles || {};
   ACTIVATION_WINDOWS = activationWins || {};
   LOBBY_NAMES = lobbyNames || null;
+  LOBBY_ASPECT = lobbyAspect || null;
 
   // BGM mapping（CSV → object）
   if (bgmCsv) {
