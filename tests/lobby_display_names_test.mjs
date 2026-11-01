@@ -51,8 +51,8 @@ function grab(name, endMark) {
   // 從模組層的 let 宣告一起抓（函式用到 _lobbyNamesLower 這張快取索引）
   const fnSrc = grab('let _lobbyNamesLower = null', '\nfunction renderStudentName(');
   // 依賴兩個外部狀態：LOBBY_NAMES 與 langMode
-  const make = new Function('LOBBY_NAMES', 'langMode', `${fnSrc}\nreturn lobbyDisplayName;`);
-  const f = make(NAMES, 'tw');
+  const make = new Function('LOBBY_NAMES', 'langMode', '_UNSET', `${fnSrc}\nreturn lobbyDisplayName;`);
+  const f = make(NAMES, 'tw', Symbol('unset'));
 
   ok(f('CH0060_home') === '弦生(泳裝)的紀念大廳', '全名＝官方 LocalizeEtc 字串');
   ok(f('CH0060_home', true) === '弦生(泳裝)', '短名剝掉「的紀念大廳」');
@@ -65,10 +65,10 @@ function grab(name, endMark) {
   ok(f('CH0344_home', true) === 'マコト（水着）', 'jp 短名剝掉「のメモリアルロビー」');
 
   // 語系切換：jp 模式要拿到日文全名
-  const fjp = make(NAMES, 'jp');
+  const fjp = make(NAMES, 'jp', Symbol('unset'));
   ok(fjp('CH0060_home') === 'ツルギ（水着）のメモリアルロビー', 'jp 模式取 jp 欄');
   // cn 沒有官方表 → 退回 tw
-  const fcn = make(NAMES, 'cn');
+  const fcn = make(NAMES, 'cn', Symbol('unset'));
   ok(fcn('CH0060_home') === '弦生(泳裝)的紀念大廳', 'cn 退回 tw');
 }
 
