@@ -8107,6 +8107,7 @@ async function loadLobby(name) {
     oldTextures = collectTextures(spine);
     spine.state.clearListeners?.();
     teardownLobbyParticles();   // 粒子層是 spine child，先拆 ticker/層再 destroy
+    teardownLobbyExtraMesh();   // 工單14 F5：extra mesh 層（stage 頂層，同步拆）
     spine.destroy();
     spine = null;
   }
@@ -8217,6 +8218,7 @@ async function loadLobby(name) {
     setupEyes();
     setupInteraction();
     app.stage.addChild(spine);
+    initLobbyExtraMesh(name, spine, alive);   // 工單14 F5（C5）：extra mesh 層（異步、alive 守衛）
     currentLobby = name;
     try { localStorage.setItem('ba_lastLobby', name); } catch {}
     statsEnterLobby(name);
@@ -11754,6 +11756,141 @@ function colRgbAt(col, t, u, fallback) {
     return [0,1,2].map((j) => mn[j] + (mx[j] - mn[j]) * u);
   }
   return gradRgbAt(col.max, t, fallback);
+}
+
+// ---- 工單14 F5（C5）：大廳 extra mesh 層（全屏 bg quad＋LensDirt）----------------
+// 規格：BA-Agent-Output13/spec/mesh_layers.md（13 班 T14）；資料：assets/data/
+// lobby_extra_mesh.json（19 廳 31 GO：A 全屏 quad 13／B LensDirt 7／C UNRESOLVED 11）。
+// 渲染語義（本層只做 lobby_order 公式＝13 班 §3 已抽取 frag）：
+//   rgb = tex.rgb(線性) × _Color0.rgb × vColor.rgb(白；MeshFilter 無色 ⇒ Unity 預設白)
+//   a   = 1.0（shader 硬編）；blend One/One（＝pixi 'add'）、ZWrite Off、Cull Back
+//   貼圖 bake：G2L(rgb) 不預乘上傳 rgba16float（frag 不以 tex.a 混色；同 prepareHdrLights
+//   的線性化，渲染目標是同一個線性 RT）。
+// 對位：mesh GO 是 All_Layer GO 子樹的靜態成員（chain[0]=All_Layer；與星/boke/dust 同
+// 待遇）——照抄粒子引擎組合：layer 每幀 M(t)＝All_Layer 骨骼世界變換、GO container 位置
+// = (static − ref)；y 符號沿用 pFrame legacy（−y，與粒子同一仲裁協議）。
+// 疊序：掛 app.stage 頂層（spine 之後；LensDirt＝鏡頭污漬全屏 overlay、Akane light＝
+// 全屏柔光——工單指定「spine 之後、粒子之前」，粒子在 pixi 樹是 spine child 故精確
+// 「粒子之前」不可表達，取「spine 之後」同向）。與 scene 的相對序未定案（記 FIXES.md）。
+// 範圍限制（工單）：只渲染 lobby_order（17 GO 中可得者）；additive_0（shun LensDirt×4，
+// DSFX frag 已在粒子路徑實作、mesh 層待接）與 alpha_blend_distort（maki/utaha，frag 未
+// 抽取）及 C 類自訂 mesh／第二 spine 標 UNRESOLVED 不硬做。
+const EXTRA_MESH_VERT = `in vec2 aPosition;
+in vec2 aUV;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+out vec2 vUV;
+void main() {
+  mat3 m = uProjectionMatrix * uWorldTransformMatrix;
+  gl_Position = vec4((m * vec3(aPosition, 1.0)).xy, 0.0, 1.0);
+  vUV = aUV;
+}`;
+const EXTRA_MESH_FRAG = `in vec2 vUV;
+out vec4 oColor;
+uniform sampler2D uTexture;
+uniform vec3 uColor0;
+void main() {
+  vec4 t = texture(uTexture, vUV);
+  oColor = vec4(t.rgb * uColor0, 1.0);   // FX_SHADER_Lobby_Order：a 恆 1（mesh_layers §3）
+}`;
+let EXTRA_MESH_PROGRAM = null;
+const EXTRA_MESH_CACHE = {};
+let EXTRA_MESH_LOAD = null;
+let extraMeshLayer = null;
+let extraMeshTickerFn = null;
+function loadExtraMesh() {   // 惰性載入（同 loadMatFamily 模式）
+  if (!EXTRA_MESH_LOAD) {
+    EXTRA_MESH_LOAD = fetch(assetUrl('assets/data/lobby_extra_mesh.json'))
+      .then((r) => r.json())
+      .then((t) => { Object.assign(EXTRA_MESH_CACHE, t.lobbies || {}); log('[c5] extra mesh 載入：' + Object.keys(EXTRA_MESH_CACHE).length + ' 廳'); return t; })
+      .catch((e) => { log('[c5] extra mesh 載入失敗: ' + (e?.message || e)); return null; });
+  }
+  return EXTRA_MESH_LOAD;
+}
+async function bakeLinearFlat(fileUrl) {   // 單張線性化：G2L(rgb) 不預乘 → rgba16float
+  try {
+    const p = await hdrPageData(fileUrl);   // 解碼快取跨 GO/廳共用（上限 4 張）
+    const out = new Uint16Array(p.w * p.h * 4);
+    for (let i = 0, j = 0; i < p.u8.length; i += 4, j += 4) {
+      out[j] = toHalf(GAMMA_TO_LINEAR(p.u8[i] / 255));
+      out[j+1] = toHalf(GAMMA_TO_LINEAR(p.u8[i+1] / 255));
+      out[j+2] = toHalf(GAMMA_TO_LINEAR(p.u8[i+2] / 255));
+      out[j+3] = toHalf(p.u8[i+3] / 255);
+    }
+    const src = new BufferImageSource({ resource: out, width: p.w, height: p.h, format: 'rgba16float',
+      alphaMode: 'premultiplied-alpha' });
+    const tex = new Texture({ source: src });
+    tex.label = 'extraMesh:' + fileUrl.split('/').pop();
+    return tex;
+  } catch (e) { log('[c5] 貼圖 bake 失敗 ' + fileUrl + ': ' + (e?.message || e)); return null; }
+}
+function teardownLobbyExtraMesh() {
+  if (extraMeshTickerFn) { app.ticker.remove(extraMeshTickerFn); extraMeshTickerFn = null; }
+  if (extraMeshLayer) { try { extraMeshLayer.destroy({ children: true }); } catch {} extraMeshLayer = null; }
+}
+async function initLobbyExtraMesh(lobbyKey, spineObj, alive) {
+  if (!HDR_MODE || RENDER_MODE === 'plain' || !spineObj) return;
+  const data = await loadExtraMesh();
+  if (!alive?.()) return;
+  const def = data && (EXTRA_MESH_CACHE[lobbyKey] || EXTRA_MESH_CACHE[String(lobbyKey).toLowerCase()]);
+  const cand = (def?.meshes || []).filter((rec) => rec.renderable && rec.quad
+    && (rec.materials || []).some((m) => m.formula === 'lobby_order' && m.texture_available));
+  if (!cand.length) return;
+  teardownLobbyExtraMesh();
+  const layer = new Container();
+  layer.label = 'lobbyExtraMesh';
+  layer.eventMode = 'none';
+  // 骨骼跟隨（照抄粒子引擎：All_Layer 骨骼 M(t)，ref＝init 期捕捉、idle 自消）
+  const fb = spineObj.skeleton ? spineObj.skeleton.findBone('All_Layer') : null;
+  const boneRef = fb ? { x: fb.worldX, y: fb.worldY,
+    sx: Math.hypot(fb.a, fb.b) || 1, sy: Math.hypot(fb.c, fb.d) || 1,
+    rot: Math.atan2(fb.b, fb.a) } : null;
+  let n = 0;
+  for (const rec of cand) {
+    for (const m of rec.materials || []) {
+      if (m.formula !== 'lobby_order' || !m.texture_available) continue;   // 工單範圍：lobby_order only
+      const tex = await bakeLinearFlat(assetUrl(m.texture_file));
+      if (!alive?.()) { try { tex?.destroy(true); } catch {} teardownLobbyExtraMesh(); return; }
+      if (!tex) continue;
+      const [w, h] = rec.size;
+      if (!(w > 0 && h > 0)) continue;
+      const hw = w / 2, hh = h / 2;
+      // Unity Quad：中心原點、uv(0,0)=左下（v-up）。pixi v=0＝圖頂 ⇒ 下緣(+hh)→v=1、
+      // 上緣(−hh)→v=0（正立顯示，與 Unity 逐項一致）。
+      const geom = new MeshGeometry({
+        positions: Float32Array.from([-hw, hh, hw, hh, hw, -hh, -hw, -hh]),
+        uvs: Float32Array.from([0, 1, 1, 1, 1, 0, 0, 0]),
+        indices: [0, 1, 2, 0, 2, 3],
+      });
+      const c0 = m.color0 || [1, 1, 1, 1];
+      const ug = new UniformGroup({ uColor0: { value: new Float32Array([c0[0], c0[1], c0[2]]), type: 'vec3<f32>' } });
+      EXTRA_MESH_PROGRAM ||= GlProgram.from({ vertex: EXTRA_MESH_VERT, fragment: EXTRA_MESH_FRAG });
+      const mesh = new Mesh({ geometry: geom, shader: new Shader({ glProgram: EXTRA_MESH_PROGRAM,
+        resources: { uTexture: tex.source, uMat: ug } }) });
+      mesh.blendMode = 'add';   // One/One
+      const holder = new Container();
+      holder.addChild(mesh);
+      holder.position.set(rec.pos[0] - (boneRef ? boneRef.x : 0), -rec.pos[1] - (boneRef ? boneRef.y : 0));
+      holder.label = 'extraMesh:' + rec.go;
+      layer.addChild(holder);
+      n++;
+    }
+  }
+  if (!n) { layer.destroy({ children: true }); return; }
+  if (boneRef) {
+    extraMeshTickerFn = () => {
+      if (!extraMeshLayer) return;
+      const b = boneRef.bone || fb;
+      extraMeshLayer.position.set(b.worldX, b.worldY);
+      extraMeshLayer.rotation = Math.atan2(b.b, b.a) - boneRef.rot;
+      extraMeshLayer.scale.set(Math.hypot(b.a, b.b) / boneRef.sx, Math.hypot(b.c, b.d) / boneRef.sy);
+    };
+    boneRef.bone = fb;
+    app.ticker.add(extraMeshTickerFn, UPDATE_PRIORITY.LOW);
+  }
+  extraMeshLayer = layer;
+  app.stage.addChild(layer);   // stage 頂層＝spine 之後（上註：與 scene 相對序未定案）
+  log(`[c5] extra mesh 層：${lobbyKey} ${n} GO（${cand.map((r) => r.go).join('、')}）`);
 }
 
 function teardownLobbyParticles() {
