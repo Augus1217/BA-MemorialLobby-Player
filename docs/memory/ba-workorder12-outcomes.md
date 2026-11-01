@@ -56,9 +56,17 @@ metadata:
 
 ## 完整性缺口（最有價值的發現）
 
-- **`hanako_home` 的 `water` mesh：全 277 廳唯一，GO active=True、MeshRenderer enabled，
-  我們沒畫。** 位置在 `All_Layer/FX_Hanako/water`（骨架腳邊，scale 1.79）。
-  mesh/材質的 cab→bundle 映射不可信 ⇒ authored uv/參數 UNRESOLVED。
+- **`hanako_home` 的 `water` mesh 是「非問題」**（2026-11-01 白天把它結案）：
+  mesh `FX_water_wave_1`（95 頂點／273 index，bounds 20×18）在
+  `spinelobbies-_mxcommon-_mxdependency-meshes`、材質 `FX_TEX_Waterwave_01` 在
+  同家族 materials（夜班找 monoscripts/audio 找錯 bundle）。
+  **材質 `_Color` = (0.198,0.198,0.198, alpha 0.0)**，且
+  `waterMesh` 在**五個備份＋現行全部是 0 廳** ⇒ 那段渲染從沒跑過。
+  程式註解早就寫了：「mesh 的視覺貢獻未證實（材質 _Color alpha=0＋頂點色負值，
+  實際渲染可能極淡/不可見）」。⇒ **不是缺口，不用補。**
+- **22 廳的 Quad/LensDirt 是真缺口**：那些材質 `_Color.a = 1.0`、blend One/Zero
+  （不透明），是 `FX_TEX_*_light` / `FX_TEX_Lobby_Lensdirt_1` 這類**螢幕光暈貼圖**。
+  我們的渲染器沒有一般的大廳 mesh 路徑 ⇒ 那 22 廳少一層光暈。
 - **22 廳有活躍 extra mesh**（35 個 GO）：Quad_1/2（akane/eimi/karin/sumire/shiroko）、
   LensDirt_01/02（shun×4/shiroko/sumire/akane）、Cloud/WindowFX/Yuzu_bg/Wakamo_Scene…。
   我們的渲染器**沒有一般的大廳 mesh 路徑**（只有除錯用 `__dbgMesh`）。
@@ -72,3 +80,13 @@ metadata:
 ## 相關
 
 [[ba-ca-uv-space-bug]]、[[ba-dynamic-scene-phase-matching]]、[[ba-workorder11-outcomes]]
+
+## 白天補做的落地（Player `c751b2b`）
+
+- **no-texture 13 顆拆成兩類**：2 顆是 HDR 白閃（`FX_MAT_Camera_Flash_3500`，
+  `_MainTex` path=0、`_Color`=2.008、Additive_0、One/Zero）→ Unity 語意是
+  「取樣預設白貼圖」不是不畫，已修（`'__white'` → `Texture.WHITE`）；
+  11 顆是 **`MXDefaultMaterial`**（URP 預設材質，texs 全空）＝佔位用，丟棄正確。
+  放行條件＝「認得出 DSFX 家族」，A/B 閘 `?notex=off`。census 13 → 11。
+- **uPanini resize 落後一拍**已修（resize handler 補 `applyPostGrade`）。
+- `tests/color_golden_test.mjs` 已併進 repo（`npm run color:golden`）。
