@@ -616,15 +616,22 @@ async function prepareHdrLights(obj, atlasUrl) {
     for (let i = 0, j = 0; i < p.u8.length; i += 4, j += 4) {
       const a = p.u8[i+3] / 255;
       let r = p.u8[i] / 255, g = p.u8[i+1] / 255, b = p.u8[i+2] / 255;
-      if (pmaBake) {
-        r = GAMMA_TO_LINEAR(r); g = GAMMA_TO_LINEAR(g); b = GAMMA_TO_LINEAR(b);   // m=1：無預乘
+      if (noPma) {
+        r = GAMMA_TO_LINEAR(r); g = GAMMA_TO_LINEAR(g); b = GAMMA_TO_LINEAR(b);   // m=1/2：無預乘
       } else {
         // 兩族統一：線性域預乘 = G2L(rgb)×a（十一輪更正，見函式頭註）
         r = GAMMA_TO_LINEAR(r) * a; g = GAMMA_TO_LINEAR(g) * a; b = GAMMA_TO_LINEAR(b) * a;
       }
       out[j] = toHalf(r); out[j+1] = toHalf(g); out[j+2] = toHalf(b); out[j+3] = toHalf(a);
     }
-    const src = new BufferImageSource({ resource: out, width: p.w, height: p.h, format: 'rgba16float', alphaMode: 'premultiplied-alpha' });
+    // pmaBake=2：**對照遊戲 shader 的組合**——貼圖給「未預乘的線性值」，
+    // 由 spine 的 `_STRAIGHT_ALPHA_INPUT` 在 fragment 內自己乘 tex.a
+    // （frag.rgb = tex.rgb × tex.a × v.rgb）。pmaBake=1 只拿掉預乘卻仍宣告
+    // premultiplied → shader 不再乘 → 整張過亮（實測全圖 mean 224.7 vs 遊戲 210.0）。
+    const BAKE2 = /(?:[&?#])pmaBake=2/.test(location.hash + location.search);
+    const noPma = pmaBake || BAKE2;
+    const src = new BufferImageSource({ resource: out, width: p.w, height: p.h, format: 'rgba16float',
+      alphaMode: BAKE2 ? 'straight-alpha' : 'premultiplied-alpha' });
     try { src.style.addressModeU = 'clamp-to-edge'; src.style.addressModeV = 'clamp-to-edge'; } catch {}
     page.setTexture(SpineTexture.from(src));   // 官方 API：page.texture＋全 region.texture 一次更新
     n++;
