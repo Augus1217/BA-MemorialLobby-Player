@@ -1,4 +1,5 @@
 # Memory Index
+- [**兩個 Spine shader 家族**](ba-two-spine-shader-families.md) — 夜班 13 頭號發現：官方 `Spine/Skeleton`（418 頁，頂點色做 `rgb/a`＋GammaToLinear 多項式）＋ Yostar 自訂 `MX Standard`（258 頁，**頂點色直通**）；**98 廳走 MX ⇒ 我們多套一次 gamma（×0.43/通道）**，使用者三廳不受影響；另定案：PMA-Additive 是 dead code、遊戲忽略 darkColor、`m_ValidKeywords` 不是 `m_ShaderKeywords`
 - [**從資料推規格，不要用量測找答案**](ba-spec-from-data-not-measurement.md) — **本專案最重要的一條方法論**：大廳是隨機動態系統，輸出比輸出＝比較兩個不同抽樣，訊號小於變異；**一天內同一個結構騙我四次**（11% 尺度／boke／CA uv／光效 50 倍）；真正解決問題的全來自資料（additive blend 讀 `blendModeMaterials` **30 秒**定案，A/B 測半天沒結論）；判準＝殘差低於 oracle 雜訊底層就該停
 - [2026-10-31 大輪狀態](ba-session-20261031-state.md) — **狀態快照**：9 家族全接＋14 bug 修完＋發佈鏈自動化＋bundle 依賴圖；**Qoder WIP 已審查並全部落地（安全硬化／GPL／electron 45）**；**release v2026.1031.0 已驗 PASS**；**夜班 10（16 題、464 行）已派出**
 - [工單 10 定稿範圍](ba-workorder10-scope.md) — **16 題、12 小時**（初版被使用者兩輪打回：先否決「影片主導」，再說「量還是客氣」）；T1 突破口＝`lobby_transforms.json` 每廳有 `pos[0,-962]`＋`scale 100`（962 正是寫死的 cameraTargetY）；含派工提示詞
@@ -28,5 +29,5 @@
 - [工單 12 範圍與演進](ba-workorder12-scope.md) — 三次改寫（派夜班→淺探→「太客氣」）→ **424 行、12 題、12–13h**；淺探 25 分鐘推翻 4 個核心假設；含 T10 前置普查（**25 廳有我們沒畫的全螢幕 mesh**）與 §5.5 水面缺口（`waterMesh` 277 廳全 null）＋硬閘門
 - [夜班速度是預估的 4–5 倍](ba-nightshift-velocity.md) — 工單 12 階段 A 估 5–6h 實際 1h07m；使用者兩次說「太客氣」→ **寫工單要多派**，用「不能砍清單」控制風險而不是壓縮題數
 - [是否達成「看不出差異」＋最大卡點](ba-fidelity-verdict-and-bottleneck.md) — 使用者問「達成目標了嗎」→ **誠實答案＝沒有**（只有 Hanako idle 1920×1046 這切片很接近）；**卡點不是真值形狀，是「一直用輸出量測回答只有原始碼能回答的問題」**；使用者點破「凡測量必有誤差，像無頭蒼蠅」→ 正確路線＝**不要驗輸出、要驗實作**
-- [工單 13：禁止量測的實作審計](ba-workorder13-impl-audit.md) — **與前 12 班相反：§0 第一條禁止量測**；核心＝把遊戲 shader 原始碼翻成《Spine 渲染規格書》再逐行照鏡子（`conformance_table`，不准寫「大致相同」）；20 題／459 行／7 階段；使用者要求「難度至少 3 倍」並授權「把 Bundle、APK 每份資料轉成白話文」；最有價值副產品＝`unused_fields.json`（挖了沒用的欄位）與 `NO_MORE_CHASING.md`
+- [工單 13：禁止量測的實作審計](ba-workorder13-impl-audit.md) — **與前 12 班相反：§0 第一條禁止量測**；核心＝把遊戲 shader 原始碼翻成《Spine 渲染規格書》再逐行照鏡子（`conformance_table`，不准寫「大致相同」）；**27 題／614 行／10 階段、不設時間上限**（使用者兩次加碼：「難度至少 3 倍」→「不限制他的時間，累死他」）；追加的**階段 H＝動畫狀態機／Timeline／intro／互動**（肉眼一定看得出來卻從沒驗過）與**階段 I＝管線自審**（驗證我們自己的 dumper，否則整份規格書建在沙上）；三個核心產物：spine_render_spec＋conformance_table＋dumper_audit
 - [工單 12 結論](ba-workorder12-outcomes.md) — **顏色幾乎全對**（白天「多 17% 暗像素」是相位假象）；貼圖/mipmap/PMA/邊緣/post 全部 parity；**全庫零 Bloom 零 Tonemapping**；**water 結案（材質 alpha 0＝畫空氣，不是缺口）**；19 廳 extra mesh 是真缺口但無真值可驗；**zTest 重校：252/379 跨越角色平面，但使用者三廳只有 5 顆**（hanako 3／kayoko 0／yuuka 2）⇒ 不值得為此改 spawn/tick；no-texture 13 顆已拆解（2 顆 HDR 白閃已修、11 顆 MXDefaultMaterial 正確丟棄）；uPanini resize 落後已修（Player c751b2b）
