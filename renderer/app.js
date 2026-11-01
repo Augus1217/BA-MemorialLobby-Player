@@ -461,32 +461,103 @@ const GAMMA_TO_LINEAR = (x) => x <= 0.04045 ? x/12.92 : Math.pow((x+0.055)/1.055
 // alpha 原樣，fold 後乘數＝G2L(r)×a，與遊戲逐項相等（白頂點色兩者同為 a，基線不受影響）。
 // 精度：8-bit unorm 屬性，G2L 後為線性域量化（暗色 tint 階梯略粗）；clamp 防爆位。
 // 十輪裁定：plain 模式（LGG 組廳）＝gamma 語義，頂點色走原始邏輯（VC_G2L_ACTIVE=false）。
+// 工單14 F1（C3）：G2L 分流下推到「頁」粒度——official 頁（418）做 G2L；MX 頁（268）直通
+// 零轉換（spec/spine_render_spec.md §C.1/§C.2；編譯 ESSL 對照：official 三項式 vs
+// mx_standard `vs_COLOR0 = in_COLOR0`；U1 反組譯 0x2E75DBC 證實 CPU 端無色彩補償）。
+// 頁家族表 data/spine_page_family.json（13 班 census 生成）；受影響 98 廳＝97 MX-only＋fuuka 混用。
 let VC_G2L_ACTIVE = false;   // loadLobby 依 RENDER_MODE 更新（模組載入期先關）
+const PAGE_FAMILY_CACHE = {};   // lobby -> { pages, default_family, mixed, screen_material }
+let PAGE_FAMILY_LOAD = null;
+function loadPageFamily() {   // 工單14 F1：惰性載入（同 loadMatFamily 模式）
+  if (!PAGE_FAMILY_LOAD) {
+    PAGE_FAMILY_LOAD = fetch(assetUrl('assets/data/spine_page_family.json'))
+      .then((r) => r.json())
+      .then((t) => { Object.assign(PAGE_FAMILY_CACHE, t.lobbies || {}); log('[c3] 頁家族載入：' + Object.keys(PAGE_FAMILY_CACHE).length + ' 廳'); return t; })
+      .catch((e) => { log('[c3] 頁家族載入失敗（全退 official/G2L 保守）: ' + (e?.message || e)); return null; });
+  }
+  return PAGE_FAMILY_LOAD;
+}
+const _pageFamLogOnce = new Set();
+// slot→頁家族＋blend 覆蓋（C3 頂點色分流、C9 頁材質乘法、C10 screen 退 normal）。
+// 回傳 { fam, blendMode }；fam=null＝查不到（保守＝official 語義：G2L）。
+// 呼叫點＝BatchableSpineSlot.setData patch（SpinePipe.js:124-129 逐 slot 打包處）。
+function pageConformanceOverride(spineObj, cacheData, blendMode) {
+  let fam = null;
+  let tbl = null;
+  try {
+    tbl = (spineObj && spineObj.__baLobby) ? PAGE_FAMILY_CACHE[spineObj.__baLobby] : null;
+    if (cacheData.__baFam !== undefined) {
+      fam = cacheData.__baFam;   // per-attachment memo（attachment→region→page 恆定）
+    } else {
+      let pageName = null;
+      const dash = String(cacheData.id).indexOf('-');
+      const slot = spineObj?.skeleton?.slots?.[+String(cacheData.id).slice(0, dash)];
+      pageName = slot?.attachment?.region?.page?.name || null;   // 工單14 F1 指定路徑
+      if (tbl && pageName && tbl.pages[pageName]) fam = tbl.pages[pageName];
+      else if (tbl) {
+        fam = tbl.default_family;   // 拿不到頁名 → 廳唯一家族；混用廳 default=official（保守）
+        if (tbl.mixed && pageName == null && !_pageFamLogOnce.has(spineObj.__baLobby)) {
+          _pageFamLogOnce.add(spineObj.__baLobby);
+          log(`[c3] ${spineObj.__baLobby}: 混用廳 slot 頁名拿不到（${cacheData.id}）→ 退 official/G2L（保守）`);
+        }
+      }
+      cacheData.__baFam = fam;
+    }
+  } catch { fam = null; }
+  let bm = blendMode;
+  if (fam === 'multiply') bm = 'multiply';                                  // C9：頁材質優先
+  else if (bm === 'screen' && tbl && !tbl.screen_material) bm = 'normal';   // C10：全庫僅 ch0166 有 screen 材質
+  return { fam, blendMode: bm };
+}
+// 頂點色打包核心（工單14 抽出供單元測試；getter 與測試共用同一實作）。
+// pageFam：'official'|'multiply'|null → G2L；'mx' → 直通。vcG2lActive=false → plain 原始邏輯。
+function packSpineSlotColor(slotColor, parentColor, parentAlpha, pageFam, vcG2lActive) {
+  const mixedA = (slotColor.a * parentAlpha) * 255;
+  let r = slotColor.r, g = slotColor.g, b = slotColor.b;
+  if (vcG2lActive) {
+    if (pageFam === 'mx') {
+      // 工單14 F1（C3）：MX 頁直通——gamma 值直接進線性合成（遊戲 MX shader 零轉換語義）。
+      // 打包風格與 official 分支同款（round＋clamp），僅不套 GAMMA_TO_LINEAR。
+      if (parentColor !== 0xFFFFFF) {
+        r *= (parentColor & 0xFF) / 255;
+        g *= ((parentColor >> 8) & 0xFF) / 255;
+        b *= ((parentColor >> 16) & 0xFF) / 255;
+      }
+      const R = Math.min(255, Math.max(0, Math.round(Math.max(r, 0) * 255)));
+      const G = Math.min(255, Math.max(0, Math.round(Math.max(g, 0) * 255)));
+      const B = Math.min(255, Math.max(0, Math.round(Math.max(b, 0) * 255)));
+      return ((mixedA << 24) | (B << 16) | (G << 8) | R);
+    }
+    // official / multiply / 未知（保守）：G2L（既有行為，§C.1/§C.3）
+    if (parentColor !== 0xFFFFFF) {   // 容器 tint 併入 straight 域（ABGR 低 Byte=R，同原實作）
+      r *= (parentColor & 0xFF) / 255;
+      g *= ((parentColor >> 8) & 0xFF) / 255;
+      b *= ((parentColor >> 16) & 0xFF) / 255;
+    }
+    const R = Math.min(255, Math.max(0, Math.round(GAMMA_TO_LINEAR(Math.max(r, 0)) * 255)));
+    const G = Math.min(255, Math.max(0, Math.round(GAMMA_TO_LINEAR(Math.max(g, 0)) * 255)));
+    const B = Math.min(255, Math.max(0, Math.round(GAMMA_TO_LINEAR(Math.max(b, 0)) * 255)));
+    return ((mixedA << 24) | (B << 16) | (G << 8) | R);
+  }
+  // 原始邏輯（plain 語義：gamma 域直乘，pixi fold 補 ×a）
+  if (parentColor !== 0xFFFFFF) {
+    const pr = parentColor & 0xFF, pg = (parentColor >> 8) & 0xFF, pb = (parentColor >> 16) & 0xFF;
+    return ((mixedA << 24) | (((slotColor.b * pb) | 0) << 16) | (((slotColor.g * pg) | 0) << 8) | ((slotColor.r * pr) | 0));
+  }
+  return ((mixedA << 24) | ((slotColor.b * 255) << 16) | ((slotColor.g * 255) << 8) | (slotColor.r * 255));
+}
 if (HDR_MODE && !/(?:^|[?&])vcg2l=0/.test(location.hash + location.search) && !(globalThis.__BA_TEST_DISABLE_VCG2L)) {
+  // blend/頁家族 patch（工單14 F2/F3）：setData 是 SpinePipe 逐 slot 打包點（SpinePipe.js:129），
+  // blendMode 參數來自 spineBlendModeMap[slot.data.blendMode]（SpinePipe.js:124）。
+  const _origSetData = BatchableSpineSlot.prototype.setData;
+  BatchableSpineSlot.prototype.setData = function (renderable, cacheData, blendMode, roundPixels) {
+    const ov = pageConformanceOverride(renderable, cacheData, blendMode);
+    this._baPageFam = ov.fam;   // color getter 的 C3 分流依據
+    return _origSetData.call(this, renderable, cacheData, ov.blendMode, roundPixels);
+  };
   Object.defineProperty(BatchableSpineSlot.prototype, 'color', {
     get() {
-      const slotColor = this.data.color;
-      const parentColor = this.renderable.groupColor;
-      const parentAlpha = this.renderable.groupAlpha;
-      const mixedA = (slotColor.a * parentAlpha) * 255;
-      let r = slotColor.r, g = slotColor.g, b = slotColor.b;
-      if (VC_G2L_ACTIVE) {
-        if (parentColor !== 0xFFFFFF) {   // 容器 tint 併入 straight 域（ABGR 低 Byte=R，同原實作）
-          r *= (parentColor & 0xFF) / 255;
-          g *= ((parentColor >> 8) & 0xFF) / 255;
-          b *= ((parentColor >> 16) & 0xFF) / 255;
-        }
-        const R = Math.min(255, Math.max(0, Math.round(GAMMA_TO_LINEAR(Math.max(r, 0)) * 255)));
-        const G = Math.min(255, Math.max(0, Math.round(GAMMA_TO_LINEAR(Math.max(g, 0)) * 255)));
-        const B = Math.min(255, Math.max(0, Math.round(GAMMA_TO_LINEAR(Math.max(b, 0)) * 255)));
-        return ((mixedA << 24) | (B << 16) | (G << 8) | R);
-      }
-      // 原始邏輯（plain 語義：gamma 域直乘，pixi fold 補 ×a）
-      if (parentColor !== 0xFFFFFF) {
-        const pr = parentColor & 0xFF, pg = (parentColor >> 8) & 0xFF, pb = (parentColor >> 16) & 0xFF;
-        return ((mixedA << 24) | (((slotColor.b * pb) | 0) << 16) | (((slotColor.g * pg) | 0) << 8) | ((slotColor.r * pr) | 0));
-      }
-      return ((mixedA << 24) | ((slotColor.b * 255) << 16) | ((slotColor.g * 255) << 8) | (slotColor.r * 255));
+      return packSpineSlotColor(this.data.color, this.renderable.groupColor, this.renderable.groupAlpha, this._baPageFam, VC_G2L_ACTIVE);
     },
   });
 }
@@ -1960,6 +2031,7 @@ async function playExtraSkeleton(skelName, clips, vis) {
       const atlasUrl = assetUrl(`${base}${skRaw}.atlas`);
       await Assets.load(atlasUrl);
       obj = Spine.from({ skeleton: skelUrl, atlas: atlasUrl });
+      obj.__baLobby = currentLobby;   // 工單14 F1/F2/F3：頁家族查表
       fixAdditiveSlots(obj);
       try { await prepareHdrLights(obj, atlasUrl); } catch (e) { log('[hdr] prepare 失敗: ' + (e?.message || e)); }
       obj.skelName = skelNorm(skRaw);
@@ -7672,6 +7744,7 @@ async function loadScene(entry) {
       await Assets.load(skel);
       await Assets.load(atlas);
       const obj = Spine.from({ skeleton: skel, atlas });
+      obj.__baLobby = currentLobby;   // 工單14 F1/F2/F3：頁家族查表（fuuka Scene 等場景 spine 也分流）
       fixAdditiveSlots(obj);
       try { await prepareHdrLights(obj, atlas); } catch (e) { log('[hdr] prepare 失敗: ' + (e?.message || e)); }
       obj.skelName = (res.skel.startsWith('./') ? res.skel.slice(2) : res.skel).replace(/\.(skel|json)$/i, '').toLowerCase();
@@ -8005,7 +8078,7 @@ async function loadLobby(name) {
   // plain（gamma 合成＝viewer 語義）；其餘（T1/T2 無 LGG）→ v2（線性合成）。
   // 用戶裁定錨點：T3→plain；Hanako/CH0070→v2；CH0230/CH0284→plain。
   // URL mode=v2|plain 可強制覆寫（舊全庫 v2 行為＝mode=v2）。
-  await Promise.all([loadLightTier(), loadModeOverride()]);
+  await Promise.all([loadLightTier(), loadModeOverride(), loadPageFamily()]);   // 工單14 F1：頁家族表（C3 分流用）
   RENDER_MODE = (() => {
     if (RENDER_MODE_URL && RENDER_MODE_URL !== 'auto') return RENDER_MODE_URL;
     const k = String(name).toLowerCase();
@@ -8124,6 +8197,7 @@ async function loadLobby(name) {
     await Promise.all(charAssets.map(a => Assets.load(a)));
     if (!alive()) return;   // 被超車：不可再建 spine，否則蓋掉新大廳
     spine = Spine.from({ skeleton: charAssets[0], atlas: charAssets[1] });
+    spine.__baLobby = name;   // 工單14 F1/F2/F3：頁家族查表依據（pageConformanceOverride）
     fixAdditiveSlots(spine);
     // hdr 烘焙必須在 addChild/開播前完成（先好再播）：異步跑到一半會讓光槽逐槽換貼圖，
     // 開場出現「怪怪的→閃一下」。頁面解碼有快取，整體遞增延遲 <0.5s。
