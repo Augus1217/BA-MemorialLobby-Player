@@ -11816,6 +11816,15 @@ function initLobbyParticles(lobbyKey) {
     noEmit: !!s.noEmit, actWin: s.actWin || null, wasInWin: !!s.wasInWin,
     bursts: (s.burstState || []).map((b) => ({ t: b.t, cycles: b.cycles, repeat: b.repeat,
       prob: b.probability, next: b.next, firedCount: b.firedCount, firedLoop: b.firedLoop })),
+    // 前 4 顆粒子的「畫面上實際大小/位置/透明度」——用來回答「有沒有生、生了多大」，
+    // 光看 live 顆數看不出「活著但只有 2px」這種。
+    sample: (s.parts || []).slice(0, 4).map((p) => ({
+      x: Math.round(p.x), y: Math.round(p.y),
+      baseSize: +(p.baseSize ?? 0).toFixed(2), sizeY: +(p.sizeY ?? 0).toFixed(2),
+      draw: +(p.sp?.width ?? 0).toFixed(1),        // 畫面上實際寬（px，已乘 charScale）
+      alpha: +(p.sp?.alpha ?? 0).toFixed(3), age: +(p.age || 0).toFixed(2),
+    })),
+    tex: s.texName || null, sizeMul: s._sizeMul ?? null,
   }));
   // 全庫普查（探針用）：對每個廳的每個系統跑**同一套** particleGate，回報
   // 「會畫 / 不畫的原因」。不依賴 spine 素材，所以能在任何一廳載入後掃全庫。
