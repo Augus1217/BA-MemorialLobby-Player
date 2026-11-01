@@ -1,0 +1,74 @@
+---
+name: ba-workorder12-outcomes
+description: 工單 12（2026-11-01，約 2 小時）——**白天的「多 17% 暗像素」是相位假象**；
+  貼圖/mipmap/PMA/邊緣/post 全部逐值 parity；全庫**零 Bloom／零 Tonemapping**；
+  唯一硬殘差＝樹叢最暗 texel（80–95 bin，遊戲恆 0.0% vs 我們 1.7–5.9%，根因 UNRESOLVED）；
+  另找到 **Hanako 的 water mesh（全庫唯一）與 22 廳 extra mesh 未渲染**
+metadata:
+  node_type: memory
+  type: project
+---
+
+## 一句話
+
+**顏色其實幾乎全對。** 白天量到的「我們比遊戲飽和 / 多 17% 暗像素」是**相位錯位**造成的
+假象；扣掉之後只剩樹叢最暗一層 texel 的 10–15 luma 殘差，根因未解。
+反倒是**完整性**挖到真缺口：Hanako 的水面、22 廳的額外 mesh，我們完全沒畫。
+
+## 已排除（每一項都有實驗，別再查）
+
+| 假設 | 結果 |
+|---|---|
+| VP9 壓縮 | 同參數重編碼 +59.1%→+59.0% |
+| Panini 幾何 | 公式＋C# 參數逐行全等；亞像素實測 0.05–0.20px 符合預測 |
+| 全域色彩分級 | 平塗色塊 Δ≤8.7 |
+| Glow 沒畫 | intro 閃白 quad |
+| **mipmap／取樣鏈** | 遊戲 `m_MipCount=1`（無 mip）、bilinear、aniso1、straight alpha；ETC2 解碼與我們 PNG **逐 texel 全等** |
+| sRGB vs 線性過濾 | 80–95 差 ≤0.1pt |
+| **CA uv 空間 bug** | **夜班自己撤回**（見 [[ba-ca-uv-space-bug]]） |
+| 粒子造成暗像素 | 隱藏後逐值吻合 33.4% vs 33.4% |
+| post 鏈 | Hanako 無 c/s/g/l/gm/cf ⇒ 恆等 |
+
+## 全庫後處理普查（277 廳，重要）
+
+- **Bloom 元件：0 廳。Tonemapping：0 廳。** ⇒ `lobby_post_config.json` 的 bloom int 0.5
+  **不來自任何 lobby Volume**，app 預設關 bloom 的影響是 0。
+- 會改像素的 override 只有 **15 條，全部在 `_C`（intro）profile**（ako/koharu CF×2.0、
+  ch0317 contrast 68、ch0325 hueShift−86、ch0347 sat 10、其餘 10 廳 CF 色偏）。
+- **idle 基礎 profile：除 postExposure（= cfg.e，2^5.5=45.25）外全庫零色彩操作。**
+  ⇒ Hanako 的 idle 結論可外推全庫。
+- 三廳：hanako/kayoko ＝ CA＋LGG(gain 恆等)＋Panini＋DoF(inactive)，`_D`＝DoF active；
+  **yuuka 只有 CA**。
+
+## 未爆彈（只列不修，`data/bombs.json`）
+
+| 炸彈 | 顆 | 最壞誤差 |
+|---|---|---|
+| zTest 逐深度 vs 二元前後 | 379 | proxy 粗估 **200 顆 >10%** ⇒ 建議實作逐粒子深度 |
+| sortingFudge 當 0 | 841（114 廳） | 同廳重疊系統疊序錯；**風險對 1,360 對**（proxy 偏寬） |
+| anchorRoll 符號 | 95 | 非對稱貼圖自轉反向 |
+| sortMode 非 None | 49 | 加法混合下無感 |
+| Matcap／Distort／Step／Mask | 50／112／75／72 | 中 |
+| trail | 17 | ch0172 |
+| 無貼圖丟棄 | 13 | 若貼圖存在＝整顆沒畫（**UNRESOLVED**） |
+
+**多畫普查（T11）：0 嫌疑**——我們畫的每顆都有 emission 證據。
+
+## 完整性缺口（最有價值的發現）
+
+- **`hanako_home` 的 `water` mesh：全 277 廳唯一，GO active=True、MeshRenderer enabled，
+  我們沒畫。** 位置在 `All_Layer/FX_Hanako/water`（骨架腳邊，scale 1.79）。
+  mesh/材質的 cab→bundle 映射不可信 ⇒ authored uv/參數 UNRESOLVED。
+- **22 廳有活躍 extra mesh**（35 個 GO）：Quad_1/2（akane/eimi/karin/sumire/shiroko）、
+  LensDirt_01/02（shun×4/shiroko/sumire/akane）、Cloud/WindowFX/Yuzu_bg/Wakamo_Scene…。
+  我們的渲染器**沒有一般的大廳 mesh 路徑**（只有除錯用 `__dbgMesh`）。
+- 其餘 SpriteRenderer 283 個＝Glow(intro)268＋15 個 **GO active=False**（遊戲 idle 也不畫）＝無漏。
+
+## T12 golden test（已交付，`tests/color_golden_test.mjs`）
+
+7 個平塗色塊 ±12 ＋ 樹叢 dark<40%。**三種情況都驗過**：
+現行 PASS／`--demo-fail` FAIL 8 項／CA×3 真截圖 FAIL 2 項。
+
+## 相關
+
+[[ba-ca-uv-space-bug]]、[[ba-dynamic-scene-phase-matching]]、[[ba-workorder11-outcomes]]

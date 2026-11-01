@@ -21,6 +21,9 @@
 - [發射率／activation 窗的靜默缺口](ba-emission-and-activation-gaps.md) — **87 顆（44 廳）從未發射**（`emissionRateOf` 讀錯欄位）＋prewarm 吞掉第一輪 burst＋貼圖重名後綴＋**activation 窗只涵蓋 175/277 廳，漏 37 顆 intro**；覆蓋率 99.63%
 - [遊戲大廳錄影：第一個粒子真值](ba-ground-truth-first-clip.md) — Hanako 1920×1046 30s；~~大 1.11×~~ **已作廢（量測方法不可重跑）**，可重跑的眼球法量出舊版只大 1.02%、色調幾乎一致；**intro 期量到 1.35× 是陷阱**；**時間變異圖法（up=p95−p50）分離特效層：平均亮度對、但 boke 區動態量 2–4×**；對拍工具 `lobby_gt_capture_main.js`＋`gt_std_compare.py`；**工單 10 改版後影片降級為驗收夾具（階段 B 的 T9），階段 A 純資料／native**
 - [APK boot 相機真值](ba-apk-boot-camera-truth.md) — 拆 XAPK 拿到大廳相機：**perspective vfov 10°／near 9／far 100**（大廳不改它）；**far=100 ⇒ D<100，與 charScale=vw/2800 反解的 D=120 矛盾**；挖到遊戲有 **UIManualScaleByAspect**（19.5:9 ×1.0 → 4:3 ×1.15，275/277 廳，native 0x3B6E044 有公式）→ 已實作並預設開啟，**可見寬 2800→3000**，眼球量測 **-0.15%**
-- [看圖的教訓：背景過飽和](ba-look-at-the-picture.md) — 使用者「你有親自看過圖嗎？」；**縮圖目測誤判 boke 太小（探針證明 114–194px 正確）**；並排放大後真差異＝**背景飽和度 +45~59%、角色臉幾乎完全相同**；bloom 預設關閉只補回 1/4，其餘疑為色彩分級
+- [看圖的教訓](ba-look-at-the-picture.md) — 使用者「你有親自看過圖嗎？」；**縮圖目測誤判 boke 太小（探針證明 114–194px 正確）**；~~背景過飽和 +45~59%~~ **已作廢（相位錯位）**；仍然成立：角色平塗 Δ≤6、bloom 只補 1/4
 - [動態場景必須相位匹配](ba-dynamic-scene-phase-matching.md) — **第三次同類坑**：單幀對比量到「我們多 17% 暗像素」整個是相位假象（boke 漂移讓樹叢 dark 在 10–20s 內變 ±10pt，遊戲自己 30 幀擺盪 0.3–26.4%）；正解＝逐圖層歸因
-- [CA 的 uv 空間 bug](ba-ca-uv-space-bug.md) — 夜班 T1 真兇：**CA 套在 postWrap 內容邊界，URP 套在螢幕空間**（Hanako 偏 +86,+96px）⇒ 樹叢 CA 位移只有遊戲 1/2.9；貼圖鏈 bit-identical、邊緣密度 parity 都已排除
+- [CA uv 空間 bug ⚠️已撤回](ba-ca-uv-space-bug.md) — **夜班自己撤回了**：實測 `gUOutputFrame` 就是畫布 ⇒ uv＝螢幕相對，**CA 沒有 bug**；真殘差＝樹叢最暗 texel（80–95 bin）根因 UNRESOLVED；教訓＝**讀程式碼≠讀執行期值**；**修法＝取樣中心改螢幕中心，待 T12 後動**
+- [工單 12 範圍與演進](ba-workorder12-scope.md) — 三次改寫（派夜班→淺探→「太客氣」）→ **424 行、12 題、12–13h**；淺探 25 分鐘推翻 4 個核心假設；含 T10 前置普查（**25 廳有我們沒畫的全螢幕 mesh**）與 §5.5 水面缺口（`waterMesh` 277 廳全 null）＋硬閘門
+- [夜班速度是預估的 4–5 倍](ba-nightshift-velocity.md) — 工單 12 階段 A 估 5–6h 實際 1h07m；使用者兩次說「太客氣」→ **寫工單要多派**，用「不能砍清單」控制風險而不是壓縮題數
+- [工單 12 結論](ba-workorder12-outcomes.md) — **顏色幾乎全對**（白天「多 17% 暗像素」是相位假象）；貼圖/mipmap/PMA/邊緣/post 全部 parity；**全庫零 Bloom 零 Tonemapping**；真缺口＝**Hanako 的 water mesh（全庫唯一）＋22 廳 extra mesh 未渲染**；zTest 379 顆 proxy 估 200 顆 >10%
