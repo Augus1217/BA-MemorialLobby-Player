@@ -22,3 +22,5 @@
 - [遊戲大廳錄影：第一個粒子真值](ba-ground-truth-first-clip.md) — Hanako 1920×1046 30s；~~大 1.11×~~ **已作廢（量測方法不可重跑）**，可重跑的眼球法量出舊版只大 1.02%、色調幾乎一致；**intro 期量到 1.35× 是陷阱**；**時間變異圖法（up=p95−p50）分離特效層：平均亮度對、但 boke 區動態量 2–4×**；對拍工具 `lobby_gt_capture_main.js`＋`gt_std_compare.py`；**工單 10 改版後影片降級為驗收夾具（階段 B 的 T9），階段 A 純資料／native**
 - [APK boot 相機真值](ba-apk-boot-camera-truth.md) — 拆 XAPK 拿到大廳相機：**perspective vfov 10°／near 9／far 100**（大廳不改它）；**far=100 ⇒ D<100，與 charScale=vw/2800 反解的 D=120 矛盾**；挖到遊戲有 **UIManualScaleByAspect**（19.5:9 ×1.0 → 4:3 ×1.15，275/277 廳，native 0x3B6E044 有公式）→ 已實作並預設開啟，**可見寬 2800→3000**，眼球量測 **-0.15%**
 - [看圖的教訓：背景過飽和](ba-look-at-the-picture.md) — 使用者「你有親自看過圖嗎？」；**縮圖目測誤判 boke 太小（探針證明 114–194px 正確）**；並排放大後真差異＝**背景飽和度 +45~59%、角色臉幾乎完全相同**；bloom 預設關閉只補回 1/4，其餘疑為色彩分級
+- [動態場景必須相位匹配](ba-dynamic-scene-phase-matching.md) — **第三次同類坑**：單幀對比量到「我們多 17% 暗像素」整個是相位假象（boke 漂移讓樹叢 dark 在 10–20s 內變 ±10pt，遊戲自己 30 幀擺盪 0.3–26.4%）；正解＝逐圖層歸因
+- [CA 的 uv 空間 bug](ba-ca-uv-space-bug.md) — 夜班 T1 真兇：**CA 套在 postWrap 內容邊界，URP 套在螢幕空間**（Hanako 偏 +86,+96px）⇒ 樹叢 CA 位移只有遊戲 1/2.9；貼圖鏈 bit-identical、邊緣密度 parity 都已排除
