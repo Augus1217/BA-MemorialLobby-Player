@@ -226,3 +226,14 @@ LensDirt 8×8）＋各廳自訂 mesh。材質 `_Color.a = 1.0`、貼圖是 `FX_T
 背景槽（不透明、需預乘）與光效槽（半透明、預乘會壓暗）。要同時滿足得拆成兩張
 2048² rgba16float 貼圖（≈32MB/頁），是記憶體 Trade-off，而目前總量只差 2/255。
 下一址＝先量「半透明 texel 佔該頁比例」，<2% 就不值得做。
+
+> ⚠️ 更正上一節的「差 50 倍」：那是**兩個路徑對半透明 texel 處理不同**造成的局部差距，
+> **不是「光效沒渲染」**。用小時段單一數字下的結論太急——真正的判準是上表的總量欄，
+> 而 base 在總量上最接近遊戲。`pmaBake=2`（不預乘＋straight）保留為 A/B 旗標（`d7b98ff`）。
+
+## 交付與提交（Player）
+
+- `c751b2b` no-texture 白貼圖 fallback ＋ uPanini resize 修正 ＋ golden test 併入 repo
+- `d7b98ff` pmaBake=2 對照旗標（證實現行預乘才是對的）
+- 測試總數 **18 份**（新增 `particle_notex_test.mjs` 11 斷言，含端到端用真 gate 跑）
+- `npm run color:golden` 可跑 golden test

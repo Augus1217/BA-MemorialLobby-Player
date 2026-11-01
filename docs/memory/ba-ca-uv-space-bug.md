@@ -1,11 +1,12 @@
 ---
 name: ba-ca-uv-space-bug
-description: ⚠️ **此結論已被夜班 12 自己撤回**——CA 的 uv 空間**沒有**問題
-  （實測 gUOutputFrame=[0,0,1920,1046]＝畫布，uv 就是螢幕相對）。保留本檔是為了記錄
+description: ⚠️ **此結論已被夜班 12 自己撤回**——CA 的 uv 空間**沒有**問題 （實測
+  gUOutputFrame=[0,0,1920,1046]＝畫布，uv 就是螢幕相對）。保留本檔是為了記錄
   「曾經這樣主張、以及為什麼它是錯的」；真正的殘差是樹叢最暗 texel（80–95 bin），根因 UNRESOLVED
 metadata:
   node_type: memory
   type: project
+  originSessionId: sess_e85e5c0f-5d9d-4b06-a6b1-113677a61869
 ---
 
 ## 現況（2026-11-01 夜班 12 收尾後的定論）
@@ -57,7 +58,26 @@ metadata:
 看起來很有道理，但一行 `gUOutputFrame` 印出來就推翻了。
 ⇒ 任何「A 套在錯誤空間」的宣稱，**先印出那個空間的實際數值**再講。
 
+## 後續（2026-11-01 傍晚）：殘差已定位到 `prepareHdrLights`
+
+上面列的 (a)(b)(c) 三個候選**全部被實驗排除**，最後定位到**光效槽的烘焙政策**：
+
+| 設定 | 80–95 | 樹叢 luma | 全圖 mean |
+|---|---|---|---|
+| base（現行，整頁預乘） | 3.65% | **190.6** | **207.72** |
+| pmaBake=1（不預乘） | 0.00% | 194.5 | 224.74 |
+| pmaBake=2（不預乘＋straight） | 0.00% | 233.2 | 237.52 |
+| 遊戲 | 0.00% | 191.4 | 209.76 |
+
+⇒ **現行 base 在總量上最接近遊戲，預乘決策是對的**；殘差只剩「半透明 texel 被預乘壓暗」
+一小群。要修得把一頁拆成兩張 2048² rgba16float（≈32MB/頁），而總量只差 2/255 ⇒ 記帳不硬改。
+
+排除方法（全部可重跑）：VP9 位元率掃描 2000k→120k、同相位 2× BOX vs NEAREST 降採樣、
+暗像素連通塊形態分析（10 塊最大佔 52% ＝大面積非細邊 ⇒ 排除 AA/CA/濾波）、
+三種色域解碼模式。完整表在 [[ba-workorder12-outcomes]]。
+
 ## 相關
 
 [[ba-dynamic-scene-phase-matching]]（同一班的另一個量測陷阱）、
-[[ba-workorder12-outcomes]]（本班完整結論）
+[[ba-workorder12-outcomes]]（本班完整結論）、
+[[ba-fidelity-verdict-and-bottleneck]]（整體是否「看不出差異」的判決）

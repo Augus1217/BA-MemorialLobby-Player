@@ -49,3 +49,8 @@ metadata:
 
 [[ba-user-lobbies-scope]]、[[ba-ground-truth-first-clip]]、[[unity-material-particle-serialization-traps]]、
 [[ba-serialization-vs-runtime-adjudication]]
+
+## 2026-11-01 強化
+
+這條原則後來被推到更強的形式：**不只是「數值要有出處」，而是「不要用量測去找答案」**。
+見 [[ba-spec-from-data-not-measurement]]——那天同一個「輸出比輸出」的結構騙了我四次。
