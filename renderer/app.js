@@ -446,6 +446,9 @@ const fixAdditiveSlots = (obj) => {
 // blend 尊重 skel（additive=One/One、normal=OMISA）。因子 ×4.89 的 straight 頂點色
 // 詮釋已被實測否定（全屏飽和；實機 beam 細微），詳見 docs/game_shader_ref/README.md。
 const HDR_MODE = !/(?:^|&)hdr=0/.test(location.hash + location.search);
+// 工單14 F4（C11）：遊戲兩個 shader 家族的頂點輸入都沒有 dark 通道 ⇒ 遊戲完全忽略 darkColor
+// （conformance_table.md C11：7 廳 8 槽）。Spine.from 預設不開 darkTint；darkTint=on 保留 A/B 對照。
+const DARK_TINT_MODE = /(?:^|[?&])darkTint=on/.test(location.hash + location.search) ? undefined : false;
 
 // ---- 桌布模式（wallpaper.js worker 專用，#wallpaper=1&autostart=1）----
 // 無 HUD、無 TTS、ticker.maxFPS=fps、BGM 預設靜音；游標/暫停/fps 由 main 下發。
@@ -2030,7 +2033,7 @@ async function playExtraSkeleton(skelName, clips, vis) {
       // atlas 檔名與 skel 同名；png 由 atlas 文字列出（其上層載入會帶入）
       const atlasUrl = assetUrl(`${base}${skRaw}.atlas`);
       await Assets.load(atlasUrl);
-      obj = Spine.from({ skeleton: skelUrl, atlas: atlasUrl });
+      obj = Spine.from({ skeleton: skelUrl, atlas: atlasUrl, darkTint: DARK_TINT_MODE });
       obj.__baLobby = currentLobby;   // 工單14 F1/F2/F3：頁家族查表
       fixAdditiveSlots(obj);
       try { await prepareHdrLights(obj, atlasUrl); } catch (e) { log('[hdr] prepare 失敗: ' + (e?.message || e)); }
@@ -7743,7 +7746,7 @@ async function loadScene(entry) {
       const skel = assetUrl(base + res.skel), atlas = assetUrl(base + res.atlas);
       await Assets.load(skel);
       await Assets.load(atlas);
-      const obj = Spine.from({ skeleton: skel, atlas });
+      const obj = Spine.from({ skeleton: skel, atlas, darkTint: DARK_TINT_MODE });
       obj.__baLobby = currentLobby;   // 工單14 F1/F2/F3：頁家族查表（fuuka Scene 等場景 spine 也分流）
       fixAdditiveSlots(obj);
       try { await prepareHdrLights(obj, atlas); } catch (e) { log('[hdr] prepare 失敗: ' + (e?.message || e)); }
@@ -8196,7 +8199,7 @@ async function loadLobby(name) {
       : [];
     await Promise.all(charAssets.map(a => Assets.load(a)));
     if (!alive()) return;   // 被超車：不可再建 spine，否則蓋掉新大廳
-    spine = Spine.from({ skeleton: charAssets[0], atlas: charAssets[1] });
+    spine = Spine.from({ skeleton: charAssets[0], atlas: charAssets[1], darkTint: DARK_TINT_MODE });
     spine.__baLobby = name;   // 工單14 F1/F2/F3：頁家族查表依據（pageConformanceOverride）
     fixAdditiveSlots(spine);
     // hdr 烘焙必須在 addChild/開播前完成（先好再播）：異步跑到一半會讓光槽逐槽換貼圖，
