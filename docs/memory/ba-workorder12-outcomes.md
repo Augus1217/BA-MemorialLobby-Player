@@ -90,3 +90,44 @@ metadata:
   放行條件＝「認得出 DSFX 家族」，A/B 閘 `?notex=off`。census 13 → 11。
 - **uPanini resize 落後一拍**已修（resize handler 補 `applyPostGrade`）。
 - `tests/color_golden_test.mjs` 已併進 repo（`npm run color:golden`）。
+
+## 白天續做（2026-11-01 傍晚）——三件事的收尾
+
+### 1. Water：**結案，不是缺口**（四條獨立證據）
+
+| 證據 | 內容 |
+|---|---|
+| mesh | `FX_water_wave_1`：95 頂點／273 index、y=0 平面、20×18 單位 |
+| transform 鏈 | `Hanako_home`(scale 100) → All_Layer → FX_Hanako → water(scale 1.79, pos (1.12,-1.08)) → 換算後在 skeleton 空間是 **3580×3222**，位置 (112, 854) |
+| 材質 | `FX_TEX_Waterwave_01`：`_Color = (0.198,0.198,0.198, **alpha 0.0**)` |
+| shader | `DSFX/FX_Shader_AlphaBlend_Add_Distort_0`，我們的實作標 `colorAlpha: true`（`dsfx-shader.js:1138`）＋註解「輸出 rgb 已乘 alpha」＝premultiplied-over |
+
+⇒ alpha 0 ⇒ rgb 也 0 ⇒ **完全畫不出東西**。加上那道 3580×3222 的平面若可見絕不可能看不出來。
+**實作它等於畫空氣。** `waterMesh` 五個備份＋現行全空是正確狀態。
+
+（夜班卡在 cab→bundle 找不到 mesh：他們查 monoscripts/audio，其實在
+`spinelobbies-_mxcommon-_mxdependency-meshes` 與 `-materials`。）
+
+### 2. zTest 重校（把夜班的「200 顆 >10%」收斂）
+
+夜班的判準用 `axLen[2]` 但沒扣 `shape.enabled`。重算：
+
+**z 跨度 = 發射器形狀 z 直徑（2×axLen[2]，僅 shape 啟用）＋ |z 速度|×壽命**
+
+- near-plane 379 顆 → **252 顆跨越角色平面**（61 廳）
+- **使用者三廳只有 5 顆**：hanako 3／kayoko 0／yuuka 2
+- 前幾名廳都是別人的：ch0217(18)、kirara(13)、izumi(11)、ch0304(10)、airi(9)
+
+⇒ **逐粒子深度是「61 廳的問題，但你手上三廳只有 5 顆」。** 優先度應據此重排，
+不要為了 5 顆去改最熱的 spawn/tick 路徑（每顆粒子的 sprite 掛在 `sys.container`，
+要拆成前/後兩個容器得動 spawnParticle／tick／bone-follow）。
+資料：`~/BA-Agent-Output12/data/ztest_risk_recalibrated.json`
+
+### 3. 22 廳 extra mesh：範圍確定，但**不可驗證**，沒有硬做
+
+抽出 19 廳／31 個 GO。兩種：共用 quad mesh `10210`（Quad_1 scale 1827×3160 蓋滿畫面、
+LensDirt 8×8）＋各廳自訂 mesh。材質 `_Color.a = 1.0`、貼圖是 `FX_TEX_*_light`／
+`FX_TEX_Lobby_Lensdirt_1` 這類光暈。
+
+**沒實作的理由**：那 19 廳沒有任何真值（使用者只有 Hanako 的影片），做出來無法驗證，
+違反本專案的證據紀律。要做就得先取得其中一廳的遊戲畫面。
