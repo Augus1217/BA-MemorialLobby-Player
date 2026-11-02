@@ -19,6 +19,9 @@ metadata:
 | **APK 取證** | boot 相機真值（perspective vfov 10°/near 9/far 100）；發現 **UIManualScaleByAspect**（19.5:9 ×1.0→4:3 ×1.15）並實作；**可見寬 2800→3000**（眼球量測 −0.15%）。見 [[ba-apk-boot-camera-truth]] |
 | **工單 12 驗算** | 顏色幾乎全對；「多 17% 暗像素」是相位假象；全庫零 Bloom 零 Tonemapping；water 結案（alpha 0 非缺口）；zTest 重校（使用者三廳僅 5 顆）。見 [[ba-workorder12-outcomes]] |
 | **工單 13** | 27 題全交（<2 小時）：**兩個 Spine shader 家族**、6 項不一致（都不在你三廳）、dumper `m_ValidKeywords` bug。見 [[ba-workorder13-delivery]] |
+| **工單 14** | 6 項修正落 `night14`（F1–F5＋R1），22 測試綠；見 `~/BA-Agent-Output14/` |
+| **工單 15** | 23 題全交：獨立參考實作＋835,569 項值對照（14 項 float 噪聲）＋27/27 解析器 bounds；**收穫已落地成 Player 的 L3 迴歸閘**（`tests/spine_value_golden_test.mjs`＋`scripts/spine_ref/`＋`npm run verify:spine`）；golden 放 Assets `testdata/`。見 [[ba-workorder15-scope]] |
+| **physics inheritance 結案** | C# 原始碼證明是 root-motion 注入開關，70 廳根節點靜止 ⇒ **no-op 不需實作**。見 [[ba-physics-inheritance-factor-closed]] |
 | **notex 修正** | 無貼圖材質改用 Unity 預設白（2 顆真閃光救回、11 顆 MXDefaultMaterial 正確丟棄）；uPanini resize 落後修掉。Player c751b2b／d7b98ff |
 
 ## 方法論的轉向（最重要）

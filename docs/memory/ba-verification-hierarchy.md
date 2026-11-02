@@ -39,7 +39,7 @@ L3 的對照表（工單 15 T5）設計：
 | 層 | 風險 |
 |---|---|
 | **Spine runtime 本身** | 我們用 `spine-pixi-v8`（TS），遊戲用 `spine-unity 4.2`（C#）——兩套獨立實作 |
-| **physics 約束** | **29,639 條／70 廳**（13 班 T20 普查）。若我們不跑，那 70 廳的頭髮/裝飾物是**靜止的** |
+| **physics 約束** | **29,639 條／70 廳**（13 班 T20 普查）。**已澄清**：live 模式確實有跑 physics（autoUpdate=true→Physics.update）⇒「70 廳靜止」不成立；inheritance factor 已結案為 no-op（見 [[ba-physics-inheritance-factor-closed]]）。殘留＝跨時間軌跡等值性未證 |
 | **.skel 解析** | 3 廳解析失敗（ch9996/hare/juri） |
 | **動畫取樣** | 曲線插值、mix 權重——13 班只有規格，沒驗執行期 |
 | **數值精度** | ESSL 顯示遊戲用 mediump 取樣、highp 計算 |

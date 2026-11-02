@@ -31,5 +31,16 @@ metadata:
    檔只存在 Player repo、不會出貨」的大問題）；③派 agent 時在 prompt 裡禁止跑
    electron／UnityPy，避免搶 16GiB 機器的資源。
 
+4. **（2026-11-02 追加）對帳要再深一層：不只看「檔案在不在」，要看「檔案的內容支不支持那句話」。**
+   夜班 15 的報告寫「逐動畫 27/27 廳 byte-exact，證據＝`logs/anim_bounds_compare.json`」，
+   但那個檔案裡只有 **2 廳**（該腳本是最後才 dump JSON，18:37 的煙霧測試跑完就死了，
+   之後全跑 27 廳沒存檔）。**Why**：附了檔名會讓讀的人以為已對帳，比沒附更危險——
+   它把「沒證據」升級成「看起來有證據」。同班還有兩句更硬的錯：把
+   `physicsPositionInheritanceFactor` 的 221 個預設值算成「290 非預設」、
+   把一個方向寫反的結論同時寫進前半與後半。
+   **How to apply**：①報告裡每一句「N/N 通過」都要實際 `cat` 該檔數筆數；
+   ②要求附「回查指令」而不是只附檔名；③閘門類宣稱（「測試可用」）要自己跑一次看 exit code。
+   完整案例與模型歸因見 [[ba-nightshift-model-comparison]]。
+
 關聯：[[ba-serialization-vs-runtime-adjudication]]、[[unity-material-particle-serialization-traps]]、
-[[ba-heavy-scan-discipline]]。
+[[ba-heavy-scan-discipline]]、[[ba-nightshift-model-comparison]]。

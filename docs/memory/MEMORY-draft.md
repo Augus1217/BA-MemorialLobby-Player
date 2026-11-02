@@ -1,5 +1,7 @@
 # Memory Index
-- [**四級驗證層級**](ba-verification-hierarchy.md) — 輸出比輸出（L1，訊號<變異不可靠）→ 公式比公式（L2，工單13）→ **值比值（L3，獨立從 .skel 算 vs runtime 中間值）**→ 原始碼推導（L4，最強）；工單13 只到 L2，**六層未驗**其中 **physics 29,639 條/70 廳**（不跑=頭髮靜止）
+- [**四級驗證層級**](ba-verification-hierarchy.md) — 輸出比輸出（L1，訊號<變異不可靠）→ 公式比公式（L2，工單13）→ **值比值（L3，獨立從 .skel 算 vs runtime 中間值）**→ 原始碼推導（L4，最強）；工單13 只到 L2；physics 29,639 條/70 廳**已澄清有跑**，inheritance factor 已結案 no-op
+- [**physics inheritance factor 已結案**](ba-physics-inheritance-factor-closed.md) — 欄位語意是「GameObject 根節點 delta 注入 physics」**不是骨骼旋轉繼承**；70 廳 Timeline Animation Track 全空＋無 root motion ⇒ **no-op，不需實作**；工單 15 原判「68 廳不同」方向錯誤
+- [**夜班模型比較（GLM vs Qwen）**](ba-nightshift-model-comparison.md) — Qwen 計算層乾淨、敘述層漂移；4 個缺陷裡 1 條是語意讀錯（inheritance factor）；委派要加「報告句子回查產物」閘
 - [工單 15 範圍](ba-workorder15-scope.md) — 518 行/23 題「值比值」驗證班；與工單 14（實作班修 6 項，night14 分支）並行、15 零寫入；建議先派 15 的 T1-T3（獨立參考實作最慢）；含派工提示詞
 - [2026-11-02 狀態](ba-session-20261102-state.md) — UI Kit v3＋HUD 真 sprite 上線；工單 11/12/13 驗算收案；方法論轉向「驗實作不驗輸出」；兩個 shader 家族定案；工單 14/15 待派；**release 仍 v2026.1031.0，之後修正只在 source**
 - [**兩個 Spine shader 家族**](ba-two-spine-shader-families.md) — 夜班 13 頭號發現：官方 `Spine/Skeleton`（418 頁，頂點色做 `rgb/a`＋GammaToLinear 多項式）＋ Yostar 自訂 `MX Standard`（258 頁，**頂點色直通**）；**98 廳走 MX ⇒ 我們多套一次 gamma（×0.43/通道）**，使用者三廳不受影響；另定案：PMA-Additive 是 dead code、遊戲忽略 darkColor、`m_ValidKeywords` 不是 `m_ShaderKeywords`
@@ -21,7 +23,8 @@
 - [BA 素材發佈鏈／dev 列表回歸](ba-asset-distribution.md) — **Assets repo 是私人（DMCA 風險）**；Worker **擋非瀏覽器 UA**（`curl -A Mozilla` 200／urllib 403；ACCESS_KEY 未啟用）；遠端 `lobbies` 295 廳但只有 `packs`；lobby_index 已修回 285 廳；**兩個出貨缺口已修：粒子貼圖進 core＋`build.files`、dump 與 CD 曲線進每週流程、CI 覆蓋檢查；另補 3 個只存在 Player 的 data 檔**
 - [掃描 JP bundle 的紀律（OOM 事故）](ba-heavy-scan-discipline.md) — **2026-10-31 我把使用者機器掃到 OOM、ZCode 被殺**：UnityPy 跨包掃描必須有界（索引／`--limit`／一次一包＋gc／`ulimit -v`）；**更正：m_Externals 雖被剝，依賴圖可用 `m_Dependencies`＋CAB 目錄重建（bundle_index.json），暴力掃描已廢除**；**/tmp 是 tmpfs＝RAM，探針 userData 已移到 `~/.cache/ba-probe`**
 - [挖的，不要猜的](ba-dug-not-guessed.md) — 使用者硬性偏好：每個數值／公式都要有出處（typetree→shader blob→native）；**影片只能當驗收夾具、不能當參數來源**（「不要治標不治本／不要透過影片微調再微調」）；**vertex GLSL 就在同一個 shader blob 裡，不必反組譯**；挖不到的（fudge 排序權重、trail lifetime 單位）要單獨標成「超遊戲近似」
-- [委派 agent 交付驗收](delegated-agent-delivery-audit.md) — 對帳要對工單產出檔名（夜班 7 的 B2/B3/B4/D2 跳號且 REPORT 沒提）；工單裡自己的猜測標「待證」並預期被翻案（AlphaBlend_Add 是 premultiplied-over、needs_backbuffer 全 NO）
+- [委派 agent 交付驗收](delegated-agent-delivery-audit.md) — 對帳要對工單產出檔名（夜班 7 的 B2/B3/B4/D2 跳號且 REPORT 沒提）；工單裡自己的猜測標「待證」並預期被翻案（AlphaBlend_Add 是 premultiplied-over、needs_backbuffer 全 NO）；**2026-11-02 追加：檔名在 ≠ 內容支持那句話**（夜班15 稱「27/27 廳證據在 anim_bounds_compare.json」，實際只存 2 廳）
+- [**夜班模型比較：GLM 換 Qwen**](ba-nightshift-model-comparison.md) — 工單15 中途換模型；GLM 卡在「從零寫 .skel parser」＋OOM（0 產出），Qwen 交出 835,569 項值對照（單班最大產出）；但 Qwen 的缺陷 **3/4 是「產物對、描述錯」**——計算層乾淨、敘述層漂移；委派要加「報告句子→產物」回查閘
 - [驗輸出不是驗狀態](ba-verify-output-not-state.md) — **探針只看 live 顆數／綁定數／console，漏掉「粒子活著但全隱形」的 P0**（uTint/uAlpha 沒進 Pixi 的 uniformStructures）；任何「看不看得到」的宣稱都要有 `extract.pixels` 亮像素探針（`tests/particle_pixels_probe_main.js`）
 - [發射率／activation 窗的靜默缺口](ba-emission-and-activation-gaps.md) — **87 顆（44 廳）從未發射**（`emissionRateOf` 讀錯欄位）＋prewarm 吞掉第一輪 burst＋貼圖重名後綴＋**activation 窗只涵蓋 175/277 廳，漏 37 顆 intro**；覆蓋率 99.63%
 - [遊戲大廳錄影：第一個粒子真值](ba-ground-truth-first-clip.md) — Hanako 1920×1046 30s；~~大 1.11×~~ **已作廢（量測方法不可重跑）**，可重跑的眼球法量出舊版只大 1.02%、色調幾乎一致；**intro 期量到 1.35× 是陷阱**；**時間變異圖法（up=p95−p50）分離特效層：平均亮度對、但 boke 區動態量 2–4×**；對拍工具 `lobby_gt_capture_main.js`＋`gt_std_compare.py`；**工單 10 改版後影片降級為驗收夾具（階段 B 的 T9），階段 A 純資料／native**

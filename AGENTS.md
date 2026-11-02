@@ -138,7 +138,7 @@ LOBBY=Hanako_home,Airi_home DISPLAY=:0 WAIT_S=60 ./node_modules/.bin/electron te
 |---|---|
 | `docs/memory/` | **ZCode 記憶鏡像**（19 檔，唯讀副本；來源＝`~/.zcode/cli/memories/projects/*/memory/`）。寫新記憶請寫回 ZCode 目錄再跑 `bash scripts/sync_memory.sh`（見 `docs/memory/README.md`） |
 | `docs/memory/MEMORY-default.md` / `MEMORY-draft.md` | 兩份原始索引 |
-| `docs/` | `render_mode_ruling.md`、`parameter_audit.md`、`light_census.md`、`game_shader_ref/`、`urp_2021_3_ref/`、`wallpaper-mode.md`、`particles-audit-2026-10-26.md` |
+| `docs/` | `render_mode_ruling.md`、`parameter_audit.md`、`light_census.md`、`game_shader_ref/`、`urp_2021_3_ref/`、`wallpaper-mode.md`、`particles-audit-2026-10-26.md`、`spine-value-gate.md`（L3 值比值閘）、`physics-inheritance-factor.md`（已結案 no-op） |
 | `~/BA-Agent-Output/docs/game_semantics.md` | Unity/spine 語意考據（附出處） |
 | `~/BA-Agent-Output2/native/FORMULAS.md` | libunity.so 反彙編的五條粒子公式（scalingMode/×400/prewarm/排序/剔除） |
 
