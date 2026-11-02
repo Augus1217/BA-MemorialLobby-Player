@@ -31,7 +31,11 @@ fallback、trail 色方向、golden 向量回歸；見 `docs/particles-audit-202
 npm start                       # electron .（dev：vite 未開會自拉；永遠走 repo 最新 code）
 HASH="#lobby=Hanako_home&fx=1" npm start        # 帶 URL 參數啟動（app 讀 process.env.HASH）
 DISPLAY=:0 ./node_modules/.bin/electron tests/unit_main.js   # 單元測試（16 項；unit_main.js）
-npm run test:unit               # node 端測試（tar/net/bgm）
+npm run test:unit               # node 端測試（含 spine 值比值閘；缺 golden 會 SKIP）
+npm run test:spine-values       # 只跑 L3 值比值閘（10 golden，約 1 秒；見 docs/spine-value-gate.md）
+npm run verify:spine            # 閘＋sabotage 自證（改 spine/著色路徑後跑這個）
+npm run verify:spine -- --bounds # 再加 27 廳解析器 bounds 對帳（Python vs runtime byte-exact）
+npm run verify:spine -- --rebuild # 先用獨立參考實作重建 golden，再驗
 npm run lint                    # i18n＋asset-core 一致性
 npm run build                   # vite build ＋ copy_web_assets.py
 npm run copy-assets             # 從 Assets repo 同步資產
