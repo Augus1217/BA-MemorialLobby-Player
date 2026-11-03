@@ -1,7 +1,10 @@
 # Memory Index
-- [**四級驗證層級**](ba-verification-hierarchy.md) — 輸出比輸出（L1，訊號<變異不可靠）→ 公式比公式（L2，工單13）→ **值比值（L3，獨立從 .skel 算 vs runtime 中間值）**→ 原始碼推導（L4，最強）；工單13 只到 L2；physics 29,639 條/70 廳**已澄清有跑**，inheritance factor 已結案 no-op
+- [**工單 16：發現完整性審計**](ba-workorder16-discovery-audit.md) — 使用者「你確定真的沒有漏掉的東西嗎？」→ 定稿 **587 行/30 題**證偽班；派工前調查已抓到 **prefab 6,236 顆 PS vs 產品 5,335 顆（差 901、244/277 廳）**、`PSR m_Enabled` 沒進資料、18 個 lobby prefab bundle 未比對、11 個 Animator 非空 controller、`effectsfreezed` 114 個 prefab bundle 從沒掃過；核心紅線＝MISSING 必須是 0；**T22 影片只准產生 `CANDIDATES.md`，不准當缺口證據（五條硬限制）**；**難度≈工單15 的 3–4 倍**（廣度 26× bundle、10+ 類別、證明陰性）；**§8.5 自由探索 T29–T30**（前面全交才做，2h 或 15% 工時上限，「什麼都沒找到」必須附搜尋空間）；開場提示詞在 §13
+- [**工單 16 交付與驗算**](ba-workorder16-outcomes.md) — MISSING=0 成立（宇宙是推導的：26,565 bundle 普查）；**原報告兩個數字錯**：ghost 2,414→實際 502（大小寫 bug）、ch0217「25 顆」→toggle 子樹 20 顆；三件修復落地（psrEnabled／playOnAwake 無窗／spine 事件開關窗）
+- [**四級驗證層級**](ba-verification-hierarchy.md) — L1 輸出比輸出（不可靠）→ L2 公式比公式（工單13）→ **L3 值比值（工單15，已固化成 `npm run verify:spine`）**→ L4 原始碼推導；但四級只答「算得對不對」，**沒答「東西齊不齊」** ⇒ 階梯＝值對→齊全→可見
 - [**physics inheritance factor 已結案**](ba-physics-inheritance-factor-closed.md) — 欄位語意是「GameObject 根節點 delta 注入 physics」**不是骨骼旋轉繼承**；70 廳 Timeline Animation Track 全空＋無 root motion ⇒ **no-op，不需實作**；工單 15 原判「68 廳不同」方向錯誤
 - [**夜班模型比較（GLM vs Qwen）**](ba-nightshift-model-comparison.md) — Qwen 計算層乾淨、敘述層漂移；4 個缺陷裡 1 條是語意讀錯（inheritance factor）；委派要加「報告句子回查產物」閘
+- [**夜班模型選型判準**](ba-nightshift-model-selection.md) — 不是「誰最聰明」而是「這班的失敗模式是什麼」；WO16 選 **GLM 5.3 Flash**（同形狀的 WO13 交出乾淨 conformance table，OOM 風險已被工單封死）；DeepSeek 1/3 速度→「沒跑完卻宣稱 MISSING=0」比不派更糟；Hy3 200k 放不下；備援 Qwen＋`wc -l` 回查閘
 - [工單 15 範圍](ba-workorder15-scope.md) — 518 行/23 題「值比值」驗證班；與工單 14（實作班修 6 項，night14 分支）並行、15 零寫入；建議先派 15 的 T1-T3（獨立參考實作最慢）；含派工提示詞
 - [2026-11-02 狀態](ba-session-20261102-state.md) — UI Kit v3＋HUD 真 sprite 上線；工單 11/12/13 驗算收案；方法論轉向「驗實作不驗輸出」；兩個 shader 家族定案；工單 14/15 待派；**release 仍 v2026.1031.0，之後修正只在 source**
 - [**兩個 Spine shader 家族**](ba-two-spine-shader-families.md) — 夜班 13 頭號發現：官方 `Spine/Skeleton`（418 頁，頂點色做 `rgb/a`＋GammaToLinear 多項式）＋ Yostar 自訂 `MX Standard`（258 頁，**頂點色直通**）；**98 廳走 MX ⇒ 我們多套一次 gamma（×0.43/通道）**，使用者三廳不受影響；另定案：PMA-Additive 是 dead code、遊戲忽略 darkColor、`m_ValidKeywords` 不是 `m_ShaderKeywords`
@@ -33,7 +36,7 @@
 - [動態場景必須相位匹配](ba-dynamic-scene-phase-matching.md) — **第三次同類坑**：單幀對比量到「我們多 17% 暗像素」整個是相位假象（boke 漂移讓樹叢 dark 在 10–20s 內變 ±10pt，遊戲自己 30 幀擺盪 0.3–26.4%）；正解＝逐圖層歸因
 - [CA uv 空間 bug ⚠️已撤回](ba-ca-uv-space-bug.md) — **夜班自己撤回了**：實測 `gUOutputFrame` 就是畫布 ⇒ uv＝螢幕相對，**CA 沒有 bug**；真殘差＝樹叢最暗 texel（80–95 bin）根因 UNRESOLVED；教訓＝**讀程式碼≠讀執行期值**；**修法＝取樣中心改螢幕中心，待 T12 後動**
 - [工單 12 範圍與演進](ba-workorder12-scope.md) — 三次改寫（派夜班→淺探→「太客氣」）→ **424 行、12 題、12–13h**；淺探 25 分鐘推翻 4 個核心假設；含 T10 前置普查（**25 廳有我們沒畫的全螢幕 mesh**）與 §5.5 水面缺口（`waterMesh` 277 廳全 null）＋硬閘門
-- [夜班速度是預估的 4–5 倍](ba-nightshift-velocity.md) — 工單 12 階段 A 估 5–6h 實際 1h07m、工單 13 的 27 題/614 行**不到 2 小時**；使用者**三次**說「太客氣／太輕鬆」→ **一次就寫到我自己覺得「這太多了吧」的程度**，用「不能砍清單」控制風險而不是壓縮題數；工單 15 因此從 14 題加到 23 題
+- [夜班速度是預估的 4–5 倍](ba-nightshift-velocity.md) — 工單 12 階段 A 估 5–6h 實際 1h07m、工單 13 的 27 題/614 行**不到 2 小時**；使用者**三次**說「太客氣／太輕鬆」→ **一次就寫到我自己覺得「這太多了吧」的程度**，用「不能砍清單」控制風險而不是壓縮題數；工單 15 因此從 14 題加到 23 題；**工單 16 第四次加碼＝自由探索環節（須附搜尋空間才可驗收）＋難度用維度表回答（形狀比倍數重要）**
 - [是否達成「看不出差異」＋最大卡點](ba-fidelity-verdict-and-bottleneck.md) — 使用者問「達成目標了嗎」→ **誠實答案＝沒有**（只有 Hanako idle 1920×1046 這切片很接近）；**卡點不是真值形狀，是「一直用輸出量測回答只有原始碼能回答的問題」**；使用者點破「凡測量必有誤差，像無頭蒼蠅」→ 正確路線＝**不要驗輸出、要驗實作**
 - [工單 13：禁止量測的實作審計](ba-workorder13-impl-audit.md) — **與前 12 班相反：§0 第一條禁止量測**；核心＝把遊戲 shader 原始碼翻成《Spine 渲染規格書》再逐行照鏡子（`conformance_table`，不准寫「大致相同」）；**27 題／614 行／10 階段、不設時間上限**（使用者兩次加碼：「難度至少 3 倍」→「不限制他的時間，累死他」）；追加的**階段 H＝動畫狀態機／Timeline／intro／互動**（肉眼一定看得出來卻從沒驗過）與**階段 I＝管線自審**（驗證我們自己的 dumper，否則整份規格書建在沙上）；三個核心產物：spine_render_spec＋conformance_table＋dumper_audit
 - [工單 13 交付與我獨立驗算](ba-workorder13-delivery.md) — 夜班 **不到 2 小時交完 27 題**；我用 **編譯 ESSL 原文**驗證「兩個 shader 家族」通過、用 typetree 驗證 `m_ValidKeywords` bug 通過；**6 項不一致都不在使用者三廳**；但它證的是「公式對」不是「值對」⇒ 衍生工單 14（實作班，修 6 項，只准寫 night14 分支）＋工單 15（驗證班，**23 題／518 行**，獨立參考實作比 runtime 中間值，零寫入）；兩班可並行，建議先派 15 的 T1–T3

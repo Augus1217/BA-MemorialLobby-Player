@@ -44,9 +44,27 @@ metadata:
 **「你驗的是『值』，不是『公式』，也不是『畫面』——自己從 .skel 算一次，
 然後問我們的程式『你算出來是多少』。」**
 
+## 收尾：收穫已落地成專案迴歸閘（2026-11-02）
+
+工單 15 結束後沒有停在報告，而是把 L3 方法變成一等公民：
+
+| 落地 | 位置 |
+|---|---|
+| 獨立參考實作 | `Player/scripts/spine_ref/`（skel_parser／anim_eval／atlas_parser／vertex_eval／runtime_dump_core／compare_anim_bounds／build_golden.sh）——硬編碼路徑全改成 repo 相對 |
+| 值比值閘 | `Player/tests/spine_value_golden_test.mjs`；比骨骼/頂點/UV/三角/頂點色 byte（依 atlas 頁家族分流） |
+| 已知噪聲 allowlist | `KNOWN_NOISE` 綁死 `(lobby, clip, t, category, maxItems, maxDiff)`——**不是放寬容差**；只吞 ch0347 Idle t=2 的 14 項 float64 長約束鏈累積（≤1.65e-4 world unit） |
+| 一鍵驗 | `scripts/verify_spine_values.sh`＋`npm run verify:spine`（清跑＋sabotage 自證＋可選 `--bounds`）；`npm run test:spine-values` 單跑；併入 `test:unit`，缺 golden/assets 時 **SKIP exit 0** |
+| golden fixture | **private Assets repo 的 `testdata/spine_golden/`**（10 檔 5.6MB）＋`testdata/spine_census/`。**刻意放 `testdata/` 而非 `data/`**：`build_assets.py` 只掃 `assets/` 與 `data/`，testdata 不會被打包出貨 |
+| 文檔 | `Player/docs/spine-value-gate.md`（證明什麼／不證明什麼）、`docs/physics-inheritance-factor.md` |
+
+**實測**：清跑 10 PASS exit 0、sabotage 4 FAIL exit 1、重建 golden 與 committed **deep equal**、
+`test:unit` exit 0。兩個 repo 已 fast-forward merge 進 `main`（Player `2d4ec5c`、Assets `4bd801e`），
+**未 push**。
+
 ## 相關
 
 [[ba-verification-hierarchy]]（L3 方法的完整框架）、
 [[ba-workorder13-delivery]]（L2 的成果與六層缺口）、
 [[ba-workorder13-impl-audit]]（13 班的工單設計）、
-[[ba-nightshift-velocity]]（為什麼 23 題不算多）
+[[ba-nightshift-velocity]]（為什麼 23 題不算多）、
+[[ba-workorder16-discovery-audit]]（下一班：證明「沒有漏」）

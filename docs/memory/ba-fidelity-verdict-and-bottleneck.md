@@ -73,9 +73,28 @@ metadata:
 **沒驗過的**：Kayoko／Yuuka（使用者手上有這三廳）、4:3 與 19.5:9、
 intro／talk 狀態。
 
+## 2026-11-02 追問同一個問題（第二次回答，仍未簽字）
+
+使用者再次問「有信心符合到肉眼看不出來的程度嗎？」→ 誠實答案仍是**分層的**：
+
+**敢簽**：角色主幹（幾何／顏色／UV）——工單 15 的 835,569 項值對照證到 float 極限，
+且已固化成 `npm run verify:spine`。
+**不敢簽**：整幀。四塊殘留，按可見風險排序——
+
+1. **粒子層預設關**（三廳共 32 顆 Additive_0）：預設模式下必然的差異，像素 parity 未驗
+2. **Hanako 80–95 殘差**（1.7–5.9% vs 遊戲 0.00%）：從未做同變體逐幀，不能算閉案
+3. **AnimationState 多軌混色**（talk/idle 切換）：L3 用單動畫 setup-blend 繞過
+4. **intro／互動的值層**：13 班階段 H 只到 L2
+
+外加**齊全性未知**（見 [[ba-workorder16-discovery-audit]]：901 顆粒子沒進資料）。
+
+⇒ 表達法：殘留不是黑洞，是**有界清單，每項都有取得方式**；對「再一輪能收斂」有信心，
+對「現在可以簽字」沒有。
+
 ## 相關
 
 [[ba-workorder13-impl-audit]]（正確路線的工單）、
 [[ba-dynamic-scene-phase-matching]]（為什麼單幀量測會錯）、
 [[ba-workorder12-outcomes]]（80–95 殘差的完整排除表）、
-[[ba-dug-not-guessed]]（使用者一貫的「要出處不要猜」）
+[[ba-dug-not-guessed]]（使用者一貫的「要出處不要猜」）、
+[[ba-workorder15-scope]]（值對的證據）、[[ba-workorder16-discovery-audit]]（齊全）

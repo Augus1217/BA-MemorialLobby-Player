@@ -52,8 +52,36 @@ drawOrder timeline 19 條｜mesh 三角化是照用原始 triangles 還是重算
 `SkeletonAnimation` 的 20 個 runtime 欄位（`zSpacing`/`fixDrawOrder`/
 `physicsPositionInheritanceFactor`…）｜skin 與 attachment 載入｜event timeline。
 
+## L3 已固化，不再是「一次性報告」
+
+2026-11-02 把工單 15 的方法變成專案的迴歸閘（`npm run verify:spine`）：
+參考實作在 `Player/scripts/spine_ref/`，golden 在 private Assets 的 `testdata/spine_golden/`，
+allowlist 綁死 (lobby, clip, t, category, count, maxDiff) 而非放寬容差。
+細節見 [[ba-workorder15-scope]] 的「收尾」一節。
+
+## 但四級只回答了「算得對不對」，沒回答「東西齊不齊」
+
+L1→L4 全部是**驗一個已知項目**的值。使用者 2026-11-02 深夜問的下一層問題是
+「**你怎麼知道沒有漏**」——粒子層已知 prefab 有 6,236 顆、產品資料只有 5,335 顆。
+那個層級只能靠**窮舉＋反證**（工單 16），不是靠更精確的量測。
+
+⇒ 記住這個階梯：**值對（L3）→ 齊全（窮舉）→ 可見（像素）**，三者不能互相替代。
+目前狀態：spine 主幹值對已證、齊全**在資料面已證**（工單 16）、整幀可見未證。
+
+## 「齊全」本身有兩根軸（2026-11-03 工單 16 之後）
+
+| 軸 | 問題 | 怎麼證 | 現況 |
+|---|---|---|---|
+| **A. 有沒有 dump 到** | 遊戲有的東西在不在資料裡 | 全庫普查＋逐顆反證（MISSING=0） | lobby 粒子層**已證**（6,236 顆逐顆分類） |
+| **B. 有沒有建模「誰把它打開」** | 資料在，但不知道遊戲何時顯示 | 找觸發機制（Timeline／spine 事件／腳本） | **只建模了 Timeline Control 軌**；spine 事件開關是工單 16 才發現的第二種 |
+
+軸 B 的教訓：`inactive` 不等於「遊戲不畫」。ch0217 的 7 個容器在 prefab 裡全部 inactive，
+遊戲卻用 spine 事件（`EnableObject`／`DisableObject`＋`Event.Int` 索引）打開它們。
+只看 prefab 靜態旗標就會整批丟掉——**「資料面 MISSING=0」不代表「畫面完整」**。
+
 ## 相關
 
 [[ba-spec-from-data-not-measurement]]（L1 為什麼不可靠）、
 [[ba-workorder13-delivery]]（L2 的成果）、[[ba-workorder15-scope]]（L3 的執行計畫）、
+[[ba-workorder16-discovery-audit]]（齊全性審計）、
 [[ba-two-spine-shader-families]]（C3 的細節）

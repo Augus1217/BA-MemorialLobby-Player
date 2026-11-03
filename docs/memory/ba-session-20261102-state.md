@@ -34,19 +34,27 @@ metadata:
 
 ## 待派
 
-- **工單 14**（`~/BA-Agent-WorkOrder14.md`，258 行）：實作班，修 6 項不一致，寫 `night14` 分支
-- **工單 15**（`~/BA-Agent-WorkOrder15.md`，518 行／23 題）：驗證班，值比值，零寫入
-- 兩班可並行；**建議先派 15 的 T1–T3**（獨立參考實作最慢）。提示詞在兩份工單的 §10／§12
+- **工單 16**（`~/BA-Agent-WorkOrder16.md`，489 行／28 題）：**發現完整性審計**——證明沒有漏掉
+  遊戲裡的效果。派工前調查已抓到：prefab 6,236 顆 ParticleSystem vs 產品資料 5,335 顆
+  （差 901 顆、244/277 廳）、`PSR m_Enabled` 沒進資料、18 個 lobby prefab bundle 未比對、
+  11 個 Animator 有非空 controller、`effectsfreezed` 114 個 prefab bundle 從沒掃過。
+  見 [[ba-workorder16-discovery-audit]]。派工提示詞在 §13。
+
+工單 14 已 merge（Player `2d4ec5c` 之前的 5 個 commit）；工單 15 的收穫已落地成
+L3 迴歸閘（見 [[ba-workorder15-scope]] 收尾一節）。
 
 ## 仍未解（誠實帳）
 
-- **physics 約束 29,639 條／70 廳**——若我們 runtime 不跑，那 70 廳頭髮/裝飾靜止（工單 15 T7）
+- **physics 跨時間軌跡等值性**（29,639 條／70 廳）：inheritance factor 已結案 no-op，
+  但「跑出的軌跡和遊戲一樣嗎」仍 UNRESOLVED（單 t 值法測不到）
+- **齊全性未知**：粒子層 prefab 6,236 vs 產品 5,335（901 顆未分類）→ 工單 16
 - 3 廳 `.skel` 解析失敗（ch9996/hare/juri）
 - 22 廳 extra mesh 未渲染（全屏 bg quad＋LensDirt；你三廳不受影響）
 - Hanako 80–95 殘差：13 班 T17 說「我們的值符合規格、遊戲影片反而與規格衝突」
   → 閉案條件＝同變體逐幀對照（唯一合法量測）
-- **release**：v2026.1031.0 之後的所有修正（aspect 層、可見寬 3000、notex、UI v3）
-  都只在 source，**尚未發新版**
+- AnimationState 多軌混色（talk/idle 切換）：L3 用單動畫 setup-blend 繞過
+- **release**：v2026.1031.0 之後的所有修正（aspect 層、可見寬 3000、notex、UI v3、
+  WO14 六項、L3 閘）都只在 source 與本地 `main`，**尚未 push、也未發新版**
 
 ## 環境提醒
 
