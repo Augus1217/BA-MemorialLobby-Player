@@ -1,6 +1,6 @@
 ---
 name: ba-workorder17-scope
-description: 工單 17（非粒子效果／機制完整性）定稿——**739 行 39 題／19 條不可砍／20 條可砍／不設時間上限**（原稿 30 題被
+description: 工單 17（非粒子效果／機制完整性）定稿——**746 行 39 題／19 條不可砍／20 條可砍／不設時間上限**（原稿 30 題被
   使用者判「不夠難」，加碼到 2.0–2.5× 工單 16）。派工前調查已抓到： Timeline
   七種軌我們只消費兩種（playable 277/277 非空、activation 1 廳非空、animation 452 個全空）； 295 個
   lobby prefab 的 16 種物件型別**沒有**影片/相機/RenderTexture/Light；但相機與 Volume 住在**場景
