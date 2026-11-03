@@ -11989,6 +11989,11 @@ function particlesFxEnabled() {
 //   no-texture         ：材質沒有任何可用貼圖（連 DSFX slot 都沒有）→ 無從取樣
 function particleGate(sys, pKey, mode = DSFX_MODE) {
   const actWin = (ACTIVATION_WINDOWS && ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)]) || null;
+  // PSR m_Enabled=0（2026-11-03 工單 16 P1）：Unity 語意＝**模擬照跑、不渲染**。
+  // 全庫 50 顆（27 廳）在產品資料卻 m_Enabled=0；Akari 4 顆 rate=1000/s 還會
+  // 實際生粒子＝使用者看得到的光柱。它與 GO active 鏈無關（渲染器自己的開關），
+  // 所以放在最前面。資料面：dump_lobby_particles.py 的 psrEnabled。
+  if (sys.psrEnabled === false) return { reason: 'psr-off' };
   if (sys.goActive === false || sys.ancInactive === true) {
     // 沒有 activation 資料的廳（102/277）會讓「祖先 inactive 但 intro 期出現」的系統
     // 整批漏掉（全庫 37 顆，ch0092 的 particle1/particle2 就是）。intro 旗標是 dump 的
@@ -11996,6 +12001,11 @@ function particleGate(sys, pKey, mode = DSFX_MODE) {
     // intro 期發射、intro 後停發自然死亡（sys.noEmit）。
     if (!actWin && !sys.intro) return { reason: 'inactive-no-window' };
   }
+  // playOnAwake=false 且沒有任何 activation 窗＝Unity 載入時不啟動（等 Timeline
+  // Control 軌或腳本）。我們沒有觸發源，播了就是幽靈——ch0176 的 CameraFlash 在
+  // 遊戲只於 intro 三個窗閃、我們載入即播（工單 16 G-4/P2）。全庫 7 顆：
+  // ch0176 CameraFlash×2、CH0201 Star_02/03、CH0110/CH0201 的 FX（後 3 顆同時 PSR off）。
+  if (sys.playOnAwake === false && !actWin) return { reason: 'no-auto-play' };
   if (!sys.material || Number(sys.material.m_PathID) === 0) return { reason: 'no-material' };
   // 貼圖：sys.tex（2026-10-24 批次 dump，材質名＝common/ 檔名）→ 舊映射
   // PARTICLE_TEX_BY_MAT（per-lobby 舊檔）→ DSFX 家族的 slot 貼圖。
