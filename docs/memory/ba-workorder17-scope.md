@@ -1,6 +1,6 @@
 ---
 name: ba-workorder17-scope
-description: 工單 17（非粒子效果／機制完整性）定稿——531 行 30 題。派工前調查已抓到： Timeline
+description: 工單 17（非粒子效果／機制完整性）定稿——**661 行 39 題／20 條不可砍**。派工前調查已抓到： Timeline
   七種軌我們只消費兩種（playable 277/277 非空、activation 1 廳非空、animation 452 個全空）； 295 個
   lobby prefab 的 16 種物件型別**沒有**影片/相機/RenderTexture/Light；但相機與 Volume 住在**場景
   bundle**（不在 313 裡）＝最大空白；Animator 10 個 controller 的 clip 多數沒解析出來。
@@ -35,7 +35,7 @@ lobby **prefab** 裡沒有 Camera，但遊戲一定有相機（APK boot 場景�
 ⇒ 相機／Volume／Render Feature／螢幕特效住在**場景 bundle**，不在 313 個 prefab bundle 裡。
 工單 17 的 T1.6 要求先找到它。
 
-## 工單 17 結構（531 行／30 題）
+## 工單 17 結構（661 行／39 題，加碼後）
 
 §1 七個已調查缺口（附數字）→ §2 機制宇宙 T1–T3（30 項必答清單，不准只答那些）→
 §3 Timeline 七軌 T4–T9（含**時間軸基準證明**：activation 窗的 intro flash 時鐘
@@ -43,7 +43,18 @@ lobby **prefab** 裡沒有 Camera，但遊戲一定有相機（APK boot 場景�
 §6 影片/flipbook 反證 T18–T20 → §7 UI/音訊 T21–T23 → §8 總帳＋閘門 T24–T27 →
 §8.5 自由探索 T28–T30。
 
-**不可砍 14 條**：T1 T2 T5 T6 T7 T9 T18 T19 T20 T24 T26 T27 T28（+ T5/T6 的判讀）。
+**加碼的三個新階段（難度是「不同種類」不是「更多同型題」）**：
+- §8.5 **雙向對帳**（T28 top-down／T29 bottom-up／T30 對帳）：兩條路徑**不准共用程式碼
+  或中間檔**，各自算「lobby 用到什麼」，A△B 逐項解釋——把工單 15 的「兩套實作互比」
+  搬到完整性上。單向列舉的盲點只能靠這個抓。
+- §8.6 **腳本語意反編譯**（T31–T33）：6 類核心 MonoBehaviour 的「欄位 → 畫面效果」，
+  要 `dump.cs` 行號＋Header 原文＋RVA／IL，26 類全部要有判定。
+- §8.7 **可執行模型**（T34–T36）：`mechanism_probe.py --lobby X --t T` 輸出「此刻哪些
+  機制在作用」，277 廳、單廳 <2s，再用它反證 T27 的結論。文件會騙人，程式不會。
+
+**不可砍 20 條**：T1 T2 T5 T6 T7 T9 T18 T19 T20 T24 T26 T27 **T28 T29 T30 T31 T34 T37**。
+另加兩條通則：ledger 每條要有證據等級（L1–L4）＋`contradicts_if`；「不存在」的結論
+必須寫出「如果它存在會長什麼樣」。
 
 ## 本班寫進工單的三條防錯規則（來自工單 16 的實際錯誤）
 
