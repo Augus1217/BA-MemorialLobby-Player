@@ -127,6 +127,15 @@ LOBBY=Hanako_home,Airi_home DISPLAY=:0 WAIT_S=60 ./node_modules/.bin/electron te
   emitter rotation（alignment=2）、`sortMode` 49（加法混合順序無關，低優先）、
   RT-2 重力量綱 66 顆（待目視）。`m_SortingFudge`／`moveWithTransform`／`placementMode`／
   `useUnscaledTime` 已由夜班 6 裁定可 no-op。
+- **第八輪（2026-11-03）工單 16 落地**：發現完整性審計（不是量測）——26,565 bundle 全庫普查
+  → 313 個 lobby prefab 6,803 顆 PS → 逐顆對帳產品 5,335 顆，**MISSING=0**。落地三件：
+  ① `psrEnabled`（PSR `m_Enabled`）進資料＋`particleGate` 最前面擋 → 50 顆幽靈（27 廳，
+  含 Akari 4 顆 rate=1000/s 光柱）不再畫；② `playOnAwake=false` 無窗不播（7 顆，ch0176
+  CameraFlash 的 idle 幽靈閃光消失）；③ `lobby_toggles.json`＋`toggleOpenNow()`：spine 事件
+  開關（SpineEventToggleObjects，ch0217 7 容器／20 顆）——語意出自 `dump.cs` Header，
+  窗是動畫本地時間。審計腳本在 Assets：`scripts/audit_effect_discovery.py`（2×2 對帳，
+  MISSING／GHOST_ACTIONABLE／孤兒任一 >0 就 exit 1）。回歸：`tests/particle_gate_test.mjs`、
+  `tests/toggle_windows_test.mjs`。
 - **桌布模式 v1 已完成**（`wallpaper.js`＋`wallpaper-win.js`／`wallpaper-x11.js`＋tray＋
   設定分頁＋驗收腳本）；Windows/GNOME 實機與 macOS 實體機尚待驗證，見 `docs/wallpaper-mode.md`。
 - 殘項：水層 `screen_map` 重校、`dofDepth` 遊戲截圖校準、tsurugi sprite 漂移仲裁、
