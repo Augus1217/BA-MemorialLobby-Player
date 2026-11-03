@@ -81,4 +81,68 @@ const akari = off.filter(([k]) => k === 'akari_home').map(([, sys]) => sys.name)
 ok(akari.length === 4, `Akari 應 4 顆 PSR off（got ${akari.length}）`);
 ok(akari.includes('FX_Light'), 'Akari FX_Light 必須被擋（rate=1000/s 的真幽靈）');
 
+// 7. 工單 18：control 軌窗（T1/T2/T4）——gated PS 有 control 窗要放行、窗外語意不變
+{
+  const cw = JSON.parse(fs.readFileSync(path.join(root, 'assets/data/control_windows.json'), 'utf8'));
+  const src = JSON.parse(fs.readFileSync(path.join(root, 'assets/data/activation_windows_sources.json'), 'utf8'));
+  const aw = JSON.parse(fs.readFileSync(path.join(root, 'assets/data/activation_windows.json'), 'utf8'));
+
+  // 7a. fixture：gated PS＋control 窗 → gate 放行（窗語意與 recorded 同一路徑）
+  setAW({ x: { 1: [[5, 7.8]] } });
+  ok(particleGate(SYS({ goActive: false }), 'x').reason === null,
+    'gated＋control 窗應放行（actWin 消費不分來源）');
+  setAW({});
+  ok(particleGate(SYS({ goActive: false }), 'x').reason === 'inactive-no-window',
+    'gated 無窗仍應擋（control 合併不得放寬無窗行為）');
+  setAW({});
+
+  // 7b. 真資料：sources 的 control 貢獻＝345 唯一 pid／358 窗條目／39 廳（T2 驗收數字）
+  const ctl = Object.entries(src.windows).flatMap(([l, pm]) =>
+    Object.entries(pm).flatMap(([pid, ws]) =>
+      ws.filter((w) => w.sources.some((c) => c.kind === 'control')).map((w) => [l, pid, w])));
+  const ctlLobbies = new Set(ctl.map(([l]) => l));
+  const ctlPids = new Set(ctl.map(([l, pid]) => `${l}/${pid}`));
+  ok(ctl.length === 358, `control 窗條目數應 358（got ${ctl.length}）`);
+  ok(ctlPids.size === 345, `control 窗唯一 pid 應 345（got ${ctlPids.size}）`);
+  ok(ctlLobbies.size === 39, `control 窗廳數應 39（got ${ctlLobbies.size}）`);
+
+  // 7c. 每個含 control 貢獻的窗都真的在 actwin 裡（T2 落地證據）
+  let inAct = 0;
+  for (const [l, pid, w] of ctl) {
+    const cur = (aw[l] || {})[pid] || [];
+    if (cur.some(([a, b]) => Math.abs(a - w.t0) < 0.01 && Math.abs(b - w.t1) < 0.01)) inAct++;
+  }
+  ok(inAct === ctl.length, `control 窗應全部在 actwin（${inAct}/${ctl.length}）`);
+
+  // 7d. 使用者三廳不得有任何 control 貢獻（T5 前提：資料面零變動）
+  for (const l of ['hanako_home', 'kayoko_home', 'yuuka_home']) {
+    const pm = src.windows[l] || {};
+    const n = Object.values(pm).flat()
+      .filter((w) => w.sources.some((c) => c.kind === 'control')).length;
+    ok(n === 0, `${l} 不得有 control 窗（got ${n}）`);
+  }
+
+  // 7e. 真實對（ch0082 FX_B_sea_intro 子樹，工單 18 §1.1 例）：gated PS 依窗放行
+  const lob82 = Object.entries(cw.ch0082_home || {});
+  ok(lob82.length > 0, 'ch0082_home 應有 control 窗（工單 18 §1.1 例）');
+  const lp82 = data.ch0082_home.systems;
+  let gateFlip = 0;
+  for (const [pid] of lob82) {
+    const sys = lp82.find((s) => String(s.path_id) === pid);
+    if (!sys) continue;
+    const before = particleGate(sys, 'ch0082_home').reason;
+    setAW({ ch0082_home: { [pid]: (aw.ch0082_home || {})[pid] || [] } });
+    const after = particleGate(sys, 'ch0082_home').reason;
+    setAW({});
+    if (before !== null && after === null) gateFlip++;
+  }
+  ok(gateFlip > 0, `ch0082 的 control 窗應把 gated PS 翻成可畫（翻轉 ${gateFlip} 顆）`);
+
+  // 7f. tick 的 inWin 判式必須維持「來源不可知」（actWin 陣列內容才是語意）
+  ok(/const inWin = \(!sys\.actWin\s*\|\|\s*sys\.actWin\.some\(\(\[a, b\]\) => t >= a && \(b >= 1e9 \? true : t < b\)\)\)/.test(app),
+    'tick inWin 半開區間判式在（actWin 消費不分 control/recorded）');
+  ok(/if \(sys\.actWin && !sys\.wasInWin\) prewarmRefill\(sys\);/.test(app),
+    '入窗瞬間 prewarmRefill 在（control 窗中途開啟也會穩態填充）');
+}
+
 console.log(`particle_gate_test: ${pass} assertions PASS`);
