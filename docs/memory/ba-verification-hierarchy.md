@@ -79,9 +79,28 @@ L1→L4 全部是**驗一個已知項目**的值。使用者 2026-11-02 深夜�
 遊戲卻用 spine 事件（`EnableObject`／`DisableObject`＋`Event.Int` 索引）打開它們。
 只看 prefab 靜態旗標就會整批丟掉——**「資料面 MISSING=0」不代表「畫面完整」**。
 
+## 第三根軸：證明「不存在」的方法（2026-11-03，工單 17 定稿）
+
+工單 16 證的是「**已知類別沒有漏**」；使用者下一問是「**未知類別存不存在**」
+（「你確定所有特效都是粒子嗎？影片／gif？」）。這在方法上不是同一個東西：
+
+| 軸 | 問題 | 必要手段 |
+|---|---|---|
+| **C. 未知類別** | 有沒有我們從沒建模過的機制？ | **雙路徑對帳**（top-down 走訪 prefab 的 Component/PPtr vs bottom-up 從全庫資產反查引用者）＋**可執行 probe** |
+
+兩條路徑必須**不能共用程式碼或中間檔**——一旦互通，對帳就退化成自我確認。
+單向列舉一定有盲點：你只會找到你想到要找的。
+
+配套的三條紀律（寫進工單 17 §0／T24）：
+
+1. **每個「不存在」都要寫出「如果它存在會長什麼樣」**，否則「不存在」只是「我沒找到」。
+2. **Ledger 每條要有證據等級（L1–L4）＋`contradicts_if`**；L1 不得支撐 MISSING／GHOST 判定。
+3. **「我們有實作」≠「我們做對了」**——機制層的實作正確性仍要回到 L3 值比值。
+
 ## 相關
 
 [[ba-spec-from-data-not-measurement]]（L1 為什麼不可靠）、
 [[ba-workorder13-delivery]]（L2 的成果）、[[ba-workorder15-scope]]（L3 的執行計畫）、
 [[ba-workorder16-discovery-audit]]（齊全性審計）、
+[[ba-workorder16-outcomes]]（資料面齊全已證）、[[ba-workorder17-scope]]（未知類別／雙路徑對帳）、
 [[ba-two-spine-shader-families]]（C3 的細節）
