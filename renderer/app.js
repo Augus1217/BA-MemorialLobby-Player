@@ -9183,7 +9183,8 @@ async function loadBootData() {
   const [camera, idx, transforms, icons, chat, touch, zones, schedule, voiceIdx,
          timelines, clipMix, clipGraph, spineMix, titleVoices, flash,
          bgmCsv, studentsCsv, subtitles, dialogTypes, postConfig, charProfiles, lobbyParticles,
-         pools, postComponents, activationWins, postSlots, meshGeom, lobbyNames, lobbyAspect] = await Promise.all([
+         pools, postComponents, activationWins, postSlots, meshGeom, lobbyNames, lobbyAspect,
+         toggleWins] = await Promise.all([
     settle(json('assets/data/lobby_camera_config.json')),
     settle(json('assets/data/lobby_index.json').catch(() => json('assets/lobby_index.json'))),
     settle(json('assets/data/lobby_transforms.json')),
@@ -9213,6 +9214,7 @@ async function loadBootData() {
     settle(json('assets/data/mesh_geom.json')),
     settle(json('assets/data/lobby_display_names.json')),
     settle(json('assets/data/lobby_aspect_scale.json')),
+    settle(json('assets/data/lobby_toggles.json')),
   ]);
 
   if (camera?.MaxScale != null) CAMERA.maxScale = camera.MaxScale;
@@ -9248,6 +9250,11 @@ async function loadBootData() {
   if (postConfig) Object.assign(POST_CONFIG, postConfig);
   LOBBY_PARTICLES = lobbyParticles || {};
   ACTIVATION_WINDOWS = activationWins || {};
+  // SpineEventToggleObjects（lobby_toggles.json，dump_lobby_toggles.py 產出）：
+  // ch0217 等廳的 inactive FX 容器由 **spine 事件**（EnableObject/DisableObject +
+  // Event.Int＝toggleObjects 索引）開關，不是 Timeline Control 軌——gate 原本把
+  // 它們當「inactive 無窗」丟掉。窗是**動畫本地時間**，tick 端用當前 track 判定。
+  TOGGLE_WINDOWS = toggleWins || {};
   LOBBY_NAMES = lobbyNames || null;
   LOBBY_ASPECT = lobbyAspect || null;
 
@@ -11315,6 +11322,11 @@ let LOBBY_PARTICLES = {};   // lobbyKey -> { systems: [...] }
 // （Glow 曲線與 Recorded 同一 director 時間軸）；flash 結束/skip 後 t=∞——
 // 「clip 末保持最後值」的遊戲語意（recorded 不回滾）。
 let ACTIVATION_WINDOWS = {};
+// SpineEventToggleObjects 開關窗（lobby_toggles.json）：
+// lobbyKey -> { path_id -> [[anim, t_on, t_off], …] }，時間是**該動畫的本地秒數**。
+// 與 ACTIVATION_WINDOWS 的差別：那邊是 director/intro 時間軸（單次），這邊是
+// 動畫 loop 內的重複窗——所以 tick 端要用「當前 track 的動畫名＋trackTime%duration」。
+let TOGGLE_WINDOWS = {};
 // ---- Mesh 粒子（renderMode=4，253 顆／28 廳）----
 // 幾何：assets/data/mesh_geom.json（從 bundle 抽出的真頂點/UV/索引；座標已是 2D
 // 螢幕平面，50 個 mesh／3,898 頂點）。尺寸語意 H1（工單 4c 步驟 1＋工單 5 N1
@@ -11989,6 +12001,9 @@ function particlesFxEnabled() {
 //   no-texture         ：材質沒有任何可用貼圖（連 DSFX slot 都沒有）→ 無從取樣
 function particleGate(sys, pKey, mode = DSFX_MODE) {
   const actWin = (ACTIVATION_WINDOWS && ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)]) || null;
+  // spine 事件開關窗（SpineEventToggleObjects）：inactive 容器由動畫事件打開，
+  // 沒有 Timeline 窗。有窗＝遊戲會顯示，不得以 inactive 丟棄（工單 16 P7）。
+  const toggleWin = (TOGGLE_WINDOWS && TOGGLE_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)]) || null;
   // PSR m_Enabled=0（2026-11-03 工單 16 P1）：Unity 語意＝**模擬照跑、不渲染**。
   // 全庫 50 顆（27 廳）在產品資料卻 m_Enabled=0；Akari 4 顆 rate=1000/s 還會
   // 實際生粒子＝使用者看得到的光柱。它與 GO active 鏈無關（渲染器自己的開關），
@@ -11999,13 +12014,13 @@ function particleGate(sys, pKey, mode = DSFX_MODE) {
     // 整批漏掉（全庫 37 顆，ch0092 的 particle1/particle2 就是）。intro 旗標是 dump 的
     // 錄影聚類證據，可信度低於 timeline 窗但高於「一律丟」；tick 端 intro+無窗＝
     // intro 期發射、intro 後停發自然死亡（sys.noEmit）。
-    if (!actWin && !sys.intro) return { reason: 'inactive-no-window' };
+    if (!actWin && !sys.intro && !toggleWin) return { reason: 'inactive-no-window' };
   }
   // playOnAwake=false 且沒有任何 activation 窗＝Unity 載入時不啟動（等 Timeline
   // Control 軌或腳本）。我們沒有觸發源，播了就是幽靈——ch0176 的 CameraFlash 在
   // 遊戲只於 intro 三個窗閃、我們載入即播（工單 16 G-4/P2）。全庫 7 顆：
   // ch0176 CameraFlash×2、CH0201 Star_02/03、CH0110/CH0201 的 FX（後 3 顆同時 PSR off）。
-  if (sys.playOnAwake === false && !actWin) return { reason: 'no-auto-play' };
+  if (sys.playOnAwake === false && !actWin && !toggleWin) return { reason: 'no-auto-play' };
   if (!sys.material || Number(sys.material.m_PathID) === 0) return { reason: 'no-material' };
   // 貼圖：sys.tex（2026-10-24 批次 dump，材質名＝common/ 檔名）→ 舊映射
   // PARTICLE_TEX_BY_MAT（per-lobby 舊檔）→ DSFX 家族的 slot 貼圖。
@@ -12027,11 +12042,29 @@ function particleGate(sys, pKey, mode = DSFX_MODE) {
     // ＝ HDR 白閃。舊版在這裡直接判 no-texture 丟掉 ⇒ 那 13 顆整顆不畫。
     // 只放行「認得出 DSFX shader 家族」的（連家族都認不出才丟）。
     if (!NOTEX_OFF && (binding || dsfxBindingFor(sys, mode))) {
-      return { reason: null, actWin, texName: '__white' };
+      return { reason: null, actWin, toggleWin, texName: '__white' };
     }
     return { reason: 'no-texture' };
   }
-  return { reason: null, actWin, texName };
+  return { reason: null, actWin, toggleWin, texName };
+}
+
+// spine 事件開關窗是否在「現在」開啟（SpineEventToggleObjects）。
+// 窗是動畫本地時間（[anim, t_on, t_off]），所以要用當前 track 的動畫名與
+// trackTime%duration 判定；沒有在播那個動畫＝該窗不成立（容器維持關閉）。
+function toggleOpenNow(windows) {
+  const tracks = (spine && spine.state && spine.state.tracks) || [];
+  for (const [anim, on, off] of windows) {
+    for (const tr of tracks) {
+      const an = tr && tr.animation && tr.animation.name;
+      if (an !== anim) continue;
+      const dur = (tr.animation && tr.animation.duration) || 0;
+      if (!(dur > 0)) continue;
+      const t = ((tr.trackTime % dur) + dur) % dur;
+      if (t >= on && t < off) return true;
+    }
+  }
+  return false;
 }
 
 function initLobbyParticles(lobbyKey) {
@@ -12187,7 +12220,7 @@ function initLobbyParticles(lobbyKey) {
       if (gate.reason === 'no-texture') log(`[particles] 無貼圖映射: ${sys.name} mat=${sys.material && sys.material.m_PathID}`);
       continue;
     }
-    const { actWin, texName } = gate;
+    const { actWin, toggleWin, texName } = gate;
     if (psOnly && !psOnly.test(sys.name)) continue;
     const container = new Container();
     container.eventMode = 'none';
@@ -12232,7 +12265,7 @@ function initLobbyParticles(lobbyKey) {
     if (sortKey.behind && particleBehind) particleBehind.addChild(container);
     else particleLayer.addChild(container);
     container.zIndex = sortKey.zIndex;
-    const sysRec = { def: sys, texName, pKey, intro: !!sys.intro, actWin, wasInWin: true, boneFollow, container, parts: [], emitT: 0,
+    const sysRec = { def: sys, texName, pKey, intro: !!sys.intro, actWin, toggleWin, wasInWin: true, boneFollow, container, parts: [], emitT: 0,
                      rng: sysRng(sys), kz, subs: null, trail: null, trailDraw: null, lastEmitPos: null, rodAcc: 0, sortForce: sortKey.force,
                      alignDir: !!(sys.dirMod && sys.dirMod.align),
                      burstState: (sys.bursts || []).map((b) => ({ ...b, next: b.t, firedLoop: -1 })) };
@@ -12269,6 +12302,7 @@ function initLobbyParticles(lobbyKey) {
   // prewarm 填充（見下方模組級 prewarmRefill）：init 只對 t=0 在窗內者填。
   for (const sys of particleSystems) {
     if (sys.actWin && !sys.actWin.some(([a, b]) => 0 >= a && 0 < b)) continue;
+    if (sys.toggleWin && !toggleOpenNow(sys.toggleWin)) continue;
     prewarmRefill(sys);
   }
   log(`[particles] ${lobbyKey}: ${particleSystems.length} 系統（Star=${particleSystems.filter(p=>p.def.name.startsWith('Star')).length} boke=${particleSystems.filter(p=>p.def.name.startsWith('boke')).length} dust=${particleSystems.filter(p=>p.def.name.startsWith('dust')).length}）DSFX=${particleSystems.filter(p=>dsfxBindingFor(p.def, DSFX_MODE)).length} 排序強制=${particleSystems.filter(p=>p.sortForce).length} z 軸離群=${particleSystems.filter(p=>p.axZOff).length}（該些系統不套 startSpeed+Z；其餘已在 px 幀＝全部套用 orbital/radial/速度上限）`);
@@ -12423,8 +12457,9 @@ function tickLobbyParticles(dt) {
       // 窗的結束值用 1e9 當「開到最後」的哨兵；但 idle 時 t=Infinity，
       // `Infinity < 1e9` 為 false → 所有「開到 ∞」的窗被誤判為關閉
       // （實測 1010 顆受影響，其中 986 顆是 prefab 靜態 active＝本來就該顯示）。
-      const inWin = !sys.actWin
-        || sys.actWin.some(([a, b]) => t >= a && (b >= 1e9 ? true : t < b));
+      const inWin = (!sys.actWin
+        || sys.actWin.some(([a, b]) => t >= a && (b >= 1e9 ? true : t < b)))
+        && (!sys.toggleWin || toggleOpenNow(sys.toggleWin));
       if (!inWin) {
         // 窗外＝GO 被停用（timeline m_IsActive）→ Unity 立即不渲染，硬清正確。
         if (sys.parts.length) {

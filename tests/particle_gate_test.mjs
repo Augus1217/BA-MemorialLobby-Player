@@ -15,14 +15,17 @@ assert(e > s, '找不到 particleGate 的結尾');
 const gateSrc = app.slice(s, e);
 
 // particleGate 依賴的外部符號：用可控 stub 注入（AW 可逐案設定）
-const { particleGate, setAW } = new Function(`
+const { particleGate, setAW, setTW } = new Function(`
   let ACTIVATION_WINDOWS = {};
+  let TOGGLE_WINDOWS = {};
   const DSFX_MODE = 'v2';
   const PARTICLE_TEX_BY_MAT = {};
   const NOTEX_OFF = false;
   function dsfxBindingFor() { return { textures: { main: 'tex_a' } }; }
   ${gateSrc}
-  return { particleGate, setAW: (v) => { ACTIVATION_WINDOWS = v; } };
+  return { particleGate,
+           setAW: (v) => { ACTIVATION_WINDOWS = v; },
+           setTW: (v) => { TOGGLE_WINDOWS = v; } };
 `)();
 
 let pass = 0;
@@ -49,7 +52,16 @@ ok(particleGate(SYS({ playOnAwake: false }), 'x').reason === null,
 
 // 4. 正常系統不受影響
 setAW({});
+setTW({});
 ok(particleGate(SYS(), 'x').reason === null, '正常系統應放行');
+
+// 4b. spine 事件開關窗（SpineEventToggleObjects）：inactive 但有 toggle 窗 → 放行
+setTW({ x: { 1: [['Idle_01', 5, 13.3]] } });
+ok(particleGate(SYS({ goActive: false }), 'x').reason === null,
+  'inactive 但有 spine 事件開關窗應放行（工單 16 P7）');
+ok(particleGate(SYS({ goActive: false }), 'y').reason === 'inactive-no-window',
+  '其他廳沒有 toggle 窗，仍應擋');
+setTW({});
 
 // 5. 真資料：欄位齊全、數量與工單 16 一致、每一顆都被判 psr-off
 const data = JSON.parse(fs.readFileSync(path.join(root, 'assets/data/lobby_particles.json'), 'utf8'));

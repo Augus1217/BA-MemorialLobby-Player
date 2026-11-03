@@ -63,19 +63,19 @@ function grab(name, endMark) {
 {
   const gateSrc = grab('function particleGate(', '\nfunction initLobbyParticles');
   const noop = () => null;
-  const mk = new Function('ACTIVATION_WINDOWS', 'DSFX_MODE', 'PARTICLE_TEX_BY_MAT',
+  const mk = new Function('ACTIVATION_WINDOWS', 'TOGGLE_WINDOWS', 'DSFX_MODE', 'PARTICLE_TEX_BY_MAT',
     'NOTEX_OFF', 'dsfxBindingFor', 'String',
     `${gateSrc}\nreturn particleGate;`);
   // 認得出家族 → '__white'
-  const g1 = mk({}, 'auto', null, false, () => ({ family: { key: 'Additive_0' }, textures: {} }), String);
+  const g1 = mk({}, {}, 'auto', null, false, () => ({ family: { key: 'Additive_0' }, textures: {} }), String);
   const r1 = g1({ material: { m_PathID: '-7960737328810251015' }, path_id: '1', goActive: true }, 'ch0176_home');
   ok(r1.reason === null && r1.texName === '__white', `相機閃光應放行為 __white，實際 ${JSON.stringify(r1)}`);
   // 認不出家族（MXDefaultMaterial）→ 維持丟棄
-  const g2 = mk({}, 'auto', null, false, () => null, String);
+  const g2 = mk({}, {}, 'auto', null, false, () => null, String);
   const r2 = g2({ material: { m_PathID: '4881113074885030273' }, path_id: '2', goActive: true }, 'ch0069_home');
   ok(r2.reason === 'no-texture', `MXDefaultMaterial 應繼續丟棄，實際 ${JSON.stringify(r2)}`);
   // 閘關閉 → 連閃光也丟
-  const g3 = mk({}, 'auto', null, true, () => ({ family: { key: 'Additive_0' }, textures: {} }), String);
+  const g3 = mk({}, {}, 'auto', null, true, () => ({ family: { key: 'Additive_0' }, textures: {} }), String);
   const r3 = g3({ material: { m_PathID: '-7960737328810251015' }, path_id: '3', goActive: true }, 'ch0176_home');
   ok(r3.reason === 'no-texture', '?notex=off 時應回到舊行為');
 }
