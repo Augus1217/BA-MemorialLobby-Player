@@ -1,6 +1,6 @@
 ---
 name: ba-workorder17-scope
-description: 工單 17（非粒子效果／機制完整性）定稿——**680 行 39 題／20 條不可砍**（原稿 30 題被
+description: 工單 17（非粒子效果／機制完整性）定稿——**737 行 39 題／19 條不可砍／20 條可砍**（原稿 30 題被
   使用者判「不夠難」，加碼到 2.0–2.5× 工單 16）。派工前調查已抓到： Timeline
   七種軌我們只消費兩種（playable 277/277 非空、activation 1 廳非空、animation 452 個全空）； 295 個
   lobby prefab 的 16 種物件型別**沒有**影片/相機/RenderTexture/Light；但相機與 Volume 住在**場景
@@ -37,7 +37,7 @@ lobby **prefab** 裡沒有 Camera，但遊戲一定有相機（APK boot 場景�
 ⇒ 相機／Volume／Render Feature／螢幕特效住在**場景 bundle**，不在 313 個 prefab bundle 裡。
 工單 17 的 T1.6 要求先找到它。
 
-## 工單 17 結構（680 行／39 題，加碼後）
+## 工單 17 結構（737 行／39 題，最終版）
 
 §1 七個已調查缺口（附數字）→ §2 機制宇宙 T1–T3（30 項必答清單，不准只答那些）→
 §3 Timeline 七軌 T4–T9（含**時間軸基準證明**：activation 窗的 intro flash 時鐘
@@ -56,7 +56,13 @@ lobby **prefab** 裡沒有 Camera，但遊戲一定有相機（APK boot 場景�
   **效能硬門檻**：全 277 廳 < 60 秒、RSS < 2 GiB、冷啟動索引 < 3 分鐘、連跑兩次
   byte-identical、不得連網；T35 要 1,108 次查詢 < 10 分鐘。跑不動的判定器不算交付。
 
-**不可砍 20 條**：T1 T2 T5 T6 T7 T9 T18 T19 T20 T24 T26 T27 **T28 T29 T30 T31 T34 T37**。
+**不可砍 19 條**：T1 T2 T5 T6 T7 T9 T18 T19 T20 T24 T25 T26 T27 **T28 T29 T30 T31 T34 T37**；
+可砍 20 條，砍單順序寫死在 §10（T3 最後砍，因為它是 T1.6 找場景 bundle 的工具）。
+
+**最終版另加**：§0.5 開工前 30 分鐘環境檢查（讀 AGENTS.md／存 HEAD／跑既有閘門當基線）、
+P0 立刻預警規則（EARLY WARNING 寫在 REPORT 頂端）、T31 的「Header → 欄位 → IL」證據順序
+（Header 註解這次已證明比反編譯有用）、場景 bundle 找不到時的合法結論形式、
+T1 機制清單補到 36 項（MaterialPropertyBlock／shader keyword／LOD／天空盒／文字／UI 影片）。
 另加兩條通則：ledger 每條要有證據等級（L1–L4）＋`contradicts_if`；「不存在」的結論
 必須寫出「如果它存在會長什麼樣」。
 
