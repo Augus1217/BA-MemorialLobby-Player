@@ -695,6 +695,15 @@ async function prepareHdrLights(obj, atlasUrl) {
   try { fam = (globalThis.__MAT_FAMILY || {})[dirName] || MAT_FAMILY_CACHE[dirName] || null; } catch {}
   // pmaBake=1（實驗旗標）：m=1 無預乘（lin(rgb) 無衰減）——CH0284 flare ×1.66 已否證，存查證用。
   const pmaBake = /(?:[&?#])pmaBake=1/.test(location.hash + location.search);
+  // pmaBake=2：**對照遊戲 shader 的組合**——貼圖給「未預乘的線性值」，
+  // 由 spine 的 `_STRAIGHT_ALPHA_INPUT` 在 fragment 內自己乘 tex.a
+  // （frag.rgb = tex.rgb × tex.a × v.rgb）。pmaBake=1 只拿掉預乘卻仍宣告
+  // premultiplied → shader 不再乘 → 整張過亮（實測全圖 mean 224.7 vs 遊戲 210.0）。
+  // 工單20：兩個旗標必須在 texel 迴圈「之前」算好——原本宣告在迴圈尾端（L717-718），
+  // 讓 `if (noPma)` 踩 TDZ、每頁第一個 texel 就 ReferenceError，三處呼叫點 try/catch
+  // 吞掉 ⇒ 整頁 bake 從未執行，sRGB byte 被當線性值送進 hdrRT ⇒ 全圖白霧。
+  const BAKE2 = /(?:[&?#])pmaBake=2/.test(location.hash + location.search);
+  const noPma = pmaBake || BAKE2;
   for (const page of atlas.pages) {
     const p = await hdrPageData(base + page.name);
     const out = new Uint16Array(p.w * p.h * 4);
@@ -710,12 +719,6 @@ async function prepareHdrLights(obj, atlasUrl) {
       }
       out[j] = toHalf(r); out[j+1] = toHalf(g); out[j+2] = toHalf(b); out[j+3] = toHalf(a);
     }
-    // pmaBake=2：**對照遊戲 shader 的組合**——貼圖給「未預乘的線性值」，
-    // 由 spine 的 `_STRAIGHT_ALPHA_INPUT` 在 fragment 內自己乘 tex.a
-    // （frag.rgb = tex.rgb × tex.a × v.rgb）。pmaBake=1 只拿掉預乘卻仍宣告
-    // premultiplied → shader 不再乘 → 整張過亮（實測全圖 mean 224.7 vs 遊戲 210.0）。
-    const BAKE2 = /(?:[&?#])pmaBake=2/.test(location.hash + location.search);
-    const noPma = pmaBake || BAKE2;
     const src = new BufferImageSource({ resource: out, width: p.w, height: p.h, format: 'rgba16float',
       alphaMode: BAKE2 ? 'straight-alpha' : 'premultiplied-alpha' });
     try { src.style.addressModeU = 'clamp-to-edge'; src.style.addressModeV = 'clamp-to-edge'; } catch {}
