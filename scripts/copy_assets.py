@@ -639,6 +639,18 @@ def gen_manifest():
     # manifest 同時寫到 assets/ 根目錄（開發模式）與 assets/data/
     # （打包模式：lobby_index.json 必須進 data 包，否則純下載的
     # Player fetch assets/lobby_index.json 會 404 起不來）
+    # 工單18 修訂：**合併**而非覆蓋——本地 spine 目錄只有部分廳（磁碟清理後），
+    # 舊行為會把出貨版 index 的其餘 ~250 廳整批抹掉（2026-11-04 夜班 18 踩到：
+    # lobby_display_names_test「158 廳對不到 lobby_index」）。本地掃到的廳以本地
+    # 為準更新，未掃到的保留既有條目（release meta 為真值）。
+    for prev_path in (os.path.join(DST_DATA, "lobby_index.json"),
+                      os.path.join(ROOT, "assets", "lobby_index.json")):
+        try:
+            with open(prev_path) as fh:
+                for k, v in _json.load(fh).items():
+                    idx.setdefault(k, v)
+        except Exception:
+            pass
     out_paths = [
         os.path.join(ROOT, "assets", "lobby_index.json"),
         os.path.join(DST_DATA, "lobby_index.json"),
