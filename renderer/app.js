@@ -4,6 +4,7 @@ import 'pixi.js/unsafe-eval';
 import { Application, Assets, Texture, Sprite, MeshSimple, Container, BlurFilter, ColorMatrixFilter, Cache, UniformGroup, GlProgram, Filter, BufferImageSource, RenderTexture, Mesh, MeshGeometry, Shader, UPDATE_PRIORITY, Rectangle } from 'pixi.js';
 import { Spine, ScaleTimeline, SpineTexture } from '@esotericsoftware/spine-pixi-v8';
 import { BatchableSpineSlot } from '@esotericsoftware/spine-pixi-v8/dist/BatchableSpineSlot.js';
+import { initSpineNoise, spineNoiseRoute, tickSpineNoise } from './spine_noise.js';   // 工單18 T9
 import { Vector2 } from '@esotericsoftware/spine-core';
 import { i as initClickFx } from '../assets/clickfx/clickFx.js';
 import { initClickFxAuthentic } from './clickfx-authentic.js';
@@ -549,6 +550,11 @@ function packSpineSlotColor(slotColor, parentColor, parentAlpha, pageFam, vcG2lA
   }
   return ((mixedA << 24) | ((slotColor.b * 255) << 16) | ((slotColor.g * 255) << 8) | (slotColor.r * 255));
 }
+// 工單18 T9：spine noise（MX 時間動畫材質）逃生閘——URL `spineNoise=0` 關閉分流
+//（＝回現狀靜態外觀，A/B 用）；預設 on。renderer 非 WebGL 時 initSpineNoise 內再擋。
+//（typeof location 防護：單元測試會抽出此段在 node 裡 eval。）
+const SPINE_NOISE_ON = (typeof location === 'undefined') ? true
+  : !/(?:^|[?&])spineNoise=0/.test(location.hash + location.search);
 if (HDR_MODE && !/(?:^|[?&])vcg2l=0/.test(location.hash + location.search) && !(globalThis.__BA_TEST_DISABLE_VCG2L)) {
   // blend/頁家族 patch（工單14 F2/F3）：setData 是 SpinePipe 逐 slot 打包點（SpinePipe.js:129），
   // blendMode 參數來自 spineBlendModeMap[slot.data.blendMode]（SpinePipe.js:124）。
@@ -556,7 +562,13 @@ if (HDR_MODE && !/(?:^|[?&])vcg2l=0/.test(location.hash + location.search) && !(
   BatchableSpineSlot.prototype.setData = function (renderable, cacheData, blendMode, roundPixels) {
     const ov = pageConformanceOverride(renderable, cacheData, blendMode);
     this._baPageFam = ov.fam;   // color getter 的 C3 分流依據
-    return _origSetData.call(this, renderable, cacheData, ov.blendMode, roundPixels);
+    const r = _origSetData.call(this, renderable, cacheData, ov.blendMode, roundPixels);
+    // 工單18 T9：noise 頁分流到自訂 batcher（在 _origSetData 之後——它會改寫 batcherName）。
+    if (SPINE_NOISE_ON) {
+      const nk = spineNoiseRoute(renderable, cacheData);
+      if (nk) this.batcherName = nk;
+    }
+    return r;
   };
   Object.defineProperty(BatchableSpineSlot.prototype, 'color', {
     get() {
@@ -8081,7 +8093,8 @@ async function loadLobby(name) {
   // plain（gamma 合成＝viewer 語義）；其餘（T1/T2 無 LGG）→ v2（線性合成）。
   // 用戶裁定錨點：T3→plain；Hanako/CH0070→v2；CH0230/CH0284→plain。
   // URL mode=v2|plain 可強制覆寫（舊全庫 v2 行為＝mode=v2）。
-  await Promise.all([loadLightTier(), loadModeOverride(), loadPageFamily()]);   // 工單14 F1：頁家族表（C3 分流用）
+  await Promise.all([loadLightTier(), loadModeOverride(), loadPageFamily(),
+    initSpineNoise(app, assetUrl('assets/'))]);   // 工單18 T9：noise 表＋noise 貼圖＋ticker（冪等；失敗自動退回靜態）
   RENDER_MODE = (() => {
     if (RENDER_MODE_URL && RENDER_MODE_URL !== 'auto') return RENDER_MODE_URL;
     const k = String(name).toLowerCase();
