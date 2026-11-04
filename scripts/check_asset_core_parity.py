@@ -1,18 +1,41 @@
 #!/usr/bin/env python3
-"""check_asset_core_parity.py — renderer/asset-core.js 與 main.js 鏡像一致性檢查。
+"""check_asset_core_parity.py — 資產出貨鏈鏡像一致性檢查（lint 的一環）。
 
-main.js 是 CJS 且正式版不帶 renderer/ 源碼，無法直接 import 共用模組，
-故共用函式在兩檔各存一份。本腳本逐字比對這些函數本體（正規化空白），
-漂移即 exit 1。供 CI／本地驗證用。
+A. renderer/asset-core.js 與 main.js 共用函式逐字比對（正規化空白）。
+B.（2026-11 工單 19 擴充）core 目錄的四面鏡像＋CI 抽取行一致性：
+     Assets build_assets.py CORE_DIRS ↔ main.js packPaths('core')
+     ↔ renderer/ba-web.js CORE_DIRS ↔ package.json build.files
+     ↔ .github/workflows/build_desktop.yml 的 tar 抽取行
+   契約＝本檔的 ASAR_PLAN（逐目錄宣告 asar pattern / CI 必抽）。
+   任一鏡像與契約漂移即 exit 1——spine_noise 靜默缺圖事故（正式版 404、
+   initSpineNoise 只 console.warn）的回歸閘門。
 
 用法：python3 scripts/check_asset_core_parity.py [--quiet] [--debug]
+環境變數 BA_ASSETS_ROOT：Assets repo 根目錄（預設 ~/BA-MemorialLobby-Assets；
+找不到該檔時跳過 R1 的 Assets 側，僅比 Player 內部鏡像，CI 適用）。
 """
+import json
+import os
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FUNCS = ["voiceLangKeep", "audioPackFor", "selectPacks", "lobbyCoreName", "bgmForLobbyDir"]
+
+# 出貨契約（2026-11-04 實態；改任何一鏡像都要同步改這裡，lint 會抓不一致）：
+#   asar: package.json build.files 該目錄的 pattern（None＝刻意不打進 asar）
+#   ci_fetch: CI 每個 download step 的 tar 抽取行都要帶這個目錄
+ASAR_PLAN = {
+    "students":    {"asar": None, "ci_fetch": False},
+    "ui":          {"asar": "assets/ui/**", "ci_fetch": True},
+    "loading":     {"asar": "assets/loading/**", "ci_fetch": True},
+    "fonts":       {"asar": None, "ci_fetch": False},
+    "voice_title": {"asar": None, "ci_fetch": False},
+    "clickfx":     {"asar": "assets/clickfx/FX_TEX_*.png", "ci_fetch": True},
+    "particles":   {"asar": "assets/particles/**", "ci_fetch": False},
+    "spine_noise": {"asar": "assets/spine_noise/**", "ci_fetch": True},
+}
 
 
 def _mask(src: str) -> str:
@@ -109,6 +132,165 @@ def extract(path: Path, name: str) -> str:
     raise SystemExit(f"::error::{path.name}:{name} 大括號不平衡")
 
 
+# ---------------------------------------------------------------------------
+# B. core 目錄四面鏡像（工單 19 T14）
+# ---------------------------------------------------------------------------
+
+def _quoted(src: str, start: int, open_ch: str, close_ch: str) -> str:
+    """從 start 處的 open_ch 配對到對應 close_ch，回傳原文（含两端）。"""
+    depth = 0
+    for k in range(start, len(src)):
+        if src[k] == open_ch:
+            depth += 1
+        elif src[k] == close_ch:
+            depth -= 1
+            if depth == 0:
+                return src[start:k + 1]
+    raise SystemExit("::error::鏡像解析：括號不平衡")
+
+
+def _strings(text: str) -> list:
+    return re.findall(r"['\"]([^'\"]*)['\"]", text)
+
+
+def core_dirs_assets() -> set:
+    """Assets build_assets.py 的 CORE_DIRS tuple（找不到檔案回 None）。"""
+    root = Path(os.environ.get("BA_ASSETS_ROOT",
+                               str(Path.home() / "BA-MemorialLobby-Assets")))
+    p = root / "scripts" / "build_assets.py"
+    if not p.is_file():
+        return None
+    src = p.read_text(encoding="utf-8")
+    m = re.search(r"^CORE_DIRS\s*=\s*\(", src, re.M)
+    if not m:
+        raise SystemExit(f"::error::{p} 找不到 CORE_DIRS 宣告")
+    return set(_strings(_quoted(src, m.end() - 1, "(", ")")))
+
+
+def core_dirs_main() -> set:
+    """main.js packPaths('core') 的目錄陣列。"""
+    src = (ROOT / "main.js").read_text(encoding="utf-8")
+    m = re.search(r"key\s*===\s*'core'[^;]*?\[", src)
+    if not m:
+        raise SystemExit("::error::main.js 找不到 packPaths('core') 陣列")
+    return set(_strings(_quoted(src, src.index("[", m.end() - 1), "[", "]")))
+
+
+def core_dirs_baweb() -> set:
+    """renderer/ba-web.js 的 CORE_DIRS（'dir/' 形式，去尾斜號）。"""
+    src = (ROOT / "renderer" / "ba-web.js").read_text(encoding="utf-8")
+    m = re.search(r"const CORE_DIRS\s*=\s*\[", src)
+    if not m:
+        raise SystemExit("::error::ba-web.js 找不到 CORE_DIRS")
+    got = _strings(_quoted(src, m.end() - 1, "[", "]"))
+    return {s.rstrip("/") for s in got}
+
+
+def build_files_patterns() -> dict:
+    """package.json build.files 中 'assets/<dir>/...' pattern，回 {dir: [pattern…]}。"""
+    cfg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    out = {}
+    for f in cfg.get("build", {}).get("files", []):
+        m = re.match(r"^assets/([^/]+)/", f)
+        if m:
+            out.setdefault(m.group(1), []).append(f)
+    return out
+
+
+def ci_extract_dirs() -> list:
+    """build_desktop.yml 每個 download step 的 tar 抽取目錄集合。
+
+    回 [(step序號, {dir…}), …]；檔案不存在回 None。
+    """
+    p = ROOT / ".github" / "workflows" / "build_desktop.yml"
+    if not p.is_file():
+        return None
+    lines = p.read_text(encoding="utf-8").splitlines()
+    steps, cur = [], None
+    for l in lines:
+        if "Download game assets from Worker" in l:
+            cur = set()
+            steps.append(cur)
+        elif cur is not None and re.match(r"^\s*- name:", l):
+            cur = None  # 進入下一個 step
+        elif cur is not None and re.search(r"tar xzf \S+ -C \.", l):
+            cur |= {tok.split("/", 1)[1] for tok in l.split()
+                    if tok.startswith("assets/")}
+    return [(i + 1, s) for i, s in enumerate(steps)]
+
+
+def check_core_mirrors(quiet: bool, debug: bool) -> int:
+    bad = 0
+    errs = []
+
+    def err(msg):
+        nonlocal bad
+        bad += 1
+        errs.append(msg)
+
+    m_dirs = core_dirs_main()
+    b_dirs = core_dirs_baweb()
+    a_dirs = core_dirs_assets()
+
+    # R1：Assets ↔ main.js ↔ ba-web.js 精確相等（Assets 缺席時降為兩方）
+    if a_dirs is not None and a_dirs != m_dirs:
+        err(f"R1 鏡像漂移：Assets CORE_DIRS {sorted(a_dirs)} ≠ "
+            f"main.js packPaths('core') {sorted(m_dirs)}"
+            f"（缺 {sorted(a_dirs - m_dirs)}／多 {sorted(m_dirs - a_dirs)}）")
+    if m_dirs != b_dirs:
+        err(f"R1 鏡像漂移：main.js {sorted(m_dirs)} ≠ ba-web.js {sorted(b_dirs)}"
+            f"（缺 {sorted(m_dirs - b_dirs)}／多 {sorted(b_dirs - m_dirs)}）")
+
+    # R2：契約表與 core 集合互為等集（新目錄未宣告 asar/CI 決策 → 紅）
+    plan = set(ASAR_PLAN)
+    if plan != m_dirs:
+        err(f"R2 契約漂移：ASAR_PLAN {sorted(plan)} ≠ core 鏡像 {sorted(m_dirs)}"
+            f"（未宣告 {sorted(m_dirs - plan)}／不存在於 core {sorted(plan - m_dirs)}）")
+
+    # R3：asar pattern 雙向對 build.files
+    files = build_files_patterns()
+    for d, spec in sorted(ASAR_PLAN.items()):
+        want = spec["asar"]
+        have = files.get(d, [])
+        if want is None:
+            if have:
+                err(f"R3 漂移：build.files 有 {sorted(have)}，但契約宣告 {d} 不入 asar"
+                    "（要入 asar 請同步更新 ASAR_PLAN）")
+        elif want not in have:
+            err(f"R3 漂移：{d} 宣告 asar pattern '{want}'，但 package.json "
+                f"build.files 沒有它（現有：{sorted(have) or '無'}）"
+                "→ 打包版 app://assets/ 會靜默 404")
+    for d in files:
+        if d not in plan:
+            err(f"R3 反向漂移：build.files 出現 assets/{d}/ 但 {d} 不在 core 契約內")
+
+    # R4：ci_fetch=True 的目錄要出現在每個 download step 的 tar 抽取行
+    steps = ci_extract_dirs()
+    if steps is None:
+        if not quiet:
+            print("[parity] CI yml 不存在，跳過 R4")
+    else:
+        need = {d for d, s in ASAR_PLAN.items() if s["ci_fetch"]}
+        for i, s in steps:
+            miss = need - s
+            if miss:
+                err(f"R4 漂移：build_desktop.yml download step #{i} 的 tar 抽取行"
+                    f"少了 {sorted(miss)}（契約 ci_fetch）")
+
+    if debug:
+        print(f"[parity] core 鏡像：assets={a_dirs and sorted(a_dirs)} "
+              f"main={sorted(m_dirs)} ba-web={sorted(b_dirs)}")
+        print(f"[parity] build.files dirs={sorted(files)} ci steps="
+              f"{[(i, sorted(s)) for i, s in (steps or [])]}")
+    for e in errs:
+        print("::error::" + e)
+    if not bad and not quiet:
+        side = "四面鏡像（Assets/main/ba-web/build.files）＋CI 抽取行" if a_dirs else \
+               "三面鏡像（main/ba-web/build.files，Assets 缺席）＋CI 抽取行"
+        print(f"[parity] core 出貨一致性：OK（{side}，{len(m_dirs)} 目錄）")
+    return bad
+
+
 def main() -> int:
     quiet = "--quiet" in sys.argv
     debug = "--debug" in sys.argv
@@ -124,6 +306,7 @@ def main() -> int:
             bad += 1
         elif not quiet:
             print(f"[parity] {name}: OK")
+    bad += check_core_mirrors(quiet, debug)
     if not bad and not quiet:
         print("[parity] asset-core.js ↔ main.js 一致")
     return 1 if bad else 0
