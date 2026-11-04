@@ -804,7 +804,11 @@ const ba = {
         // core 也必須 backfill：core 與 lobby 包可能共用部分路徑，少了 core 的
         // 清單，刪除其他包時那些共用檔會被當成「沒人認領」刪掉（refcount 失效）。
         // clickfx 於 2026-10 併入 core（舊 assets-player 已退役）。
-        const CORE_DIRS = ['students/', 'ui/', 'loading/', 'fonts/', 'voice_title/', 'clickfx/'];
+        // particles（2026-10）與 spine_noise（2026-11 工單 18）同樣在 core 裡；
+        // 漏了它們，舊安裝 backfill 出的 core 清單會認領不到這些檔 → 被當無主檔
+        // 刪掉（refcount 失效）。與 main.js packPaths('core') 保持一致。
+        const CORE_DIRS = ['students/', 'ui/', 'loading/', 'fonts/', 'voice_title/', 'clickfx/',
+                           'particles/', 'spine_noise/'];
         const rebuilt = {};
         for (const k of unmapped) {
           let list = null;

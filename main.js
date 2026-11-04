@@ -1235,7 +1235,9 @@ function bgmStats(installed) {
 // students/ui/loading/fonts/clickfx 全部屬於 core。
 function packPaths(key) {
   const assetsDir = getAssetsDir();
-  if (key === 'core') return ['students', 'ui', 'loading', 'fonts', 'voice_title', 'clickfx', 'particles'].map(s => path.join(assetsDir, s));
+  // 與 Assets build_assets.py 的 CORE_DIRS 必須一致（spine_noise＝工單 18 的
+  // 5 張 spine noise 貼圖，材質 texEnv 跨包引用，lobby 包帶不到）。
+  if (key === 'core') return ['students', 'ui', 'loading', 'fonts', 'voice_title', 'clickfx', 'particles', 'spine_noise'].map(s => path.join(assetsDir, s));
   if (key === 'meta') return [path.join(assetsDir, 'data')];
   if (key === 'intro') return [path.join(assetsDir, 'intro')];
   if (key.startsWith('lobby/')) {

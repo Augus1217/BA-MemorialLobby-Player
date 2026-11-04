@@ -1,5 +1,5 @@
 // 工單 18 T10：spine noise 的 L3 值比值——獨立參考實作（Python，
-// ~/BA-Agent-Output18/data/spine_noise_l3_ref.jsonl，由 Assets/scripts/spine_noise_ref.py
+// tests/fixtures/spine_noise_l3_ref.jsonl，由 Assets/scripts/spine_noise_ref.py
 // 產生）vs runtime（renderer/spine_noise.js 的 uniform 結構＋同公式 JS 求值）。
 //
 // 凍結 t ∈ {0, 2.5, 5, 10}、探針點 sel=(0.5,0.5)、vertA=1、mask=1（頁內部）。
@@ -11,8 +11,10 @@ import zlib from 'node:zlib';
 import assert from 'node:assert';
 
 const root = path.resolve(import.meta.dirname, '..');
+// ref 值：repo 內 fixture（20 筆，8.7KB；由 Assets/scripts/spine_noise_ref.py 產生，
+// 可重跑腳本覆寫）。舊路徑 ~/BA-Agent-Output18/data/… 是產出時的交付目錄，不依賴它。
 const REF = process.env.SPINE_NOISE_REF
-  || '/home/augus/BA-Agent-Output18/data/spine_noise_l3_ref.jsonl';
+  || path.join(root, 'tests/fixtures/spine_noise_l3_ref.jsonl');
 
 let pass = 0;
 const ok = (c, m) => { assert(c, m); pass++; };
@@ -138,9 +140,10 @@ for (const r of rows) {
   }
 }
 
-// 產物：data/spine_noise_l3.json（每筆 lobby/material/t/ref/runtime/diff——工單 §3 T10）
+// 產物：tests/.out/spine_noise_l3.json（每筆 lobby/material/t/ref/runtime/diff——
+// 工單 §3 T10）。預設寫 repo 內 gitignored 目錄，不污染交付目錄。
 const out = process.env.SPINE_NOISE_L3_OUT
-  || '/home/augus/BA-Agent-Output18/data/spine_noise_l3.json';
+  || path.join(root, 'tests', '.out', 'spine_noise_l3.json');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, JSON.stringify({
   _meta: {

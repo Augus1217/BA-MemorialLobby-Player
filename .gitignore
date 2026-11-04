@@ -13,6 +13,7 @@ assets/clickfx/FX_TEX_*.png
 dist/
 release/
 index.prod.html
+tests/.out/
 *.log
 .DS_Store
 Thumbs.db

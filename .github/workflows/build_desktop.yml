@@ -31,12 +31,16 @@ jobs:
       - name: Download game assets from Worker
         shell: bash   # 語法是 bash（win runner 預設 pwsh 會直接炸——v0.5.0 首跑實證）
         run: |
-          # 打包只需要三樣：clickfx 的 FX_TEX 貼圖（官方素材、不進公開 repo，所以
-          # 不在 git）、loading（開場畫面）、ui（氣泡/游標圖）。後兩者 repo 內有，
-          # 抓下來是為了跟 release 同步。舊版為了這 0.5MB 抓整個 assets-player
-          # （953MB）——2026-10 起 clickfx 併入 core（~20MB），只抽需要的目錄。
-          if ! ls assets/clickfx/FX_TEX_*.png >/dev/null 2>&1; then
-            echo "=== Downloading core assets (clickfx/loading/ui) from Worker ==="
+          # 打包需要的內建資產：clickfx 的 FX_TEX 貼圖、spine_noise 的 5 張
+          # noise 貼圖（官方素材、不進公開 repo，所以不在 git）、loading（開場
+          # 畫面）、ui（氣泡/游標圖）。後兩者 repo 內有，抓下來是為了跟 release
+          # 同步。舊版為了這 0.5MB 抓整個 assets-player（953MB）——2026-10 起
+          # clickfx、2026-11 起 spine_noise 併入 core（~20MB），只抽需要的目錄。
+          # 這兩項都由 package.json build.files 打進 asar（離線退路），CI 沒抽到
+          # 就會出靜默缺圖的包（initSpineNoise 只 console.warn）。
+          if ! ls assets/clickfx/FX_TEX_*.png >/dev/null 2>&1 ||
+             ! ls assets/spine_noise/*.png >/dev/null 2>&1; then
+            echo "=== Downloading core assets (clickfx/spine_noise/loading/ui) from Worker ==="
             WORKER_BASE="https://ba-assets.imlindora.workers.dev"
             # python3 在 Windows Git Bash 不保證在 PATH → python 後備
             VER=$(curl -sf "$WORKER_BASE/latest/assets_version.json" | (python3 -c "import sys,json;print(json.load(sys.stdin)['version'])" 2>/dev/null || python -c "import sys,json;print(json.load(sys.stdin)['version'])" 2>/dev/null) || echo "")
@@ -48,6 +52,7 @@ jobs:
                 # 成員害 loading/ui 也一起判失敗；缺 FX_TEX 由下一步 fail-loud。
                 tar xzf /tmp/core.tar.gz -C . --exclude='assets/loading/title*' assets/loading assets/ui || true
                 tar xzf /tmp/core.tar.gz -C . assets/clickfx || true
+                tar xzf /tmp/core.tar.gz -C . assets/spine_noise || true
                 echo "  ✓ core (v${VER})"
               else
                 echo "::warning::Failed to download core (v${VER}), build will use any local assets"
@@ -63,11 +68,14 @@ jobs:
 
       - name: Verify bundled assets present
         shell: bash
-        # Worker 下載失敗只會 warn 不會 fail——但 FX_TEX 缺席等於「原版重製」在
-        # 打包版直接啞掉。release 管線寧可響亮地失敗，也不要靜默出殘包。
+        # Worker 下載失敗只會 warn 不會 fail——但 FX_TEX 缺席等於「原版重製」、
+        # spine_noise 缺席等於 4 廳時間動畫在打包版直接啞掉（離線退路失效）。
+        # release 管線寧可響亮地失敗，也不要靜默出殘包。
         run: |
           set -e
           echo "clickfx textures:"; ls assets/clickfx/FX_TEX_*.png
+          echo "spine noise textures:"; ls assets/spine_noise/*.png
+          test "$(ls assets/spine_noise/*.png | wc -l)" -eq 5
           # title_h264.mp4 由 core 包在執行期提供，asar 端刻意用 --exclude 排除
           # （上面那行 tar 的 --exclude='assets/loading/title*'）——驗證不能要求它。
           echo "loading screen:";   ls assets/loading/font.otf assets/loading/spinner.png
@@ -114,12 +122,16 @@ jobs:
       - name: Download game assets from Worker
         shell: bash   # 語法是 bash（win runner 預設 pwsh 會直接炸——v0.5.0 首跑實證）
         run: |
-          # 打包只需要三樣：clickfx 的 FX_TEX 貼圖（官方素材、不進公開 repo，所以
-          # 不在 git）、loading（開場畫面）、ui（氣泡/游標圖）。後兩者 repo 內有，
-          # 抓下來是為了跟 release 同步。舊版為了這 0.5MB 抓整個 assets-player
-          # （953MB）——2026-10 起 clickfx 併入 core（~20MB），只抽需要的目錄。
-          if ! ls assets/clickfx/FX_TEX_*.png >/dev/null 2>&1; then
-            echo "=== Downloading core assets (clickfx/loading/ui) from Worker ==="
+          # 打包需要的內建資產：clickfx 的 FX_TEX 貼圖、spine_noise 的 5 張
+          # noise 貼圖（官方素材、不進公開 repo，所以不在 git）、loading（開場
+          # 畫面）、ui（氣泡/游標圖）。後兩者 repo 內有，抓下來是為了跟 release
+          # 同步。舊版為了這 0.5MB 抓整個 assets-player（953MB）——2026-10 起
+          # clickfx、2026-11 起 spine_noise 併入 core（~20MB），只抽需要的目錄。
+          # 這兩項都由 package.json build.files 打進 asar（離線退路），CI 沒抽到
+          # 就會出靜默缺圖的包（initSpineNoise 只 console.warn）。
+          if ! ls assets/clickfx/FX_TEX_*.png >/dev/null 2>&1 ||
+             ! ls assets/spine_noise/*.png >/dev/null 2>&1; then
+            echo "=== Downloading core assets (clickfx/spine_noise/loading/ui) from Worker ==="
             WORKER_BASE="https://ba-assets.imlindora.workers.dev"
             # python3 在 Windows Git Bash 不保證在 PATH → python 後備
             VER=$(curl -sf "$WORKER_BASE/latest/assets_version.json" | (python3 -c "import sys,json;print(json.load(sys.stdin)['version'])" 2>/dev/null || python -c "import sys,json;print(json.load(sys.stdin)['version'])" 2>/dev/null) || echo "")
@@ -131,6 +143,7 @@ jobs:
                 # 成員害 loading/ui 也一起判失敗；缺 FX_TEX 由下一步 fail-loud。
                 tar xzf /tmp/core.tar.gz -C . --exclude='assets/loading/title*' assets/loading assets/ui || true
                 tar xzf /tmp/core.tar.gz -C . assets/clickfx || true
+                tar xzf /tmp/core.tar.gz -C . assets/spine_noise || true
                 echo "  ✓ core (v${VER})"
               else
                 echo "::warning::Failed to download core (v${VER}), build will use any local assets"
@@ -146,11 +159,14 @@ jobs:
 
       - name: Verify bundled assets present
         shell: bash
-        # Worker 下載失敗只會 warn 不會 fail——但 FX_TEX 缺席等於「原版重製」在
-        # 打包版直接啞掉。release 管線寧可響亮地失敗，也不要靜默出殘包。
+        # Worker 下載失敗只會 warn 不會 fail——但 FX_TEX 缺席等於「原版重製」、
+        # spine_noise 缺席等於 4 廳時間動畫在打包版直接啞掉（離線退路失效）。
+        # release 管線寧可響亮地失敗，也不要靜默出殘包。
         run: |
           set -e
           echo "clickfx textures:"; ls assets/clickfx/FX_TEX_*.png
+          echo "spine noise textures:"; ls assets/spine_noise/*.png
+          test "$(ls assets/spine_noise/*.png | wc -l)" -eq 5
           echo "loading screen:";   ls assets/loading/font.otf assets/loading/spinner.png
 
       - name: Build renderer (Vite)
@@ -189,12 +205,16 @@ jobs:
       - name: Download game assets from Worker
         shell: bash   # 語法是 bash（win runner 預設 pwsh 會直接炸——v0.5.0 首跑實證）
         run: |
-          # 打包只需要三樣：clickfx 的 FX_TEX 貼圖（官方素材、不進公開 repo，所以
-          # 不在 git）、loading（開場畫面）、ui（氣泡/游標圖）。後兩者 repo 內有，
-          # 抓下來是為了跟 release 同步。舊版為了這 0.5MB 抓整個 assets-player
-          # （953MB）——2026-10 起 clickfx 併入 core（~20MB），只抽需要的目錄。
-          if ! ls assets/clickfx/FX_TEX_*.png >/dev/null 2>&1; then
-            echo "=== Downloading core assets (clickfx/loading/ui) from Worker ==="
+          # 打包需要的內建資產：clickfx 的 FX_TEX 貼圖、spine_noise 的 5 張
+          # noise 貼圖（官方素材、不進公開 repo，所以不在 git）、loading（開場
+          # 畫面）、ui（氣泡/游標圖）。後兩者 repo 內有，抓下來是為了跟 release
+          # 同步。舊版為了這 0.5MB 抓整個 assets-player（953MB）——2026-10 起
+          # clickfx、2026-11 起 spine_noise 併入 core（~20MB），只抽需要的目錄。
+          # 這兩項都由 package.json build.files 打進 asar（離線退路），CI 沒抽到
+          # 就會出靜默缺圖的包（initSpineNoise 只 console.warn）。
+          if ! ls assets/clickfx/FX_TEX_*.png >/dev/null 2>&1 ||
+             ! ls assets/spine_noise/*.png >/dev/null 2>&1; then
+            echo "=== Downloading core assets (clickfx/spine_noise/loading/ui) from Worker ==="
             WORKER_BASE="https://ba-assets.imlindora.workers.dev"
             # python3 在 Windows Git Bash 不保證在 PATH → python 後備
             VER=$(curl -sf "$WORKER_BASE/latest/assets_version.json" | (python3 -c "import sys,json;print(json.load(sys.stdin)['version'])" 2>/dev/null || python -c "import sys,json;print(json.load(sys.stdin)['version'])" 2>/dev/null) || echo "")
@@ -206,6 +226,7 @@ jobs:
                 # 成員害 loading/ui 也一起判失敗；缺 FX_TEX 由下一步 fail-loud。
                 tar xzf /tmp/core.tar.gz -C . --exclude='assets/loading/title*' assets/loading assets/ui || true
                 tar xzf /tmp/core.tar.gz -C . assets/clickfx || true
+                tar xzf /tmp/core.tar.gz -C . assets/spine_noise || true
                 echo "  ✓ core (v${VER})"
               else
                 echo "::warning::Failed to download core (v${VER}), build will use any local assets"
@@ -221,11 +242,14 @@ jobs:
 
       - name: Verify bundled assets present
         shell: bash
-        # Worker 下載失敗只會 warn 不會 fail——但 FX_TEX 缺席等於「原版重製」在
-        # 打包版直接啞掉。release 管線寧可響亮地失敗，也不要靜默出殘包。
+        # Worker 下載失敗只會 warn 不會 fail——但 FX_TEX 缺席等於「原版重製」、
+        # spine_noise 缺席等於 4 廳時間動畫在打包版直接啞掉（離線退路失效）。
+        # release 管線寧可響亮地失敗，也不要靜默出殘包。
         run: |
           set -e
           echo "clickfx textures:"; ls assets/clickfx/FX_TEX_*.png
+          echo "spine noise textures:"; ls assets/spine_noise/*.png
+          test "$(ls assets/spine_noise/*.png | wc -l)" -eq 5
           echo "loading screen:";   ls assets/loading/font.otf assets/loading/spinner.png
 
       - name: Build renderer (Vite)

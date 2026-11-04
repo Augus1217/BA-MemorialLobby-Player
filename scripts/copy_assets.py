@@ -260,6 +260,7 @@ SRC_SPINE = os.environ.get("BA_SRC_SPINE", "/home/augus/JP_Extracted_Full/Assets
 SRC_MEDIA = os.environ.get("BA_SRC_MEDIA", "/home/augus/JP_Voice_Extracted")
 SRC_BGM = os.environ.get("BA_SRC_BGM", "/home/augus/Blue-Archive-Asset-Downloader/JP_Android_RawData/Media/GameData/Audio/BGM")
 SRC_DATA = os.environ.get("BA_SRC_DATA", "/home/augus/BA-MemorialLobby-Assets/data")
+SRC_ASSETS = os.environ.get("BA_SRC_ASSETS", "/home/augus/BA-MemorialLobby-Assets/assets")
 SRC_PORTRAIT = os.environ.get(
     "BA_SRC_PORTRAIT",
     "/home/augus/JP_Extracted_Full/Assets/_MX/AddressableAsset/UIs/01_Common/01_Character",
@@ -521,6 +522,25 @@ def main():
                 shutil.copy2(os.path.join(SRC_DATA, f), os.path.join(DST_DATA, f))
                 n_data += 1
         print(f"data copied: {n_data} files")
+
+    # spine noise 貼圖（工單 18）：spine 材質時間動畫（NoiseFlow／Portrait Noise）的
+    # 5 張 noise 貼圖，不是 spine 頁圖集的一部分（材質 texEnv 的跨包引用）。來源是
+    # private Assets repo 的 assets/spine_noise/（由 scripts/extract_spine_noise_tex.py
+    # 從 bundle 抽出，provenance 在 data/spine_noise_tex_sources.json）。
+    # dev 直接吃 repo 內 assets/；electron 打包靠 package.json build.files 的同一路徑。
+    src_noise = os.path.join(SRC_ASSETS, "spine_noise")
+    dst_noise = os.path.join(ROOT, "assets", "spine_noise")
+    if not os.path.isdir(src_noise):
+        print(f"spine_noise not found: {src_noise}（先跑 Assets/scripts/extract_spine_noise_tex.py）",
+              file=sys.stderr)
+    else:
+        os.makedirs(dst_noise, exist_ok=True)
+        n_noise = 0
+        for f in sorted(os.listdir(src_noise)):
+            if f.lower().endswith(".png"):
+                shutil.copy2(os.path.join(src_noise, f), os.path.join(dst_noise, f))
+                n_noise += 1
+        print(f"spine_noise copied: {n_noise} files")
 
     # 手動素材（intro 影片/音訊、ui 氣泡/游標、students 頭像）從 repo manual/ 拷入
     MANUAL_ROOT = os.environ.get("BA_SRC_MANUAL", os.path.join(ROOT, "manual"))

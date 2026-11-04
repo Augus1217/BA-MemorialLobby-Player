@@ -26,8 +26,11 @@ const { particleGate, setAW, setTW } = new Function(`
            setTW: (v) => { TOGGLE_WINDOWS = v; } };
 `)();
 
+// pre-merge 快照：repo 內 fixture（只留三廳，832B；由 2026-11-04 合併前的
+// activation_windows 備份濾出）。yuuka_home 兩邊都沒有鍵＝全系統常開，比對仍有效。
+// 可用 argv[2] 指定其他快照（例如 ~/.cache/ba-probe/activation_windows.1793747561.json）。
 const pre = JSON.parse(fs.readFileSync(
-  process.argv[2] || '/home/augus/.cache/ba-probe/activation_windows.1793747561.json', 'utf8'));
+  process.argv[2] || path.join(root, 'tests/fixtures/activation_windows_user3_pre_merge.json'), 'utf8'));
 const post = JSON.parse(fs.readFileSync(
   path.join(root, 'assets/data/activation_windows.json'), 'utf8'));
 const lp = JSON.parse(fs.readFileSync(path.join(root, 'assets/data/lobby_particles.json'), 'utf8'));
