@@ -43,7 +43,6 @@
       "assets/ui/**",
       "assets/loading/**",
       "assets/clickfx/FX_TEX_*.png",
-      "assets/particles/**",
       "assets/spine_noise/**",
       "favicon.ico",
       "build/icon.png",

@@ -33,7 +33,12 @@ ASAR_PLAN = {
     "fonts":       {"asar": None, "ci_fetch": False},
     "voice_title": {"asar": None, "ci_fetch": False},
     "clickfx":     {"asar": "assets/clickfx/FX_TEX_*.png", "ci_fetch": True},
-    "particles":   {"asar": "assets/particles/**", "ci_fetch": False},
+    # particles：27MB 共用貼圖，但**首屏不需要**（任何大廳都要先有 lobby 包才有
+    # spine 可畫），而 core 包必載、執行期一定在 userData/assets ⇒ asar 內那份是
+    # 重複的 27MB。2026-11-04 審計裁定不進 asar：原本 build.files 有、CI 從不抽，
+    # 同一份契約在打包機與 CI 上是兩種事實（打包版多 27MB、CI 版沒有）。要改回
+    # asar 請連 CI 的 tar 抽取行一起改（R4 會抓）。
+    "particles":   {"asar": None, "ci_fetch": False},
     "spine_noise": {"asar": "assets/spine_noise/**", "ci_fetch": True},
 }
 
