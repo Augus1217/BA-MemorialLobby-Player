@@ -15,7 +15,8 @@ const LOBBY = process.env.LOBBY || 'Hanako_home';
 const WAIT_S = Number(process.env.WAIT_S) || 40;
 const IDLE_S = Number(process.env.IDLE_S) || 8;
 const OUT = path.join(require('os').homedir(), '.cache', 'ba-probe', 'ui20');
-const W = 1600, H = 900;
+const W = Number(process.env.W) || 1600, H = Number(process.env.H) || 900;
+const OUT_TAG = process.env.OUT_TAG || '';
 let vite = null, win = null, done = false;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,7 +48,7 @@ app.setPath('userData', path.join(require('os').homedir(), '.cache', 'ba-probe',
 
 async function shot(name) {
   const img = await win.webContents.capturePage();
-  const fn = path.join(OUT, name + '.png');
+  const fn = path.join(OUT, name + OUT_TAG + '.png');
   fs.writeFileSync(fn, img.toPNG());
   console.log('[ui20] 拍下', fn);
 }
