@@ -635,8 +635,8 @@ const CTL_I18N = {
   rank:      { 'zh-TW': '人氣排行',      'zh-CN': '人气排行',  'ja': '人気ランキング',      'en': 'Top lobbies',          'ko': '인기 순위' },
   post:      { 'zh-TW': '濾鏡效果',        'zh-CN': '滤镜效果',       'ja': 'フィルター効果',      'en': 'Filter',               'ko': '필터 효과' },
   voiceLang: { 'zh-TW': '語音',          'zh-CN': '语音',      'ja': 'ボイス',              'en': 'Voice',                'ko': '보이스' },
-  voiceJp:   { 'zh-TW': '日文',          'zh-CN': '日文',      'ja': '日本語',              'en': 'JP',                   'ko': '일본어' },
-  voiceKr:   { 'zh-TW': '韓文',          'zh-CN': '韩文',      'ja': '韓国語',              'en': 'KR',                   'ko': '한국어' },
+  voiceJp:   { 'zh-TW': '日語',          'zh-CN': '日语',      'ja': '日本語',              'en': 'JP',                   'ko': '일본어' },
+  voiceKr:   { 'zh-TW': '韓語',          'zh-CN': '韩语',      'ja': '韓国語',              'en': 'KR',                   'ko': '한국어' },
 };
 
 function ctlText(key) {

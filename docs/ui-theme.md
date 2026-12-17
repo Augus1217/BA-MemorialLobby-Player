@@ -192,3 +192,37 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   已重新錨定（99/99 PASS）。
 - `npm run test:unit`：除 `spine_noise_l3_test`（22:32 core pack 換 CI 解碼版 PNG，
   與本輪無關）外全過；`npm run lint` 通過。
+
+---
+
+## UI 2.0 追加（2026-12-18）：字體對齊遊戲＋UI 音效＋用語對齊
+
+### 1. 介面字體按語言（原本 zh-TW 被 Malgun Gothic 渲染）
+
+- 問題：`:root --uiFont` 寫死 `'BA MalgunGothic'` 領頭 → zh-TW 介面被 Malgun（韓文字型）渲染。
+  用 Waydroid 的 TW 遊戲截圖（`prep/ui20/shot_018.png`「選項」）逐字比對字型：
+  **Noto Sans TC 最接近**（ink ratio 0.495 vs NotoTC-Medium 0.446／Malgun-Bold 0.500；
+  字形平均差 NotoTC 43.8 < NotoSansJP 51.5 < Malgun-Bold 65.6）→ 遊戲 TW 用 Noto Sans TC。
+- 修：`uiFontFor(uiLang)`＋`applyDocLang()` 設 `--uiFont`（與 `#chatDialog` 的 `--chatFont`／
+  `balloonFont` 同一套語言規則）：tw/cn → `'BA NotoSansTC'`；ja/kr/en → `'BA MalgunGothic'`
+  （kr 後備 `BA NotoSansKR`）。ui20_probe 加字體斷言。
+
+### 2. UI 音效（遊戲原版 AudioClip）
+
+- 遊戲的 UI 除了滑鼠點擊特效（既有 clickfx）還有音效。從 JP bundles 的 UI 音效包抽出 5 顆
+  （`Assets/scripts/extract_ui_sfx.py` → `manual/ui/*.ogg` → core pack `assets/ui/`）：
+  | kind | 遊戲 clip | 長度 | 用在哪 |
+  |---|---|---|---|
+  | click | `UI_Button_Touch`（prolog sfx_ui） | 0.044s | 一般按鈕／清單列／分頁／勾選 |
+  | back | `UI_Button_Back` | 0.071s | 關閉 X／取消／返回 |
+  | open | `UI_Notice` | 0.174s | 開設定／匯出／側欄／角色介紹 |
+  | confirm | `UI_Complete_Check` | 0.802s | 確認（skipYes／appConfirmYes／開始匯出） |
+  | error | `UI_Error_Neg` | 1.306s | `showErr` |
+- `renderer/app.js` 尾端 `playUiSfx(kind)`（AudioContext、音量 0.4–0.5、28ms 去抖）＋全域 click
+  委派（capture）；設定→視覺效果「UI 音效」可關（`localStorage ba_uisound`，預設開）。
+  provenance：`Assets/data/ui_sfx_manifest.json`。
+
+### 3. 用語對齊（Waydroid TW 實測）
+
+- 確認鈕 `確定` → **`確認`**（遊戲 通知／歡迎獎勵 彈窗的按鈕）；語音 `日文／韓文` → **`日語／韓語`**
+  （遊戲 選項→語言→變更語音：韓語／日語）；`學生列表` → **`學生清單`**（遊戲學生畫面標題）。
