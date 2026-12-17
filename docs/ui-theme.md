@@ -136,3 +136,59 @@ Sprite 物件），所以**版面間距仍是 App 既有值**，貼圖以 CSS �
 
 `tests/ui_theme_probe_main.js`（6 張截圖：HUD／設定／兩個分頁／匯出／側欄），
 console 0 錯。截圖在 `~/.cache/ba-probe/ui_theme/`。
+
+---
+
+## UI 2.0（2026-12-17）：實際玩 BA 之後的整套重寫
+
+前四層（v1 色票 → v2 貼圖 → v3 遊戲 sprite → v4 補抽）是「把遊戲顏色搬過來」；
+2.0 的來源不同：**在 Waydroid 上真的打開日服 BA 玩一輪**（登入→簽到簿→主大廳→選單→
+選項→學生清單→編輯→角色頁），把看到的版面／色票／元件語彙量下來，重寫 App 的
+UI/UX 骨架（不是再加一層 override，而是換版面）。
+
+### 量測來源（`~/BA-Agent-Output39/data/prep/ui20/shot_*.png`，1920×1040）
+
+| 觀察點 | 量到的值 | 截圖 |
+|---|---|---|
+| 選項面板底 | `#ffffff`；標題帶 `#f0f3f4` | shot_018／022／023 |
+| 左側豎排分頁底 | `#c6e9ff`；選取＝白底＋藍字＋左側藍條 | shot_018 |
+| 標題墨／內文／選取藍字 | `#2d4663`／`#506d8d`／`#005e86` | shot_018 |
+| accent（radio／選取） | `#6dd0fd` | shot_023 |
+| 主按鈕填色／字色 | `#77ddff`／`#2d4663` | shot_014／022 |
+| 標題黃底線 | `#fcef62` | shot_018 |
+| 主大廳頂列 | 左上深藍斜切名牌（Lv.＋名＋經驗條）＋右側資源膠囊＋圓形圖示鈕 | shot_016 crop_lobby_top |
+| 主大廳底列 | 白霧條＋8 個「圖示在上、文字在下」導覽項 | shot_016 crop_lobby_bottom |
+| 學生清單 | 標題帶＋搜尋＋排序；白卡列（頭像＋名） | shot_024／030 |
+| 對話框／通知彈窗 | 白底圓角、標題居中＋黃底線、右下主鈕 | shot_014／017 |
+
+### 改了什麼（`index.html` 尾端 `UI 2.0` CSS 層＋HTML 骨架）
+
+1. **HUD 重排**：左上深藍斜切名牌（`#titleCap` 紀念大廳 caption＋`#charName`）；
+   右上 `#hudTopBtns` 兩顆白圓鈕（遊戲 `icon_info`／`icon_skip` sprite mask）。
+   HUD 改為**常駐**（BA 大廳 UI 一直看得到；要乾淨畫面用「專注模式」）。
+2. **底部導覽列 `#hudBottom`**：原 `#sbCtrl` 的 7 顆控制鈕＋「學生」＋語音切換整組搬進
+   BA 式底列（`#hudNav`，白霧條、圖示在上文字在下、`.on` 藍底）。id 全部不變。
+3. **設定面板＝BA「選項」版面**：`#settingsPanel.open` 改 CSS grid
+   （`64px 1fr auto` × `196px 1fr`）：`.u20-head` 標題帶（黃底線＋`#setCloseX`）→
+   左側豎排 `.set-tabs`（`#c6e9ff` 底、選取白底＋左藍條）→ 右側各 `setTab*` 各自捲動。
+4. **側欄＝BA「學生清單」**：`.sb-titlebar`（`學生列表`＋藍豎條標題）＋`.sb-searchrow`；
+   白卡列 `.sb-item`（圓角 13、頭像 38px 圓角框、選取藍底＋左 accent 條）。
+5. **匯出面板／角色介紹面板／確認框**：白底＋標題帶黃底線＋藍主鈕；角色介紹改白底
+   （原本 `.info-lines .line` 是深色主題的近白字 → 2.0 一併改墨色，台詞可讀）。
+6. **確認框 z-index 60 → 80**：舊值與 `#settingsPanel` 同層且 DOM 在後 → 從設定頁開的
+   確認框（管理空間→刪全部大廳包）整個被設定面板蓋住（2.0 前就存在的 bug）。
+7. **控制項統一**：`.segs`／`.sbtn`／`.btnTxt`／input／select／range（BA 音量條）全部
+   換成 2.0 語彙；`#settingsPanel .lbl[data-i18n]` 的 v3 白→灰漸層字（在白底上幾乎
+   看不見）改回墨色。
+8. **i18n**：`ui_i18n.json` 加 `hud.caption`、`nav.students`（5 語齊全，check_i18n 通過）。
+9. **小螢幕**：≤760px 底列縮圖示、設定面板單欄（分頁橫排）。
+
+### 驗證
+
+- `tests/ui20_probe_main.js`（新）：結構斷言（`#hudNav` 8 項、`#titleCap`、`.u20-head`、
+  `#setCloseX`、`.sb-title`）＋ 11 張截圖（HUD／設定 5 分頁／匯出／側欄／介紹／確認框）
+  → `~/.cache/ba-probe/ui20/`，console 0 錯。
+- `tests/gcl_row_probes_test.mjs`：8 條 app.js 行號因 12-16/17 夜班改碼漂移 >±64 →
+  已重新錨定（99/99 PASS）。
+- `npm run test:unit`：除 `spine_noise_l3_test`（22:32 core pack 換 CI 解碼版 PNG，
+  與本輪無關）外全過；`npm run lint` 通過。

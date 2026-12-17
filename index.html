@@ -1367,7 +1367,487 @@
     #settingsPanel .panel-title { font-size: var(--ba-fs-48); letter-spacing: var(--ba-spacing-x); }
     #settingsPanel .set-head[data-i18n] { font-size: var(--ba-fs-42); letter-spacing: var(--ba-spacing-x); }
 
-  </style>
+  
+    /* ════════════════════════════════════════════════════════════════════════
+       UI 2.0 — 蔚藍檔案式 UI/UX 重寫（2026-12-17）
+       ────────────────────────────────────────────────────────────────────────
+       來源：實際在 Waydroid 玩 BA（截圖 prep/ui20/shot_*.png）量到的色票與版面：
+         面板白 #ffffff／標題帶 #f0f3f4／左側 tab 底 #c6e9ff／選取藍字 #005e86
+         標題墨 #2d4663／內文 #506d8d／accent #6dd0fd／主按鈕 #77ddff／黃底線 #fcef62
+       本層在 v1–v4 主題層之後，只覆寫外觀／版面／動效，不動 id、不動功能選擇器。
+       ════════════════════════════════════════════════════════════════════════ */
+    :root {
+      --u20-ink: #2d4663;
+      --u20-ink2: #506d8d;
+      --u20-muted: #7f97ad;
+      --u20-accent: #6dd0fd;
+      --u20-accent2: #77ddff;
+      --u20-deep: #005e86;
+      --u20-tab: #c6e9ff;
+      --u20-yellow: #fcef62;
+      --u20-panel: #ffffff;
+      --u20-band: #f0f3f4;
+      --u20-line: #cfe4f2;
+      --u20-line2: #e3f1fa;
+      --u20-shadow: 0 18px 60px rgba(12, 40, 70, .35);
+    }
+
+    /* ── 1. HUD 頂部：BA 大廳左上名牌（斜切深藍板）＋右上白色圓鈕 ── */
+    #hudTop {
+      justify-content: space-between; align-items: flex-start;
+      padding: 16px calc(20px + var(--sa-r)) 16px calc(20px + var(--sa-l));
+    }
+    #hudTop #btnInfo, #hudTop #btnSkip { position: static; }
+    #hudTopBtns { display: flex; gap: 10px; }
+    #titleBlock {
+      text-align: left; pointer-events: none !important;
+      display: inline-flex; flex-direction: column; gap: 1px;
+      padding: 7px 40px 8px 16px; min-width: 168px;
+      background: linear-gradient(180deg, #3a5c86 0%, #29476c 58%, #223b5c 100%);
+      clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+      border-radius: 3px;
+      box-shadow: 0 6px 18px rgba(8, 30, 60, .35);
+    }
+    #titleCap {
+      font-size: 11px; letter-spacing: .24em; font-weight: 700;
+      color: #9fd9ff; line-height: 1.15;
+    }
+    #charName {
+      color: #ffffff; font-size: 21px; letter-spacing: .05em; font-weight: 700;
+      line-height: 1.25; text-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+    }
+    /* HUD 常駐（BA 大廳 UI 一直看得到）；要乾淨畫面用「專注模式」（body.focusMode 全隱） */
+    #hud.idle #hudTop { opacity: 1; transform: none; }
+    #hud.idle { pointer-events: none; }
+    #hud.idle #hudBottom { pointer-events: auto; }
+    #hud.idle #hudTop .btn, #hud.idle #hudBottom .ctl-btn, #hud.idle #hudBottom .segs button { pointer-events: auto; }
+
+    /* ── 2. 按鈕（圖示鈕）：白底圓鈕＋深藍墨（BA 大廳的圖示鈕語彙） ── */
+    .btn {
+      width: 44px; height: 44px;
+      background: linear-gradient(180deg, #ffffff 0%, #eef8ff 100%);
+      border: 0; border-radius: 50%; color: var(--u20-ink);
+      box-shadow: 0 3px 12px rgba(12, 44, 76, .28), inset 0 -2px 0 rgba(109, 208, 253, .35);
+      filter: none;
+      transition: transform .12s ease, box-shadow .15s ease, background .15s ease, color .15s ease;
+    }
+    .btn:hover {
+      background: linear-gradient(180deg, #ffffff, #dff4ff);
+      color: var(--u20-deep);
+      box-shadow: 0 0 0 3px rgba(109, 208, 253, .5), 0 3px 12px rgba(12, 44, 76, .28);
+    }
+    .btn:active { transform: scale(.93); }
+    .btn-ico { background-color: var(--u20-ink); }
+    .btn:hover .btn-ico { background-color: var(--u20-deep); }
+
+    /* ── 3. 底部導覽列（#hudBottom）：BA 大廳底列（白霧條＋圖示在上文字在下） ── */
+    #hudBottom {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      display: flex; justify-content: center;
+      padding: 0 10px calc(10px + var(--sa-b));
+      pointer-events: none;
+    }
+    #hudNav {
+      pointer-events: auto;
+      display: flex; align-items: stretch; gap: 2px;
+      padding: 6px 10px;
+      max-width: 97vw; overflow-x: auto; scrollbar-width: none;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, .95) 0%, rgba(232, 246, 255, .93) 100%);
+      border: 1.5px solid rgba(255, 255, 255, .98);
+      box-shadow: 0 10px 32px rgba(10, 40, 72, .30), inset 0 1px 0 #fff;
+      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    }
+    #hudNav::-webkit-scrollbar { display: none; }
+    .ctl-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      min-width: 74px; padding: 7px 8px 6px;
+      background: transparent; border: 0; border-radius: 13px;
+      color: var(--u20-ink); font-size: 12px; font-weight: 700; letter-spacing: .01em; line-height: 1.1;
+      cursor: var(--cur-img) var(--cur-hx) var(--cur-hy), pointer;
+      transition: background .15s, color .15s, transform .1s;
+    }
+    .ctl-btn .ico { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: #3d93c9; }
+    .ctl-btn .ico svg { width: 22px; height: 22px; }
+    .ctl-btn .tt { white-space: nowrap; }
+    .ctl-btn:hover { background: #e2f4ff; color: var(--u20-deep); }
+    .ctl-btn:hover .ico { color: var(--u20-deep); }
+    .ctl-btn:active { transform: scale(.95); }
+    .ctl-btn.on {
+      background: linear-gradient(180deg, #c9edff, #96d9ff);
+      color: var(--u20-deep);
+      box-shadow: inset 0 0 0 1px rgba(109, 208, 253, .75);
+    }
+    .ctl-btn.on .ico { color: var(--u20-deep); }
+    .ctl-btn.off { opacity: .42; }
+    /* 學生列表鈕（原 #btnStudents，搬進底列） */
+    #btnStudents {
+      position: static; left: auto; top: auto; transform: none; z-index: auto;
+      width: auto; height: auto; border-radius: 13px;
+    }
+    #btnStudents .btn-ico { width: 22px; height: 22px; background-color: currentColor; }
+    #btnStudents:hover .btn-ico { background-color: currentColor; }
+    #btnStudents .ico { color: #3d93c9; }
+    #btnStudents:hover .ico { color: var(--u20-deep); }
+    /* 底列右端的語音切換 */
+    #hudVoice {
+      display: flex; align-items: center; gap: 6px;
+      padding: 0 4px 0 10px; margin-left: 4px;
+      border-left: 1px solid var(--u20-line);
+    }
+    #hudVoice .lbl { font-size: 11px; color: var(--u20-ink2); font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+    #hudVoice .segs { gap: 3px; }
+    #hudVoice .segs button { padding: 4px 8px; font-size: 12px; border-radius: 8px; }
+
+    /* ── 4. 共用控制項：分段鈕／文字鈕（BA 淺底藍框圓角） ── */
+    .segs { display: flex; gap: 4px; }
+    .segs button {
+      border: 1.5px solid var(--u20-line); border-image: none; border-radius: 9px;
+      background: #ffffff; color: var(--u20-ink2);
+      padding: 5px 12px; font-size: 14px; font-weight: 700;
+      clip-path: none; box-shadow: none;
+      cursor: var(--cur-img) var(--cur-hx) var(--cur-hy), pointer;
+      transition: background .12s, color .12s, border-color .12s;
+    }
+    .segs button:hover { background: #e8f7ff; color: var(--u20-deep); border-color: #9fdcff; }
+    .segs button.on {
+      background: linear-gradient(180deg, #d4f1ff 0%, #a8e2ff 100%);
+      border-color: var(--u20-accent); color: var(--u20-deep);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8);
+    }
+    .segs button.dis { opacity: .4; }
+
+    .sbtn, .btnTxt {
+      border: 1.5px solid var(--u20-line); border-image: none; border-radius: 10px;
+      background: #ffffff; color: var(--u20-ink);
+      padding: 8px 18px; font-size: 14px; font-weight: 700; letter-spacing: .02em;
+      box-shadow: 0 1px 2px rgba(20, 60, 100, .08);
+      clip-path: none;
+      transition: background .12s, border-color .12s, transform .1s;
+    }
+    .sbtn:hover, .btnTxt:hover { background: #e8f7ff; border-color: #8fd8ff; color: var(--u20-deep); filter: none; }
+    .sbtn:active, .btnTxt:active { transform: translateY(1px); }
+    .sbtn.primary, .btnTxt.primary {
+      border: 0; border-image: none;
+      background: linear-gradient(180deg, #8fe4ff 0%, #5ecdfb 100%);
+      color: #123c5c; font-weight: 800;
+      box-shadow: 0 3px 10px rgba(60, 170, 230, .35), inset 0 1px 0 rgba(255, 255, 255, .7);
+      text-shadow: none;
+    }
+    .sbtn.primary:hover, .btnTxt.primary:hover { filter: brightness(1.04); }
+    .sbtn.danger { color: #b3312f; border-color: #f2b6b6; background: #fff6f6; }
+    .sbtn.danger:hover { background: #ffecec; }
+    .sbtn:disabled, .btnTxt:disabled { opacity: .5; }
+
+    /* ── 5. 側欄：BA「學生清單」語彙（標題帶＋搜尋列＋白卡列） ── */
+    #sidePanel {
+      width: min(380px, 92vw);
+      background: linear-gradient(180deg, #f2faff 0%, #e6f4fd 100%);
+      border-right: 1.5px solid #ffffff;
+      box-shadow: 8px 0 34px rgba(8, 34, 64, .32);
+      color: var(--u20-ink);
+    }
+    #sidePanel .sb-head {
+      display: block; padding: 14px 14px 12px;
+      background: #ffffff; border-bottom: 1.5px solid var(--u20-line);
+    }
+    .sb-titlebar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .sb-title {
+      font-size: 19px; font-weight: 800; color: var(--u20-ink); letter-spacing: .04em;
+      padding-left: 10px; border-left: 4px solid var(--u20-accent); line-height: 1.15;
+    }
+    #sbClose { width: 32px; height: 32px; border-radius: 10px; font-size: 17px; }
+    .sb-searchrow { display: flex; gap: 8px; align-items: center; }
+    #sbSearch {
+      flex: 1; min-width: 0;
+      border: 1.5px solid var(--u20-line); border-image: none; border-radius: 10px;
+      background: #f7fcff; color: var(--u20-ink);
+      padding: 8px 12px; font-size: 14px; outline: none;
+      box-shadow: none;
+    }
+    #sbSearch:focus { border-color: var(--u20-accent); box-shadow: 0 0 0 3px rgba(109, 208, 253, .3); }
+    #sbSearch::placeholder { color: var(--u20-muted); }
+    #sbList { padding: 8px 10px 20px; }
+    #sbList::-webkit-scrollbar { width: 8px; }
+    #sbList::-webkit-scrollbar-thumb { background: #b9dff2; border-radius: 4px; }
+    .sb-group-head {
+      color: var(--u20-ink2); font-size: 12px; letter-spacing: .1em; font-weight: 700;
+      padding: 10px 4px 5px;
+    }
+    .sb-item {
+      display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+      background: #ffffff; color: var(--u20-ink);
+      border: 1.5px solid transparent; border-image: none; border-radius: 13px;
+      padding: 7px 8px; margin-bottom: 6px;
+      font-size: 15px; font-weight: 600;
+      box-shadow: 0 1px 3px rgba(24, 64, 104, .12);
+      cursor: var(--cur-img) var(--cur-hx) var(--cur-hy), pointer;
+      transition: background .12s, border-color .12s;
+    }
+    .sb-item:hover { background: #f4fbff; border-color: #9fdcff; filter: none; color: var(--u20-ink); }
+    .sb-item.cur, .sb-item.is-active, .sb-item.on {
+      background: linear-gradient(90deg, #d3efff 0%, #eaf8ff 100%);
+      border-color: var(--u20-accent); color: var(--u20-deep); font-weight: 800;
+      box-shadow: inset 4px 0 0 var(--u20-accent), 0 1px 3px rgba(24, 64, 104, .12);
+    }
+    .sb-ico {
+      width: 38px; height: 38px; border-radius: 10px; flex: none;
+      border: 1.5px solid #d6eaf8; object-fit: cover; background: #ffffff;
+    }
+    .sb-item.cur .sb-ico { border-color: var(--u20-accent); }
+    .sb-keyhint { color: var(--u20-muted); font-size: 11px; }
+    .sb-pin { color: #93a9c0; }
+    .sb-pin:hover { background: rgba(109, 208, 253, .25); color: var(--u20-deep); }
+    .sb-pin.is-pin { color: #e2a600; }
+    .sb-hot { color: #e08a00; }
+    .sb-empty { color: var(--u20-muted); }
+
+    /* ── 6. 設定面板＝BA「選項」版面：標題帶（黃底線）＋左側豎排分頁＋右內容 ── */
+    #settingsPanel {
+      width: min(1120px, 94vw); height: min(760px, 90dvh);
+      max-height: calc(100dvh - 20px - var(--sa-t) - var(--sa-b));
+      padding: 0; overflow: hidden;
+      border: 2px solid #ffffff; border-image: none; border-radius: 20px;
+      background: var(--u20-panel);
+      box-shadow: var(--u20-shadow);
+      color: var(--u20-ink);
+      font-size: 15px;
+    }
+    #settingsPanel.open {
+      display: grid;
+      grid-template-columns: 196px 1fr;
+      grid-template-rows: 64px 1fr auto;
+      animation: panelIn .22s ease-out;
+    }
+    #settingsPanel .u20-head {
+      grid-column: 1 / -1; grid-row: 1;
+      display: flex; align-items: center; justify-content: center; position: relative;
+      background: linear-gradient(180deg, #f7fafb 0%, #eef3f5 100%);
+      border-bottom: 1px solid var(--u20-line);
+    }
+    #settingsPanel .u20-head-title {
+      font-size: 26px; font-weight: 800; color: var(--u20-ink);
+      letter-spacing: .12em; line-height: 1; padding: 2px 24px 10px; position: relative;
+    }
+    #settingsPanel .u20-head-title::after {
+      content: ""; position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+      width: 62px; height: 5px; border-radius: 2px; background: var(--u20-yellow);
+    }
+    #settingsPanel .u20-x {
+      position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+      width: 38px; height: 38px; border: 0; border-radius: 50%;
+      background: transparent; color: var(--u20-ink); font-size: 22px; line-height: 1;
+      cursor: var(--cur-img) var(--cur-hx) var(--cur-hy), pointer;
+    }
+    #settingsPanel .u20-x:hover { background: #dff3ff; color: var(--u20-deep); }
+    #settingsPanel .set-tabs {
+      grid-column: 1; grid-row: 2;
+      display: flex; flex-direction: column; gap: 0;
+      margin: 0; padding: 8px 0;
+      background: var(--u20-tab);
+      border-right: 1px solid #a9d7f0; border-bottom: 0;
+      overflow-y: auto;
+    }
+    #settingsPanel .set-tabs button {
+      border: 0; border-image: none; border-radius: 0;
+      background: transparent; color: var(--u20-ink);
+      font-size: 17px; font-weight: 700; letter-spacing: .04em;
+      padding: 14px 16px 14px 22px; text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, .55);
+      clip-path: none; transition: background .12s, color .12s;
+    }
+    #settingsPanel .set-tabs button:hover { background: rgba(255, 255, 255, .5); color: var(--u20-deep); filter: none; }
+    #settingsPanel .set-tabs button.on {
+      background: #ffffff; color: var(--u20-deep);
+      border-image: none;
+      box-shadow: inset 5px 0 0 var(--u20-accent);
+    }
+    #settingsPanel > div[id^="setTab"] {
+      grid-column: 2; grid-row: 2;
+      min-height: 0; overflow-y: auto;
+      padding: 16px 28px 18px;
+      flex: none;
+    }
+    #settingsPanel > .panel-btns {
+      grid-column: 2; grid-row: 3;
+      margin: 0; padding: 10px 28px 14px;
+      border-top: 1px solid var(--u20-line2);
+      justify-content: flex-end;
+    }
+    #settingsPanel .set-section { border-top: 0; padding-top: 0; margin: 0 0 20px; }
+    #settingsPanel .set-head {
+      border-left: 0; border-image: none; background: none; padding: 0 0 6px 12px;
+      position: relative; margin-bottom: 10px;
+      font-size: 19px; line-height: 1.3; font-weight: 800; letter-spacing: .03em;
+      color: var(--u20-ink); border-bottom: 1px solid var(--u20-line);
+    }
+    #settingsPanel .set-head::before {
+      content: ""; position: absolute; left: 0; top: 4px; bottom: 10px; width: 4px;
+      border-radius: 2px; background: var(--u20-accent);
+    }
+    #settingsPanel .set-head[data-i18n]::after { content: none; }
+    #settingsPanel .set-head[data-i18n] { border-image: none; background: none; }
+    #settingsPanel .panel-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; }
+    #settingsPanel .lbl, #settingsPanel .panel-row .lbl { color: var(--u20-ink2); font-weight: 600; }
+    #settingsPanel .lbl[data-i18n], #exportPanel .lbl[data-i18n] {
+      background: none; -webkit-background-clip: border-box; background-clip: border-box;
+      -webkit-text-fill-color: currentColor; color: var(--u20-ink2);
+    }
+    #settingsPanel .panel-title { font-size: 22px; }
+    #settingsPanel input[type="text"], #settingsPanel input[type="number"], #settingsPanel input[type="search"],
+    #settingsPanel select, #exportPanel input, #exportPanel select, #expTalkSel, #expCustomRow input {
+      border: 1.5px solid var(--u20-line); border-image: none; border-radius: 9px;
+      background: #f8fcff; color: var(--u20-ink);
+      padding: 6px 10px; font-size: 14px;
+      box-shadow: none;
+    }
+    #settingsPanel input:focus, #settingsPanel select:focus, #exportPanel input:focus,
+    #exportPanel select:focus, #expTalkSel:focus {
+      outline: none; border-color: var(--u20-accent);
+      box-shadow: 0 0 0 3px rgba(109, 208, 253, .3);
+    }
+    #settingsPanel select, #exportPanel select { background-color: #ffffff; }
+    .ck { color: var(--u20-ink); font-size: 14px; }
+    #settingsPanel .ck, #exportPanel .ck { color: var(--u20-ink); }
+    #settingsPanel .spaceGroup { border: 1px solid var(--u20-line); border-image: none; border-radius: 12px; background: #ffffff; overflow: hidden; }
+    #settingsPanel .spaceGroupHead { color: var(--u20-ink); }
+    #settingsPanel .spaceGroupHead .sg-sub, #settingsPanel .spaceMeta { color: var(--u20-ink2); }
+    #settingsPanel .spaceName { color: var(--u20-ink); }
+    #settingsPanel .spaceSummary { color: var(--u20-ink2); }
+    #settingsPanel .spaceToolbar input[type="search"], #settingsPanel .spaceToolbar select { min-height: 32px; }
+    #settingsPanel progress, #settingsPanel .bar { border-image: none; border-radius: 999px; background-color: #d8ecf8 !important; }
+    #settingsPanel progress::-webkit-progress-value, #settingsPanel .bar > * { background: var(--u20-accent); }
+
+    /* ── 7. 匯出面板（BA 小彈窗：標題帶黃底線＋白底） ── */
+    #exportPanel {
+      width: min(460px, 92vw);
+      padding: 0 0 16px; overflow: hidden auto;
+      border: 2px solid #ffffff; border-image: none; border-radius: 18px;
+      background: var(--u20-panel);
+      box-shadow: var(--u20-shadow);
+      color: var(--u20-ink);
+    }
+    #exportPanel.open { display: block; }
+    #exportPanel .panel-title {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      margin: 0; padding: 14px 18px 14px;
+      background: linear-gradient(180deg, #f7fafb 0%, #eef3f5 100%);
+      border-bottom: 1px solid var(--u20-line);
+      font-size: 23px; font-weight: 800; letter-spacing: .06em; color: var(--u20-ink);
+      position: relative;
+    }
+    #exportPanel .panel-title::before { content: none; }
+    #exportPanel .panel-title::after {
+      content: ""; position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%);
+      width: 54px; height: 5px; border-radius: 2px; background: var(--u20-yellow);
+    }
+    #exportPanel .panel-row { padding: 0 22px; margin: 11px 0; }
+    #exportPanel .panel-row .lbl { font-size: 14px; }
+    #exportPanel .panel-btns { padding: 0 22px; margin-top: 16px; }
+    #expChar { color: var(--u20-ink2); font-size: 14px; }
+
+    /* ── 8. 角色介紹面板（右側抽屜，白底 BA 側欄） ── */
+    #infoPanel {
+      border-left: 2px solid #ffffff; border-image: none;
+      background: linear-gradient(180deg, #ffffff 0%, #f2faff 100%);
+      box-shadow: -10px 0 40px rgba(8, 30, 60, .3);
+      color: var(--u20-ink);
+    }
+    #infoPanel .info-head {
+      background: linear-gradient(180deg, #f7fafb 0%, #eef3f5 100%);
+      border-bottom: 1px solid var(--u20-line);
+    }
+    #infoIcon { border-radius: 12px; border: 1.5px solid var(--u20-line); background: #ffffff; }
+    #infoName { color: var(--u20-ink); font-weight: 800; }
+    #infoPanel .info-status, #infoPanel .info-meta { color: var(--u20-ink2); }
+    #infoPanel .info-status { background: #eaf6ff; border-left: 3px solid var(--u20-accent); border-radius: 8px; }
+    #infoPanel .info-meta .k { color: var(--u20-muted); opacity: 1; }
+    #infoPanel .info-sec {
+      color: var(--u20-ink); border-left: 3px solid var(--u20-accent); padding-left: 8px;
+      opacity: 1; letter-spacing: .1em; font-weight: 800; font-size: 14px;
+    }
+    #infoPanel .info-intro, #infoPanel .info-lines { color: var(--u20-ink2); }
+    #infoPanel [data-i18n], #infoPanel .muted { color: var(--u20-ink2); }
+    #infoPanel .info-lines .line {
+      background: #f6fbff; border: 1px solid var(--u20-line); color: var(--u20-ink); border-radius: 10px;
+    }
+    #infoPanel .info-lines .line .no { opacity: .55; color: var(--u20-muted); }
+    #infoPanel .info-lines .line .play { color: #3d93c9; opacity: .8; }
+    #infoPanel .info-lines .line.playing { border-color: var(--u20-accent); background: #e3f4ff; }
+    #infoPanel .info-lines .line.playing .play { color: var(--u20-deep); }
+    #infoPanel .info-lines .line .prog { background: #d8ecf8; }
+    #infoPanel .info-lines .line .prog i { background: var(--u20-accent); }
+    #infoPanel .info-lines .gsep { background: linear-gradient(90deg, transparent, #b9dff2, transparent); }
+    #infoPanel .info-empty { color: var(--u20-muted); opacity: 1; }
+
+    /* ── 9. 確認對話框（BA 通知彈窗：白底圓角＋標題黃底線＋藍主鈕） ──
+       z-index 80：舊值 60 與 #settingsPanel 同層，DOM 順序上 settingsPanel 在後 →
+       從設定頁開的確認框（例：管理空間→刪全部大廳包）整個被設定面板蓋住。 */
+    #skipConfirm, #appConfirm { z-index: 80; }
+    #skipConfirmBox, #appConfirmBox {
+      border: 2px solid #ffffff; border-image: none; border-radius: 18px;
+      background: #ffffff; color: var(--u20-ink);
+      box-shadow: var(--u20-shadow);
+      padding: 24px 30px 20px;
+    }
+    #skipConfirmTitle, #appConfirmTitle { color: var(--u20-ink); font-weight: 800; font-size: 20px; }
+    #skipConfirmMsg, #appConfirmMsg { color: var(--u20-ink2); }
+    #skipConfirmBox::before, #appConfirmBox::before {
+      content: ""; display: block; width: 54px; height: 5px; margin: 0 auto 12px;
+      border-radius: 2px; background: var(--u20-yellow);
+    }
+
+    /* ── 10. toast／REC／雜項 ── */
+    #toast {
+      background: #ffffff; color: var(--u20-ink);
+      border: 1.5px solid var(--u20-line);
+      border-radius: 999px; padding: 10px 22px;
+      box-shadow: 0 8px 26px rgba(12, 40, 70, .3);
+      font-size: 14px; font-weight: 700; letter-spacing: .03em;
+    }
+    #recBadge { background: rgba(180, 30, 40, .92); box-shadow: 0 6px 22px rgba(80, 10, 20, .4); }
+    #rotateHint {
+      background: #ffffff; color: var(--u20-ink);
+      border: 1.5px solid var(--u20-line); border-radius: 12px;
+      box-shadow: 0 8px 26px rgba(12, 40, 70, .3);
+    }
+    #err { border-radius: 12px; }
+    #loading { color: #cfe9ff; }
+    #settingsPanel ::-webkit-scrollbar, #exportPanel::-webkit-scrollbar { width: 8px; }
+    #settingsPanel ::-webkit-scrollbar-thumb, #exportPanel::-webkit-scrollbar-thumb { background: #b9dff2; border-radius: 4px; }
+
+    /* ── 10b. 滑桿（BA 音量條：淺藍細軌＋圓形亮藍鈕） ── */
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      height: 6px; border-radius: 999px;
+      background: linear-gradient(90deg, #bfe8ff 0%, #e6f5ff 100%);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #ffffff 0%, #8fdcff 55%, #4db9f0 100%);
+      border: 2px solid #ffffff; box-shadow: 0 1px 4px rgba(10, 60, 100, .35); cursor: pointer;
+    }
+
+    /* ── 11. 小螢幕：底列縮圖示、設定面板單欄 ── */
+    @media (max-width: 760px) {
+      #hudNav { padding: 4px 6px; border-radius: 16px; }
+      .ctl-btn { min-width: 58px; padding: 5px 5px 4px; font-size: 10px; }
+      .ctl-btn .ico, .ctl-btn .ico svg { width: 20px; height: 20px; }
+      #hudVoice { padding-left: 6px; }
+      #hudVoice .lbl { display: none; }
+      #settingsPanel.open { grid-template-columns: 1fr; grid-template-rows: 56px auto 1fr auto; }
+      #settingsPanel .set-tabs {
+        grid-column: 1; grid-row: 2; flex-direction: row; overflow-x: auto;
+        padding: 0; border-right: 0; border-bottom: 1px solid var(--u20-line);
+      }
+      #settingsPanel .set-tabs button { border-bottom: 0; padding: 10px 16px; white-space: nowrap; }
+      #settingsPanel .set-tabs button.on { box-shadow: inset 0 -4px 0 var(--u20-accent); }
+      #settingsPanel > div[id^="setTab"] { grid-column: 1; grid-row: 3; padding: 12px 16px; }
+      #settingsPanel > .panel-btns { grid-column: 1; grid-row: 4; padding: 8px 16px 12px; }
+    }
+
+</style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
     function updateCursor() {
@@ -1404,10 +1884,13 @@
   <div id="hud">
     <div id="hudTop" class="hudbar">
       <div id="titleBlock">
+        <div id="titleCap" data-i18n="hud.caption">紀念大廳</div>
         <div id="charName"></div>
       </div>
-      <button id="btnInfo" class="btn" data-i18n-title="hud.info" title="角色介紹"><span class="btn-ico" id="icoInfo" aria-hidden="true"></span></button>
-      <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><span class="btn-ico" id="icoSkip" aria-hidden="true"></span></button>
+      <div id="hudTopBtns">
+        <button id="btnInfo" class="btn" data-i18n-title="hud.info" title="角色介紹"><span class="btn-ico" id="icoInfo" aria-hidden="true"></span></button>
+        <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><span class="btn-ico" id="icoSkip" aria-hidden="true"></span></button>
+      </div>
     </div>
   </div>
 
@@ -1429,26 +1912,32 @@
     </div>
   </div>
 
-  <button id="btnStudents" class="btn" data-i18n-title="hud.students" title="學生列表"><span class="btn-ico" id="icoStudents" aria-hidden="true"></span></button>
   <div id="sidePanel">
     <div class="sb-head">
-      <input id="sbSearch" type="text" data-i18n-ph="sidebar.searchPh" data-i18n-aria-label="a11y.searchStudents" placeholder="搜尋學生 / 名稱 / ID…" />
-      <button id="sbSort" class="btn" data-i18n-title="sidebar.sortName" title="名稱排序" style="width:34px; height:34px; border-radius:6px; flex:none;">A↓</button>
-      <button id="sbClose" class="btn" data-i18n-title="sidebar.close" title="收合">×</button>
+      <div class="sb-titlebar">
+        <div class="sb-title" data-i18n="hud.students">學生列表</div>
+        <button id="sbClose" class="btn" data-i18n-title="sidebar.close" title="收合">×</button>
+      </div>
+      <div class="sb-searchrow">
+        <input id="sbSearch" type="text" data-i18n-ph="sidebar.searchPh" data-i18n-aria-label="a11y.searchStudents" placeholder="搜尋學生 / 名稱 / ID…" />
+        <button id="sbSort" class="btn" data-i18n-title="sidebar.sortName" title="名稱排序" style="width:34px; height:34px; border-radius:6px; flex:none;">A↓</button>
+      </div>
     </div>
     <div id="sbList"></div>
-    <div id="sbCtrl">
-      <div class="ctl-grid">
-        <button id="btnCtlBgm" class="ctl-btn" title="音樂"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.2V6.2l7.6-1.9v12.4"/><path d="M6.9 16.9a2 2 0 1 0 4.1-.1 2 2 0 0 0-4.1.1z"/><path d="M14.5 15.6a2 2 0 1 0 4.1-.1 2 2 0 0 0-4.1.1z"/></svg></span><span class="tt" data-ck="bgm">音樂</span></button>
-        <button id="btnCtlFull" class="ctl-btn" title="全螢幕"><span class="ico"><svg class="fs-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4.5h4.5"/><path d="M15.5 4.5H20V9"/><path d="M20 15v4.5h-4.5"/><path d="M8.5 19.5H4V15"/></svg><svg class="fs-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5V9H4.5"/><path d="M15 4.5V9h4.5"/><path d="M15 19.5V15h4.5"/><path d="M9 19.5V15H4.5"/></svg></span><span class="tt" data-ck="full">全螢幕</span></button>
-        <button id="btnCtlFocus" class="ctl-btn" title="專注模式"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.1"/><circle cx="12" cy="12" r="4.3"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/></svg></span><span class="tt" data-ck="focus">專注模式</span></button>
-        <button id="btnCtlExport" class="ctl-btn" title="匯出影片"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.2" width="13.4" height="9.6" rx="2.4"/><circle cx="9.7" cy="12" r="2.6"/><path d="M16.4 10.2l4.6-2.2v8l-4.6-2.2"/></svg></span><span class="tt" data-ck="export">匯出影片</span></button>
-        <button id="btnCtlSettings" class="ctl-btn" title="設定"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4"/><path d="M12 3.5V7"/><path d="M20.5 12H17"/><path d="M3.5 12H7"/><path d="M12 20.5V17"/><path d="M6.2 6.2l2.3 2.3"/><path d="M17.8 6.2l-2.3 2.3"/><path d="M6.2 17.8l2.3-2.3"/><path d="M17.8 17.8l-2.3-2.3"/></svg></span><span class="tt" data-ck="settings">設定</span></button>
-        <button id="btnCtlRank" class="ctl-btn" title="人氣排行"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4.5a5 5 0 0 1-10 0V4z"/><path d="M7 5.5H4.5a2.6 2.6 0 0 0 2.7 4.6M17 5.5h2.5a2.6 2.6 0 0 1-2.7 4.6"/><path d="M12 13.5V17M8.5 20h7M10 17.2h4"/></svg></span><span class="tt" data-ck="rank">人氣排行</span></button>
-        <button id="btnCtlPost" class="ctl-btn" title="濾鏡效果"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.3" cy="12" r="5.6" opacity=".55"/><circle cx="12" cy="12" r="5.6" opacity=".55"/><circle cx="14.7" cy="12" r="5.6" opacity=".55"/></svg></span><span class="tt" data-ck="post">濾鏡效果</span></button>
-      </div>
-      <div class="ctl-sep"></div>
-      <div class="ctl-row">
+  </div>
+
+  <!-- UI 2.0：BA 大廳式底部導覽列（原 #sbCtrl 控制區整組搬進這裡，ids 不變） -->
+  <div id="hudBottom" class="hudbar">
+    <div id="hudNav" role="toolbar">
+      <button id="btnStudents" class="ctl-btn" data-i18n-title="hud.students" title="學生列表"><span class="ico"><span class="btn-ico" id="icoStudents" aria-hidden="true"></span></span><span class="tt" data-i18n="nav.students">學生</span></button>
+      <button id="btnCtlBgm" class="ctl-btn" title="音樂"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.2V6.2l7.6-1.9v12.4"/><path d="M6.9 16.9a2 2 0 1 0 4.1-.1 2 2 0 0 0-4.1.1z"/><path d="M14.5 15.6a2 2 0 1 0 4.1-.1 2 2 0 0 0-4.1.1z"/></svg></span><span class="tt" data-ck="bgm">音樂</span></button>
+      <button id="btnCtlFull" class="ctl-btn" title="全螢幕"><span class="ico"><svg class="fs-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4.5h4.5"/><path d="M15.5 4.5H20V9"/><path d="M20 15v4.5h-4.5"/><path d="M8.5 19.5H4V15"/></svg><svg class="fs-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5V9H4.5"/><path d="M15 4.5V9h4.5"/><path d="M15 19.5V15h4.5"/><path d="M9 19.5V15H4.5"/></svg></span><span class="tt" data-ck="full">全螢幕</span></button>
+      <button id="btnCtlFocus" class="ctl-btn" title="專注模式"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.1"/><circle cx="12" cy="12" r="4.3"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/></svg></span><span class="tt" data-ck="focus">專注模式</span></button>
+      <button id="btnCtlExport" class="ctl-btn" title="匯出影片"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.2" width="13.4" height="9.6" rx="2.4"/><circle cx="9.7" cy="12" r="2.6"/><path d="M16.4 10.2l4.6-2.2v8l-4.6-2.2"/></svg></span><span class="tt" data-ck="export">匯出影片</span></button>
+      <button id="btnCtlSettings" class="ctl-btn" title="設定"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4"/><path d="M12 3.5V7"/><path d="M20.5 12H17"/><path d="M3.5 12H7"/><path d="M12 20.5V17"/><path d="M6.2 6.2l2.3 2.3"/><path d="M17.8 6.2l-2.3 2.3"/><path d="M6.2 17.8l2.3-2.3"/><path d="M17.8 17.8l-2.3-2.3"/></svg></span><span class="tt" data-ck="settings">設定</span></button>
+      <button id="btnCtlRank" class="ctl-btn" title="人氣排行"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4.5a5 5 0 0 1-10 0V4z"/><path d="M7 5.5H4.5a2.6 2.6 0 0 0 2.7 4.6M17 5.5h2.5a2.6 2.6 0 0 1-2.7 4.6"/><path d="M12 13.5V17M8.5 20h7M10 17.2h4"/></svg></span><span class="tt" data-ck="rank">人氣排行</span></button>
+      <button id="btnCtlPost" class="ctl-btn" title="濾鏡效果"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.3" cy="12" r="5.6" opacity=".55"/><circle cx="12" cy="12" r="5.6" opacity=".55"/><circle cx="14.7" cy="12" r="5.6" opacity=".55"/></svg></span><span class="tt" data-ck="post">濾鏡效果</span></button>
+      <div class="ctl-row" id="hudVoice">
         <span class="lbl" id="ctlVoiceLbl">語音</span>
         <div class="segs" id="ctlVoiceSegs">
           <button data-v="jp" data-ck="voiceJp">日文</button>
@@ -1543,6 +2032,10 @@
   <div id="settingsBackdrop"></div>
   <div id="rotateHint" data-i18n="hud.rotate">建議橫向使用以獲得最佳體驗</div>
   <div id="settingsPanel">
+    <div class="u20-head">
+      <div class="u20-head-title" data-i18n="set.title">設定</div>
+      <button id="setCloseX" class="u20-x" data-i18n-title="set.close" title="關閉">×</button>
+    </div>
     <div class="set-tabs">
       <button id="setTabBtnMain" class="on" data-i18n="set.title">設定</button>
       <button id="setTabBtnWall" data-i18n="set.wall.tab">桌布</button>

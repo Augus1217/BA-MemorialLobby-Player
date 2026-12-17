@@ -6567,7 +6567,7 @@ function switchSettingsTab(tab) {
     document.getElementById('setTab' + k).style.display = tab === k.toLowerCase() ? '' : 'none';
     document.getElementById('setTabBtn' + k)?.classList.toggle('on', tab === k.toLowerCase());
   }
-  settingsPanel.scrollTop = 0;   // 分頁共用同一捲動容器，切頁回頂部
+  settingsPanel.scrollTop = 0; { const _t = document.getElementById('setTab' + tab.charAt(0).toUpperCase() + tab.slice(1)); if (_t) _t.scrollTop = 0; }   // 分頁捲動容器歸零（UI 2.0：內容區各自捲動 → 切頁也歸零）
   if (tab === 'about') { syncAboutSection(); fitSteamWidget(); }
   if (tab === 'space') refreshSpaceManager();
   if (tab === 'rank') renderRankList();
@@ -11248,7 +11248,7 @@ async function init() {
     switchSettingsTab('rank');
   });
   setClose.addEventListener('click', () => toggleSettingsPanel(false));
-  settingsBackdrop?.addEventListener('click', () => toggleSettingsPanel(false));
+  document.getElementById('setCloseX')?.addEventListener('click', () => toggleSettingsPanel(false)); settingsBackdrop?.addEventListener('click', () => toggleSettingsPanel(false));
   document.getElementById('setTabBtnMain')?.addEventListener('click', () => switchSettingsTab('main'));
   document.getElementById('setTabBtnSpace')?.addEventListener('click', () => switchSettingsTab('space'));
   document.getElementById('setTabBtnRank')?.addEventListener('click', () => switchSettingsTab('rank'));
