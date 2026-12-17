@@ -1442,6 +1442,7 @@
       box-shadow: 0 0 0 3px rgba(109, 208, 253, .5), 0 3px 12px rgba(12, 44, 76, .28);
     }
     .btn:active { transform: scale(.93); }
+    .btn, .sbtn, .btnTxt, .segs button, .set-tabs button, .u20-x { font-family: inherit; }
     .btn-ico { background-color: var(--u20-ink); }
     .btn:hover .btn-ico { background-color: var(--u20-deep); }
 
@@ -1465,6 +1466,9 @@
     }
     #hudNav::-webkit-scrollbar { display: none; }
     .ctl-btn {
+      flex: 0 0 auto;   /* 不壓縮：英文標籤（Fullscreen／Export video）比中文長，讓按鈕撐開、nav 自己橫向捲 */
+      width: auto;      /* 蓋掉 v1 的 width:100%（在 flex 橫列裡會每個按鈕吃滿整條） */
+      font-family: inherit;   /* <button> 的 UA 預設是 Arial（不吃 body 的 BA 字體）→ 標籤寬度也會差 */
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
       min-width: 74px; padding: 7px 8px 6px;
       background: transparent; border: 0; border-radius: 13px;
@@ -1474,7 +1478,7 @@
     }
     .ctl-btn .ico { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: #3d93c9; }
     .ctl-btn .ico svg { width: 22px; height: 22px; }
-    .ctl-btn .tt { white-space: nowrap; }
+    .ctl-btn .tt { white-space: nowrap; overflow: visible; text-overflow: clip; letter-spacing: 0; padding: 0 4px; }   /* 末字防裁：粗體合成會超出 advance 一點，留 4px 餘裕 */
     .ctl-btn:hover { background: #e2f4ff; color: var(--u20-deep); }
     .ctl-btn:hover .ico { color: var(--u20-deep); }
     .ctl-btn:active { transform: scale(.95); }
