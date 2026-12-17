@@ -99,6 +99,19 @@ app.whenReady().then(async () => {
     && checks.settingsHead && checks.setCloseX && checks.sbTitle;
   console.log('[ui20] 結構斷言=' + (structOk ? 'PASS' : 'FAIL'));
 
+  // UI 2.0 追加：介面字體（TW=Noto Sans TC；JP/KR/EN=Malgun）＋ UI 音效檔可取得
+  const fontInfo = await js(`(() => ({ body: getComputedStyle(document.body).fontFamily,
+    tc: document.fonts.check('16px "BA NotoSansTC"'), mg: document.fonts.check('16px "BA MalgunGothic"') }))()`);
+  console.log('[ui20] font=' + JSON.stringify(fontInfo));
+  const fontOk = /BA NotoSansTC/.test(fontInfo.body) && fontInfo.tc && fontInfo.mg;
+  console.log('[ui20] 字體斷言=' + (fontOk ? 'PASS' : 'FAIL'));
+  const sfx = await js(`(async () => { const out = {};
+    for (const f of ['ui_button_touch','ui_button_back','ui_notice','ui_complete_check','ui_error_neg']) {
+      try { const r = await fetch('assets/ui/' + f + '.ogg'); out[f] = r.ok; } catch (e) { out[f] = false; }
+    } return out; })()`);
+  const sfxOk = Object.values(sfx).every(Boolean);
+  console.log('[ui20] ui-sfx=' + JSON.stringify(sfx) + ' → ' + (sfxOk ? 'PASS' : 'FAIL'));
+
   // 1) HUD（滑鼠移入才顯示）
   win.webContents.sendInputEvent({ type: 'mouseMove', x: W / 2, y: H / 2 });
   await sleep(900);
@@ -163,5 +176,5 @@ app.whenReady().then(async () => {
   await sleep(300);
 
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

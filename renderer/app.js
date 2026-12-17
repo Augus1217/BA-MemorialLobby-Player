@@ -711,7 +711,7 @@ function showToast(msg) {
 }
 
 function showErr(msg) {
-  errEl.style.display = 'block';
+  errEl.style.display = 'block'; try { playUiSfx('error'); } catch {}
   errEl.textContent = String(msg);
   console.error('[renderer]', msg?.stack || msg);
 }
@@ -5766,6 +5766,15 @@ function setUiLanguage(mode) {
 // 與 CJK 字型選擇也會用錯（index.html 寫死 zh-Hant）。
 function applyDocLang() {
   try { document.documentElement.lang = i18nTag(uiLang); } catch {}
+  try { document.documentElement.style.setProperty('--uiFont', uiFontFor(uiLang)); } catch {}   // UI 2.0：介面字體跟遊戲（TW=Noto Sans TC／JP·KR·EN=Malgun）
+}
+// UI 2.0（2026-12-18）：介面字體按語言選——與 #chatDialog 的 --chatFont / balloonFont 同一套規則。
+// 之前 :root 的 --uiFont 寫死 Malgun 領頭 → zh-TW 介面被 Malgun（韓文字型）渲染，與遊戲 TW 不符。
+function uiFontFor(lang) {
+  if (lang === 'ja' || lang === 'jp') return `'BA MalgunGothic','Malgun Gothic','Noto Sans JP','Noto Sans TC',sans-serif`;
+  if (lang === 'kr') return `'BA MalgunGothic','Malgun Gothic','BA NotoSansKR','Noto Sans KR','Malgun Gothic',sans-serif`;
+  if (lang === 'en') return `'BA MalgunGothic','Malgun Gothic','BA NotoSans','Noto Sans','Segoe UI',sans-serif`;
+  return `'BA NotoSansTC','Noto Sans TC','Microsoft JhengHei','PingFang TC',sans-serif`;
 }
 
 function buildLangSegs() {
@@ -16541,3 +16550,75 @@ if (BA_DEBUG.probe && BA_DEBUG.probeWater) {
 }
 
 init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__probeRun)?.()).catch((e) => { console.error('[probe] init failed:', e); showErr(e); });
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// UI 音效（2026-12-18）：遊戲原版 UI 音效（點擊／返回／開面板／確認／錯誤）
+// 來源：Assets scripts/extract_ui_sfx.py（JP bundles audio-sfx_ui → manual/ui →
+//   core pack → assets/ui/ui_*.ogg）。clickfx 是視覺，這一層是聽覺。
+// 設定→視覺效果「UI 音效」可關（localStorage ba_uisound=0）。
+// 用 var（非 const）避免 init() 同步段呼叫 showErr 時 TDZ。
+// ═══════════════════════════════════════════════════════════════════════════
+var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back', open: 'ui_notice', confirm: 'ui_complete_check', error: 'ui_error_neg' };
+var UI_SFX_VOL = { click: 0.5, back: 0.5, open: 0.42, confirm: 0.45, error: 0.4 };
+var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, skipNo: 1, appConfirmNo: 1 };
+var UI_SFX_CONFIRM_IDS = { skipYes: 1, appConfirmYes: 1, expStart: 1 };
+var uiSfxBuf = new Map();
+var _uiSfxLast = 0;
+function uiSfxEnabled() { try { return localStorage.getItem('ba_uisound') !== '0'; } catch { return true; } }
+function uiSfxBuffer(kind) {
+  if (!uiSfxBuf.has(kind)) {
+    uiSfxBuf.set(kind, (async () => {
+      try {
+        const r = await fetchRetry(assetUrl(`assets/ui/${UI_SFX_FILES[kind]}.ogg`));
+        return await ensureAudio().decodeAudioData(await r.arrayBuffer());
+      } catch { return null; }
+    })());
+  }
+  return uiSfxBuf.get(kind);
+}
+function playUiSfx(kind) {
+  if (!UI_SFX_FILES || !UI_SFX_FILES[kind]) return;
+  if (!uiSfxEnabled()) return;
+  try { if (document.body.classList.contains('wallpaperMode')) return; } catch {}
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = performance.now();
+  if (now - _uiSfxLast < 28) return;   // 連點防爆音（同幀多事件只響一次）
+  _uiSfxLast = now;
+  uiSfxBuffer(kind).then((buf) => {
+    if (!buf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = UI_SFX_VOL[kind] ?? 0.45;
+    src.connect(g).connect(ctx.destination);
+    try { src.start(); } catch {}
+  }).catch(() => {});
+}
+// 全域點擊 → 音效（capture 先於各按鈕 handler；只認真的可點元素）
+document.addEventListener('click', (e) => {
+  const el = e.target && e.target.closest ? e.target.closest('button, .sb-item, .sb-pin, .ck, a') : null;
+  if (!el || el.disabled) return;
+  try {
+    if (el.id === 'btnStudents') { playUiSfx(sidePanel.classList.contains('open') ? 'back' : 'open'); return; }
+    if (el.id === 'btnInfo') { playUiSfx(infoPanel.classList.contains('open') ? 'back' : 'open'); return; }
+    if (el.id === 'btnCtlSettings' || el.id === 'btnCtlRank' || el.id === 'btnCtlExport') {
+      const isOpen = settingsPanel.classList.contains('open') || exportPanel.classList.contains('open');
+      playUiSfx(isOpen ? 'back' : 'open'); return;
+    }
+    if (UI_SFX_BACK_IDS[el.id]) { playUiSfx('back'); return; }
+    if (UI_SFX_CONFIRM_IDS[el.id]) { playUiSfx('confirm'); return; }
+  } catch {}
+  playUiSfx('click');
+}, true);
+// 設定→視覺效果「UI 音效」勾選（預設開）
+(function () {
+  const ck = document.getElementById('setUiSoundCk');
+  if (!ck) return;
+  ck.checked = uiSfxEnabled();
+  ck.addEventListener('change', () => {
+    try { localStorage.setItem('ba_uisound', ck.checked ? '1' : '0'); } catch {}
+    if (ck.checked) playUiSfx('click');
+  });
+})();
