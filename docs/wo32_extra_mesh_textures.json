@@ -1,0 +1,37 @@
+{
+ "_meta": {
+  "what": "extraMesh 缺的貼圖（WO32c 修①配套）",
+  "n_want": 3,
+  "n_got": 0,
+  "dest": "/home/augus/BA-MemorialLobby-Player/assets/particles/common"
+ },
+ "want": {
+  "FX_TEX_Maki_Cloud_Dust_03": [
+   [
+    "maki_home",
+    "Cloud_B1",
+    "alpha_blend_distort"
+   ]
+  ],
+  "FX_TEX_Maki_Cloud_Dust_04": [
+   [
+    "maki_home",
+    "Cloud_B2",
+    "alpha_blend_distort"
+   ]
+  ],
+  "FX_TEX_UtahaBG": [
+   [
+    "utaha_home",
+    "WindowFX",
+    "alpha_blend_distort"
+   ]
+  ]
+ },
+ "got": {},
+ "MISSING": [
+  "FX_TEX_Maki_Cloud_Dust_03",
+  "FX_TEX_Maki_Cloud_Dust_04",
+  "FX_TEX_UtahaBG"
+ ]
+}

@@ -1,0 +1,125 @@
+{
+ "n_rows": 17,
+ "rows": [
+  {
+   "dim": "D1",
+   "item": "粒子系統 5,335 顆 / 268 廳",
+   "verdict": "CONFIRMED",
+   "evidence": "lobby_particles.json 逐廳 systems；產品 app.js 有 DSFX 消費鏈",
+   "reason": ""
+  },
+  {
+   "dim": "D1",
+   "item": "水 mesh（waterMesh 非 null）",
+   "verdict": "CONFIRMED",
+   "evidence": "僅 ['hanako_home']；產品 waterProjection/initLobbyWater 已接",
+   "reason": ""
+  },
+  {
+   "dim": "D1",
+   "item": "extraMeshes（額外全螢幕 mesh）",
+   "verdict": "UNRESOLVED",
+   "evidence": "WO12 記錄 19 廳有我們沒畫的 mesh；本輪未逐廳重驗",
+   "reason": "無每廳資料欄"
+  },
+  {
+   "dim": "D2",
+   "item": "lobby_page_queues.json 出貨（meta pack）",
+   "verdict": "CONFIRMED",
+   "evidence": "Assets repo: /home/augus/BA-MemorialLobby-Assets/data/lobby_page_queues.json",
+   "reason": ""
+  },
+  {
+   "dim": "D2",
+   "item": "lobby_particles.json 出貨（meta pack）",
+   "verdict": "CONFIRMED",
+   "evidence": "Assets repo: /home/augus/BA-MemorialLobby-Assets/data/lobby_particles.json",
+   "reason": ""
+  },
+  {
+   "dim": "D2",
+   "item": "lobby_extra_mesh.json（3 公式＋貼圖引用） 出貨（meta pack）＋兩端 sha 一致",
+   "verdict": "CONFIRMED",
+   "evidence": "Assets repo: /home/augus/BA-MemorialLobby-Assets/data/lobby_extra_mesh.json；sha 一致=True",
+   "reason": ""
+  },
+  {
+   "dim": "D2",
+   "item": "lobby_extra_mesh_geom.json（8 個真 mesh 幾何） 出貨（meta pack）＋兩端 sha 一致",
+   "verdict": "CONFIRMED",
+   "evidence": "Assets repo: /home/augus/BA-MemorialLobby-Assets/data/lobby_extra_mesh_geom.json；sha 一致=True",
+   "reason": ""
+  },
+  {
+   "dim": "D2",
+   "item": "lobby_page_queues.json 本機 dev 檔存在",
+   "verdict": "CONFIRMED",
+   "evidence": "/home/augus/BA-MemorialLobby-Player/assets/data/lobby_page_queues.json",
+   "reason": ""
+  },
+  {
+   "dim": "D2",
+   "item": "lobby_particles.json 本機 dev 檔存在",
+   "verdict": "CONFIRMED",
+   "evidence": "/home/augus/BA-MemorialLobby-Player/assets/data/lobby_particles.json",
+   "reason": ""
+  },
+  {
+   "dim": "D3",
+   "item": "waterProjection 讀 def.frameScaleToSpinePx",
+   "verdict": "EXCLUDED",
+   "evidence": "waterMesh keys 無此欄 ⇒ 永遠走 fallback ||100",
+   "reason": "註解稱「由 lobby_transforms 錨點帶出」但代碼沒做；fallback 100 是硬編魔數"
+  },
+  {
+   "dim": "D3",
+   "item": "lobby_page_queues 的 _meta.water_queues 能被 loader 取到",
+   "verdict": "CONFIRMED",
+   "evidence": "loader 需 Object.assign(PAGE_QUEUE_CACHE, t._meta, t.lobbies)；water_queues 在 _meta 內",
+   "reason": ""
+  },
+  {
+   "dim": "D5",
+   "item": "無「相機線每幀跟隨」殘留（撤回 WO32-§B (vi)）",
+   "verdict": "CONFIRMED",
+   "evidence": "殘留=[]；sceneBiasY 僅由 fitScene 設定一次常數",
+   "reason": ""
+  },
+  {
+   "dim": "D5",
+   "item": "關鍵全域變數都有 let/const 宣告（防 ESM strict runtime crash）",
+   "verdict": "CONFIRMED",
+   "evidence": "檢查 ['sceneBiasY', 'sceneXTarget', 'cameraTargetY', 'charScale', 'fitted']；缺宣告=[]",
+   "reason": ""
+  },
+  {
+   "dim": "D5",
+   "item": "sceneBiasY 只餵 spine（bg/scene 中心對齊）",
+   "verdict": "CONFIRMED",
+   "evidence": "feeds_bg=False feeds_scene=False feeds_spine=True",
+   "reason": ""
+  },
+  {
+   "dim": "D5",
+   "item": "DrawOrderTimeline 偵測→只警告不重綁（刻意降級）",
+   "verdict": "CONFIRMED",
+   "evidence": "instanceof DrawOrderTimeline 出現 1 次；警告字串存在=True；Hanako 18 動畫 0 個",
+   "reason": ""
+  },
+  {
+   "dim": "D5",
+   "item": "PAGE_QUEUE_LOAD 第二 callback 是否死碼",
+   "verdict": "EXCLUDED",
+   "evidence": "then(doAttach, doAttach)=True；loadPageQueues 有 .catch 且 return null=True",
+   "reason": "catch 已吞錯並返回 null ⇒ promise 永不 reject ⇒ onRejected 永不觸發＝死碼（無害，但會誤導「雙保險」）"
+  },
+  {
+   "dim": "D5",
+   "item": "waterLinearTexture CPU 解碼成本（128k px，僅 hanako_home）",
+   "verdict": "EXCLUDED",
+   "evidence": "水貼圖 256×256×2＝131,072 px；0 快取；僅動畫載入時執行一次（非每幀）",
+   "reason": "不是缺陷：一次性成本 <10ms，且只有 1 廳有 waterMesh；列為已知可優化點"
+  }
+ ],
+ "n_issues": 4
+}

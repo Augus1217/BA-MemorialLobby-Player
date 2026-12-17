@@ -546,7 +546,12 @@
        48 + 68×(n-1), not 68×n — compensated by #chatText margins -10u/-10u
        (split evenly so the ink stays vertically centered; total -20u).
        Round-3: --bs is vw/3000 (metrology: true UI scale 0.61–0.65 at 1920w),
-       same as charScale, so anchor math stays in one unit. */
+       same as charScale, so anchor math stays in one unit.
+       UISprite 四 anchor.absolute 2026-11-20 已證＝氣泡 padding（anchor target 是對位
+       Label，sprite.w = label.w+|L|+R 逐例成立），且已逐廳化：權威來源是
+       assets/data/lobby_balloon_padding.json（extract_balloon_padding.py，295 廳 ×
+       talk/think，885 sprite 檢查 845 通過，其餘 40 筆為編輯快照漂移、值仍取 anchor 真值）。
+       下面這組 CSS 值只是 JS 尚未接手前的 fallback；執行期由 app.js balloonPadding() 覆寫。 */
     #chatDialog {
       position: fixed; z-index: 9;
       --bs: calc(100vw / 3000);
@@ -570,6 +575,10 @@
       opacity: 0; pointer-events: none;
       transition: opacity .4s ease;
     }
+    /* 預設（ta=0 可退回 CSS ease）：app.js 以 rAF 逐幀取樣 Hermite 2t−t²（TweenAlpha 語意
+       等價，淡入淡出對稱＝PlayReverse 累加器反向），.ta-live 關掉 CSS transition 避免
+       transition 與 rAF 搶同一個 opacity（見 tweenalpha_verdict.json / tween_fade_result.json）。 */
+    #chatDialog.ta-live { transition: none; }
     #chatDialog.show { opacity: 1; }
     #chatDialog[data-lang="ja"], #chatDialog[data-lang="jp"] { --chatFont: 'BA MalgunGothic', 'Malgun Gothic', 'Noto Sans JP', 'Noto Sans TC', sans-serif; }
     #chatDialog[data-lang="kr"] { --chatFont: 'BA MalgunGothic', 'Malgun Gothic', 'BA NotoSansKR', 'Noto Sans KR', 'Noto Sans TC', sans-serif; }
@@ -987,6 +996,7 @@
       --ba-tex-dots: url("assets/ui/tex_dots.png");
       --ba-tex-angle: url("assets/ui/angle_deco.png");
       --ba-tex-grad: url("assets/ui/grad.png");
+      --ba-tex-frame: url("assets/ui/frame_story.png");
     }
 
     /* ── 面板：遊戲彈窗 Common_Popup_Bg 真身（border-image 9-slice） ──
@@ -1287,6 +1297,75 @@
       background: var(--ba-tex-dotline) left center / 10px 3px repeat-x;
       opacity: .55;
     }
+
+/* ==== WO29 UI parity landing (T16) ==== */
+    /* T16 #2：51 個 mApplyGradient label 的 top→bottom 漸層（T08 親手量：
+       mGradientTop=(1,1,1,1) → mGradientBottom=(0.7,0.7,0.7,1)，不是自己配色）。
+       只對標了 .ba-label-gradient 的文字生效；由 T16 #3 的資料驅動 class 掛載。 */
+    .ba-label-gradient {
+      background: linear-gradient(180deg, #ffffff 0%, #b3b3b3 100%);
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent; color: transparent;
+    }
+    /* T16 #3：7 級 mFontSize ×0.5（沿用我們端取捨，見 HANDOFF #19；
+       不是遊戲公式，工單明令要明寫沿用＋理由）＋ mSpacingX=-2 的資料驅動映射。
+       數值全部來自 T01/T08 親手重算（34/36/42/48/50/56/72），不是從 PNG 量的。 */
+    :root {
+      --ba-fs-34: 17px; --ba-fs-36: 18px; --ba-fs-42: 21px;
+      --ba-fs-48: 24px; --ba-fs-50: 25px; --ba-fs-56: 28px; --ba-fs-72: 36px;
+      --ba-spacing-x: -1px;   /* NGUI mSpacingX=-2 ×0.5（我們端口徑） */
+    }
+    .ba-fs-48 { font-size: var(--ba-fs-48); letter-spacing: var(--ba-spacing-x); }
+    .ba-fs-50 { font-size: var(--ba-fs-50); letter-spacing: var(--ba-spacing-x); }
+    .ba-fs-72 { font-size: var(--ba-fs-72); letter-spacing: var(--ba-spacing-x); }
+    /* T16 #1：補抽的 5 個 sprite 以 CSS 變數暴露（遊戲 sprite，不是 CSS 畫的） */
+    :root {
+      --ba-tex-squarebg: url("assets/ui/square_bg.png");
+      --ba-tex-linedot: url("assets/ui/line_dot.png");
+      --ba-tex-lineraius10: url("assets/ui/line_raius10.png");
+      --ba-tex-line10: url("assets/ui/line_10px.png");
+      --ba-tex-outlinew: url("assets/ui/outline_w_bg.png");
+    }
+    /* accent 豎條：遊戲是 Common_Square_Bg 4×4 border(1×4) + tint #5CD2FF（T07/T01），
+       不是 CSS border-left。以 border-image 落地，保留既有 v3 外觀為 fallback。 */
+    #settingsPanel .set-head.ba-accent-sprite,
+    #exportPanel .set-head.ba-accent-sprite {
+      border-left: 0; padding-left: 10px;
+      border-image: var(--ba-tex-squarebg) 1 fill / 0 0 0 3px stretch;
+      background: #5cd3ff; background-clip: padding-box;
+    }
+
+/* ==== WO29 T21 blue-team repair: CSS 定義 → 真 DOM 取用 ==== */
+    /* B7：accent sprite 以既有 .set-head[data-i18n] 真取用（不需加 class、不改 body） */
+    #settingsPanel .set-head[data-i18n], #exportPanel .set-head[data-i18n] {
+      border-left: 0; padding-left: 10px;
+      border-image: var(--ba-tex-squarebg) 1 fill / 0 0 0 3px stretch;
+      background: #5cd3ff; background-clip: padding-box;
+    }
+    /* B7：另外 4 個補抽 sprite 的 var() 消費者（細線／外框以 background-image 落地） */
+    #settingsPanel hr[data-i18n], #exportPanel hr[data-i18n] {
+      border: 0; height: 3px;
+      background-image: var(--ba-tex-linedot), var(--ba-tex-lineraius10);
+      background-repeat: repeat-x, no-repeat; background-size: 10px 3px, 22px 3px;
+    }
+    #settingsPanel .set-head[data-i18n]::after {
+      content: ""; display: block; height: 1px; margin-top: 4px;
+      background: var(--ba-tex-line10) left center / 34px 1px repeat-x;
+      border-bottom: 1px solid transparent; border-image: var(--ba-tex-outlinew) 1 fill / 1px stretch;
+    }
+    /* B3：51 個漸層 label 的 CSS 接到既有 [data-i18n] 文字（不是只定義 class） */
+    #settingsPanel .lbl[data-i18n], #exportPanel .lbl[data-i18n] {
+      background: linear-gradient(180deg, #ffffff 0%, #b3b3b3 100%);
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent; color: transparent;
+    }
+    /* B12：補齊 7 級中缺的 4 級 CSS 規則，並以既有元素真取用 */
+    .ba-fs-34 { font-size: var(--ba-fs-34); letter-spacing: var(--ba-spacing-x); }
+    .ba-fs-36 { font-size: var(--ba-fs-36); letter-spacing: var(--ba-spacing-x); }
+    .ba-fs-42 { font-size: var(--ba-fs-42); letter-spacing: var(--ba-spacing-x); }
+    .ba-fs-56 { font-size: var(--ba-fs-56); letter-spacing: var(--ba-spacing-x); }
+    #settingsPanel .panel-title { font-size: var(--ba-fs-48); letter-spacing: var(--ba-spacing-x); }
+    #settingsPanel .set-head[data-i18n] { font-size: var(--ba-fs-42); letter-spacing: var(--ba-spacing-x); }
 
   </style>
   <script>
@@ -1606,8 +1685,10 @@
     <div id="setTabExp" style="display:none;">
       <div class="set-section">
         <div class="set-head" data-i18n="set.exp.head">實驗性功能</div>
-        <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setParticlesCk"> <span data-i18n="set.exp.fx">特殊效果（環境粒子）</span></label>
-        <div style="font-size: 14px; color:#c6d2f5; margin-top:2px; line-height:1.7;" data-i18n="set.exp.fxDesc">依遊戲資料重建的紀念大廳環境粒子（boke 光斑、塵埃、櫻花、星芒等）。仍在實驗階段，預設關閉；切換立即套用於目前大廳。</div>
+        <!-- 2026-11-20 使用者裁定「遊戲怎麼做，我們就怎麼做」：遊戲有環境粒子層 → 改為預設開；
+             退路 fx=0（URL）或 localStorage ba_particles=0。執行期 syncSettingsEffectCks() 會以 particlesFxEnabled() 回填。 -->
+        <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setParticlesCk" checked> <span data-i18n="set.exp.fx">特殊效果（環境粒子）</span></label>
+        <div style="font-size: 14px; color:#c6d2f5; margin-top:2px; line-height:1.7;" data-i18n="set.exp.fxDesc">依遊戲資料重建的紀念大廳環境粒子（boke 光斑、塵埃、櫻花、星芒等）。遊戲本來就有此層，預設開啟；可用 fx=0 或取消勾選關閉，切換立即套用於目前大廳。</div>
       </div>
     </div><!-- /setTabExp -->
 

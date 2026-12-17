@@ -59,7 +59,10 @@ const ok = (c, m) => { assert(c, m); pass++; };
     if (r.pivot && (r.pivot[0] || r.pivot[1] || r.pivot[2])) np++;
     if (r.flip && (r.flip[0] || r.flip[1] || r.flip[2])) nf++;
   }
-  ok(np === 98, `pivot 非零 ${np} 應為 98`);
+  // 2026-11-19：pivot 分母 98→102＝ch0144_home 的 4 顆 BLK Dust 都有非零 pivot
+  // （ControlPlayableAsset 外部 prefab，patch_control_prefab_particles.py 補入）。
+  // flip 不變（4 顆的 flip 皆為 0）。這是資料真的長大，不是放寬斷言。
+  ok(np === 102, `pivot 非零 ${np} 應為 102`);
   ok(nf === 58, `flip 非零 ${nf} 應為 58`);
   console.log(`  PSR：pivot 非零 ${np}、flip 非零 ${nf}`);
 }

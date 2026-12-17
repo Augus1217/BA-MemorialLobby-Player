@@ -37,23 +37,24 @@ const near = (a, b, eps, msg) => {
   near(out.s, 1.05, 1e-9, 'ch0347 saturation');
 }
 
-// 2. base weight 0.888：曝光在 EV 空間乘權重，再由 _C（w=0.006）朝它的值 lerp；
-//    不是 45.25（全值），也不是單純 2^(5.5×0.888)。
+// 2. base weight 0.888＋_C（w=0.006, 5.5EV）：URP idle 真值＝2^(eEV×w_C)。
+//    （2026-11-17 修：cfg.e=45.2548≡2^5.5 是「_C 全值洩漏」——poststack 全查
+//     0/277 廳 base 帶 postExposure ⇒ 舊模型「base EV 乘 baseW 再往 _C lerp」
+//     是把洩漏值當 base 的雙重計算，已否證。）
 {
   const out = effectivePostCfg('ch0082_home', cfgAll['ch0082_home']);
-  const ev = 5.5 * 0.888;
-  near(out.e, Math.pow(2, ev + (5.5 - ev) * 0.006), 1e-6, 'ch0082 exposure');
-  assert(out.e < 45.25 && out.e < Math.pow(2, 5.5 * 0.888) + 0.2, 'ch0082 不應維持全值');
+  near(out.e, Math.pow(2, 5.5 * 0.006), 1e-6, 'ch0082 exposure＝2^(5.5×0.006)');
+  assert(out.e < 1.1, 'ch0082 應近中性（洩漏殺掉）');
   pass++;
   const g0 = cfgAll['ch0082_home'].g[0];
   near(out.g[0], 1 + (g0 - 1) * 0.888, 1e-9, 'ch0082 gain');
 }
 
-// 3. base weight 0.368：3EV → 2^(3×0.368)，再朝 _C（3EV, w=0.025）lerp
+// 3. base weight 0.368＋_C（w=0.025, 3EV）：曝光＝2^(3×0.025)；hueShift −86° 隨 w 縮放
 {
   const out = effectivePostCfg('ch0325_home', cfgAll['ch0325_home']);
-  const ev = 3 * 0.368;
-  near(out.e, Math.pow(2, ev + (3.0 - ev) * 0.025), 1e-6, 'ch0325 exposure');
+  near(out.e, Math.pow(2, 3 * 0.025), 1e-6, 'ch0325 exposure＝2^(3×0.025)');
+  near(out.hue, -86 * 0.025, 1e-9, 'ch0325 hueShift 加權');
 }
 
 // 4. LGG 單一來源：cfg 有值時不得再乘 components（hina 曾是 0.919→0.764）
@@ -74,13 +75,15 @@ const near = (a, b, eps, msg) => {
   for (let i = 0; i < 3; i++) near(out.gm[i], cfg.gm[i], 1e-12, `ch0080 gamma[${i}]`);
 }
 
-// 5. 只有 components 有值的 8 廳：用 PrepareLiftGammaGain 換算（不是原值直接乘）
+// 5. 只有 components 有值的廳：PrepareLiftGammaGain 換算＋override gating。
+//    2026-11-19 帳本翻案：azusa gain m_OverrideState=0（遊戲用預設 [1,1,1]），
+//    舊斷言把「越權套用 m_Value」固化成期望值——修正後 azusa gain 恆等。
 {
   const hall = 'azusa_home';
   assert(!cfgAll[hall]?.g, 'azusa 不應有 legacy g');
+  assert(comps[hall].lg.gain[4] === 0, 'azusa gain override 應為 0（帳本 12 廳之一）');
   const out = effectivePostCfg(hall, cfgAll[hall] || {});
-  const want = prepareLGG(comps[hall].lg.gain, 'gain');
-  for (let i = 0; i < 3; i++) near(out.g[i], want[i], 1e-12, `azusa gain[${i}]`);
+  for (let i = 0; i < 3; i++) near(out.g[i], 1, 1e-12, `azusa gain[${i}] gating`);
 }
 
 // 6. _C 曝光曲線：hoshino 峰值 0.3 × 6EV → 3.48×（4c PLAYER_GAP §0.2）
@@ -95,12 +98,13 @@ const near = (a, b, eps, msg) => {
   near(out.e, 1, 1e-12, 'hoshino 靜態曝光讓位');
 }
 
-// 7. _C 是動畫軌的廳（airi）：靜態路徑不得動 cfg，曝光交給 intro 曲線
+// 7. _C 是動畫軌的廳（airi）：idle 曝光＝2^(eEV×w_static)=2^(5.5×0)=1（洩漏殺掉）；
+//    intro 曲線由 whiteFlashExpGain 接手（uIntroExp）。s/ch/gain 單一來源不變。
 {
   const cfg = cfgAll['airi_home'];
   const out = effectivePostCfg('airi_home', cfg);
   assert(postSlotsFor('airi_home').C.keys, 'airi C 應是動畫軌');
-  near(out.e, cfg.e, 1e-12, 'airi e');
+  near(out.e, 1, 1e-12, 'airi idle e＝1（45.25 洩漏殺掉）');
   near(out.s ?? 1, cfg.s ?? 1, 1e-12, 'airi s');
   near(out.ch, cfg.ch, 1e-12, 'airi ch');
   near(out.g[0], cfg.g[0], 1e-12, 'airi gain（單一來源）');

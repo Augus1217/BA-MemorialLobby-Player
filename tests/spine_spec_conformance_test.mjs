@@ -20,11 +20,18 @@ const assetsRoot = path.join(root, '..', 'BA-MemorialLobby-Assets');
 let pass = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); pass++; };
 
+// 2026-11-17：BA-Agent-Output* 工單產物搬進 ~/BA-Agent-Archive/（ba-agent-archive-move），
+// census 路徑改為「原位優先、Archive 後備」兩段查找。
+const censusPath = [
+  path.join(root, '..', 'BA-Agent-Output13', 'data', 'spine_material_census.json'),
+  path.join(root, '..', 'BA-Agent-Archive', 'BA-Agent-Output13', 'data', 'spine_material_census.json'),
+].find((p) => fs.existsSync(p));
+
 // ============ 檢查 1：每個 spine 頁的 shader 家族 ============
 {
   const fam = JSON.parse(fs.readFileSync(path.join(assetsRoot, 'data', 'spine_page_family.json'), 'utf8'));
-  const census = JSON.parse(fs.readFileSync(
-    path.join(root, '..', 'BA-Agent-Output13', 'data', 'spine_material_census.json'), 'utf8'));
+  ok(Boolean(censusPath), 'spine_material_census.json 應存在（原位或 Archive）');
+  const census = JSON.parse(fs.readFileSync(censusPath, 'utf8'));
   ok(Object.keys(fam.lobbies).length === Object.keys(census).length,
     `頁家族表應覆蓋 census 全部 ${Object.keys(census).length} 廳`);
   let pagesCensus = 0, pagesFam = 0, missing = [];
@@ -43,8 +50,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); pass++; };
 
 // ============ 檢查 2：official 頁的 keyword（C17） ============
 {
-  const census = JSON.parse(fs.readFileSync(
-    path.join(root, '..', 'BA-Agent-Output13', 'data', 'spine_material_census.json'), 'utf8'));
+  const census = JSON.parse(fs.readFileSync(censusPath, 'utf8'));
   const withKw = [], withoutKw = [];
   for (const [lobby, v] of Object.entries(census)) {
     for (const pg of v.pages) {

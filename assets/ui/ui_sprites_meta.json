@@ -1,0 +1,302 @@
+{
+ "popup_bg": {
+  "src": "Common_Popup_Bg",
+  "page": "Common",
+  "w": 118,
+  "h": 215,
+  "border": [
+   48,
+   48,
+   145,
+   65
+  ]
+ },
+ "btn_primary": {
+  "src": "Common_Btn_Normal_B_S_Pt",
+  "page": "Common",
+  "w": 251,
+  "h": 140,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "btn_white": {
+  "src": "Common_Btn_BG",
+  "page": "Combat",
+  "w": 68,
+  "h": 70,
+  "border": [
+   29,
+   29,
+   25,
+   38
+  ]
+ },
+ "tab_btn": {
+  "src": "Common_Tab_Normal_Btn",
+  "page": "Combat",
+  "w": 76,
+  "h": 79,
+  "border": [
+   30,
+   30,
+   30,
+   30
+  ]
+ },
+ "menu_bg": {
+  "src": "Common_Top_Menu_Bg",
+  "page": "Common",
+  "w": 343,
+  "h": 166,
+  "border": [
+   310,
+   20,
+   0,
+   0
+  ]
+ },
+ "raius5": {
+  "src": "Common_Bg_Raius5px",
+  "page": "Combat",
+  "w": 12,
+  "h": 12,
+  "border": [
+   5,
+   5,
+   5,
+   5
+  ]
+ },
+ "raius10": {
+  "src": "Common_Bg_Raius10px",
+  "page": "Common",
+  "w": 24,
+  "h": 24,
+  "border": [
+   10,
+   10,
+   10,
+   10
+  ]
+ },
+ "title_bg": {
+  "src": "Common_Bg_Raius10px_TitleBg",
+  "page": "Common",
+  "w": 24,
+  "h": 24,
+  "border": [
+   11,
+   11,
+   12,
+   9
+  ]
+ },
+ "raius20": {
+  "src": "Common_Bg_Raius20px",
+  "page": "Common",
+  "w": 54,
+  "h": 54,
+  "border": [
+   22,
+   22,
+   22,
+   22
+  ]
+ },
+ "radio_on": {
+  "src": "Common_Btn_Radio_On",
+  "page": "Common",
+  "w": 60,
+  "h": 60,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "radio_bg": {
+  "src": "Common_Btn_Radio_BG",
+  "page": "Common",
+  "w": 60,
+  "h": 60,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_check": {
+  "src": "Common_Icon_Check_B",
+  "page": "Common",
+  "w": 82,
+  "h": 80,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_close": {
+  "src": "Common_Icon_Close",
+  "page": "Common",
+  "w": 60,
+  "h": 60,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_back": {
+  "src": "Common_Icon_Back",
+  "page": "Common",
+  "w": 82,
+  "h": 65,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_option": {
+  "src": "Common_Icon_Option",
+  "page": "Common",
+  "w": 80,
+  "h": 80,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_menu": {
+  "src": "Common_Icon_Menu_Small",
+  "page": "Common",
+  "w": 53,
+  "h": 53,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_info": {
+  "src": "Common_Icon_Info",
+  "page": "Common",
+  "w": 90,
+  "h": 90,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_skip": {
+  "src": "Common_Skip_Icon",
+  "page": "Common",
+  "w": 87,
+  "h": 51,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "dotline": {
+  "src": "Common_Dotline",
+  "page": "Common",
+  "w": 21,
+  "h": 3,
+  "border": [
+   9,
+   0,
+   0,
+   0
+  ]
+ },
+ "slide_bg": {
+  "src": "Common_Sound_SlideBg",
+  "page": "Common",
+  "w": 123,
+  "h": 54,
+  "border": [
+   60,
+   60,
+   0,
+   0
+  ]
+ },
+ "icon_memorylobby": {
+  "src": "Common_Icon_MemoryLobby",
+  "page": "Common",
+  "w": 55,
+  "h": 43,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_download": {
+  "src": "Common_Icon_All_Download",
+  "page": "Common",
+  "w": 108,
+  "h": 87,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "btn_circle": {
+  "src": "Common_Btn_Circle_W",
+  "page": "Common",
+  "w": 140,
+  "h": 142,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_mute": {
+  "src": "Common_Option_Sound_Mute",
+  "page": "Common",
+  "w": 84,
+  "h": 64,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "icon_full": {
+  "src": "Common_Option_Sound_Full",
+  "page": "Common",
+  "w": 86,
+  "h": 64,
+  "border": [
+   0,
+   0,
+   0,
+   0
+  ]
+ }
+}

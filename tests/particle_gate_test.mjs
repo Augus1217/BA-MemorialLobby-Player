@@ -66,7 +66,13 @@ setTW({});
 // 5. 真資料：欄位齊全、數量與工單 16 一致、每一顆都被判 psr-off
 const data = JSON.parse(fs.readFileSync(path.join(root, 'assets/data/lobby_particles.json'), 'utf8'));
 const rows = Object.entries(data).flatMap(([k, v]) => (v.systems || []).map((sys) => [k, sys]));
-ok(rows.length === 5335, `產品系統數應 5335（got ${rows.length}）`);
+// 2026-11-19：分母 5335→5339＝ch0144_home 的 4 顆 BLK Dust（ControlPlayableAsset
+// 外部 prefab，patch_control_prefab_particles.py 補入）。資料真的長大，不是放寬斷言。
+// 2026-11-20：分母 5339→5849＝+510＝C04 九廳（ch0252/ch0320/ch0321/ch0322/ch0328/
+// ch0368/ch0369/ch0379/ch0380）粒子，從新下載的 ui-uilobbyelement prefab bundle 用
+// dump_lobby_particles.py 抽出（69+39+81+34+68+74+40+58+47=510）。九廳 psrEnabled
+// 皆 true，off 仍 50。資料真的長大，不是放寬斷言。
+ok(rows.length === 5849, `產品系統數應 5849（got ${rows.length}）`);
 const missing = rows.filter(([, sys]) => typeof sys.psrEnabled !== 'boolean');
 ok(missing.length === 0, `所有系統都要有 psrEnabled（缺 ${missing.length}）`);
 const off = rows.filter(([, sys]) => sys.psrEnabled === false);

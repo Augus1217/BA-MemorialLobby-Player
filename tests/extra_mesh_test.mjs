@@ -59,12 +59,19 @@ const data = JSON.parse(fs.readFileSync(path.join(assetsRoot, 'data', 'lobby_ext
   ok(app.includes('function initLobbyExtraMesh('), 'initLobbyExtraMesh 應存在');
   ok(app.includes('initLobbyExtraMesh(name, spine, alive)'), 'loadLobby 應呼叫 mesh 層（alive 守衛）');
   ok(app.includes('teardownLobbyExtraMesh();   // 工單14 F5'), 'loadLobby teardown 應拆 mesh 層');
-  ok(/EXTRA_MESH_FRAG[^`]*a 恆 1|oColor = vec4\(t\.rgb \* uColor0, 1\.0\)/.test(app),
-    'frag 應為 rgb×uColor0、a=1.0（mesh_layers §3）');
-  ok(/mesh\.blendMode = 'add';   \/\/ One\/One/.test(app), 'blend 應為 pixi add（One/One）');
-  ok(app.includes("spineObj.skeleton.findBone('All_Layer')"), '對位應用 All_Layer 骨骼跟隨（粒子同款）');
-  ok(/app\.stage\.addChild\(layer\);   \/\/ stage 頂層＝spine 之後/.test(app),
-    '層級應掛 stage 頂層（spine 之後；差異記 FIXES.md）');
+  // 2026-11-17 更新：WO32-§A 起主 frag 保留貼圖 alpha（t.a×uAlphaMul），
+  // ADD 變體維持 C5 的 a=1.0。舊斷言（a 恆 1.0）與現行 shader 不符＝stale。
+  ok(/oColor = vec4\(t\.rgb \* uColor0, t\.a \* uAlphaMul\)/.test(app),
+    'EXTRA_MESH_FRAG 應為 rgb×uColor0、a=t.a×uAlphaMul（WO32-§A）');
+  ok(/oColor = vec4\(t\.rgb \* uColor0 \* t\.a, 1\.0\)/.test(app),
+    'EXTRA_MESH_FRAG_ADD 應維持 rgb×uColor0×t.a、a=1.0（C5）');
+  // 2026-11-17 更新（WO32-§A/§A2）：blend 依 formula 分流；掛點改 spine child（§A2 尺度/錨點修正）。
+  ok(/mesh\.blendMode = \(m\.formula === 'alpha_blend_distort' \|\| pma\) \? 'normal' : 'add'/.test(app),
+    'blend 應依 formula 分流（alpha_blend_distort/pma＝normal，其餘＝add One/One；WO32-§A）');
+  // 2026-12-17 R5：骨骼名改由 layerBoneName() 解析（精確 All_Layer → 唯一 /all_layer/i 變體）
+  ok(app.includes('layerBoneName(spineObj.skeleton)'), '對位應用 All_Layer 骨骼跟隨（粒子同款；layerBoneName 解析）');
+  ok(/spineObj\.addChild\(layer\);/.test(app),
+    '層級應掛 spine child（§A2：繼承 charScale/相機變換，渲染序在 skeleton 之後）');
   ok(app.includes('GAMMA_TO_LINEAR(p.u8[i] / 255)'), '貼圖 bake 應 G2L 不預乘（frag 不用 tex.a 混色）');
   ok(!/EXTRA_MESH[\s\S]{0,400}['"]multiply['"]/.test(app.slice(app.indexOf('EXTRA_MESH_VERT'))),
     'mesh 層不應引入 multiply blend（工單範圍）');

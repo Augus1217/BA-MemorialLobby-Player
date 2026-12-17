@@ -93,8 +93,14 @@ const P = (uvR = 0) => ({ uvR, gradU: 0.5 });
     }
     if (nc && new Set(seq).size !== 1) bad.push(`${s.name}:非固定`);
   }
-  ok(n === 1618, `uvFrame 顆數 ${n} 應為 1618`);
-  ok(nonCurve === 191, `非 curve 態 ${nonCurve} 應為 191`);
+  // 2026-11-19：分母 +4＝ch0144_home 的 4 顆 BLK Dust（ControlPlayableAsset 外部
+  // prefab，patch_control_prefab_particles.py 補入；uvFrame 皆為 scalar/two-constants，
+  // 故 nonCurve 同步 +4）。這是資料真的長大，不是放寬斷言：顆數仍是硬等於。
+  // 2026-11-20：分母 1622→1786＝+164 uvFrame＝C04 九廳新抽粒子中帶 uvFrame 的 164 顆
+  // （新下載 prefab bundle → dump_lobby_particles.py）。這 164 顆 uvFrame 全為 curve 態，
+  // 故 nonCurve 仍 195。顆數仍硬等於，不是放寬。
+  ok(n === 1786, `uvFrame 顆數 ${n} 應為 1786`);
+  ok(nonCurve === 195, `非 curve 態 ${nonCurve} 應為 195`);
   ok(bad.length === 0, `越界／非固定：${bad.slice(0, 5).join(', ')}`);
   console.log(`  uvFrame ${n}（非 curve ${nonCurve}）全數落在合法幀`);
 }

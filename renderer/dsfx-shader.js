@@ -1,3 +1,8 @@
+// 任務 D：把兩個新模組的 SPECS 接進家族表（EXTRA_FAMILY_SPECS / EXTRA_FAMILY_SPECS2）。
+// 這兩個模組不 import 任何東西，無循環相依。
+import { EXTRA_FAMILY_SPECS } from './dsfx-families-extra.js';
+import { EXTRA_FAMILY_SPECS2 } from './dsfx-families-extra2.js';
+
 // DSFX/FX_SHADER_Additive_0 的 GLSL ES 3.00（GLES3 變體，2021.3.56f2）。
 // 來源：Unity AssetBundle Shader blob（Assets/spike/dsfx_shaders.json，
 //       scripts/extract_dsfx_glsl.py 抽取）。只取 fragment；vertex 由 Pixi 版 wrapper 取代。
@@ -1259,6 +1264,10 @@ export const DSFX_FAMILIES = {
     textures: ['_MainTex', '_B', '_D'], uvSlot: 'T3', usesTime: true,
     paramSource: 'matParams', matFloats: [],
   },
+  // 任務 D：新家族（EXTRA_FAMILY_SPECS：Flowmap smoke／Explosion smoke；
+  // EXTRA_FAMILY_SPECS2：WAKAMOFire 三變體／Lobby_Order）。key 與既有 16 族無重複。
+  ...EXTRA_FAMILY_SPECS,
+  ...EXTRA_FAMILY_SPECS2,
 };
 
 // DSFX/FX_SHADER_Additive_0 材質表（值取自
@@ -1340,7 +1349,9 @@ export function normalizeTexST(st) {
 const MAT_FLOAT_DEFAULTS = {
   _Multiply: 1, _RGBRGBA: 0, _Main_Texture_No: 0, _Custom_Data_Offset_Use: 0,
 };
-function materialFromSystem(def, family) {
+// 2026-11-20：改為 export，讓 tests/dsfx_binding_smoke_test.mjs 能直接驗證 22 家族的
+// uniform 表建構（原本未加 guard 的 `of family.matFloats` 就在這裡拋錯）。
+export function materialFromSystem(def, family) {
   const c = Array.isArray(def.matColor) && def.matColor.length >= 3 ? def.matColor : [1, 1, 1];
   const m = {
     ...ADDITIVE_PRESET,
@@ -1351,7 +1362,12 @@ function materialFromSystem(def, family) {
     _Color0: [c[0], c[1], c[2], family.colorAlpha ? (Number(def.matColorA) || 1) : 1],
     _Texture_ST: normalizeTexST(def.matTexST),
   };
-  for (const k of family.matFloats) {
+  // 2026-11-20 修：原本是 `for (const k of family.matFloats)`，但 2026-11-19 新增的 6 個
+  // 家族（Flowmap_0 / Explosion_Smoke / WAKAMOFire×3 / Lobby_Order）spec 沒有 matFloats，
+  // 這一行會丟 `family.matFloats is not iterable`，導致那些材質的 uniform 一個都沒送 GPU
+  // （ch0144_home 的 4 顆 BLK Dust 煙正好是 Flowmap_0）。改成空陣列 fallback。
+  // 迴歸探針：tests/dsfx_binding_smoke_test.mjs（22 家族逐一呼叫 dsfxBindingFor 不得拋錯）。
+  for (const k of (family.matFloats || [])) {
     const v = def.matFloats ? def.matFloats[k] : undefined;
     m[k] = typeof v === 'number' ? v : (MAT_FLOAT_DEFAULTS[k] ?? 0);
   }

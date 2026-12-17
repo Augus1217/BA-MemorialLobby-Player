@@ -4,6 +4,8 @@
 // 出處：
 //   · 序列化值：每個大廳 prefab 的 UIManualScaleByAspect
 //     mostWideScale / mostNarrowScale（275/277 廳有；274 廳 narrow=1.15）
+//     2026-11-21 C04 九廳 additive 補入後：284 廳、283 廳 narrow=1.15、275 廳 wide=1.0
+//     （+9 全為 narrow=1.15/wide=1.0；既有 key 逐鍵不變，見 c04_data_coverage_test.mjs）
 //   · 欄位語意：dump.cs 的 [Header] 註解
 //     mostWideScale「19.5 : 9 일 때의 확대량」、mostNarrowScale「4 : 3 일 때의 확대량」
 //   · 公式：libil2cpp `UIManualScaleByAspect.Refresh` 0x3B6DE20，
@@ -27,11 +29,11 @@ const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
 // ---- 1. 資料契約 ----
 {
   const n = Object.keys(DATA).length;
-  ok(n === 275, `應有 275 廳，實際 ${n}`);
+  ok(n === 284, `應有 284 廳（275 既有 + 9 C04），實際 ${n}`);
   const narrow15 = Object.values(DATA).filter(v => v.narrow === 1.15).length;
-  ok(narrow15 === 274, `narrow=1.15 應為 274 廳，實際 ${narrow15}`);
+  ok(narrow15 === 283, `narrow=1.15 應為 283 廳（274+9），實際 ${narrow15}`);
   const wide10 = Object.values(DATA).filter(v => v.wide === 1.0).length;
-  ok(wide10 === 266, `wide=1.0 應為 266 廳，實際 ${wide10}`);
+  ok(wide10 === 275, `wide=1.0 應為 275 廳（266+9），實際 ${wide10}`);
   ok(DATA.hanako_home?.narrow === 1.15 && DATA.hanako_home?.wide === 1.0, 'Hanako 的端點值');
 }
 

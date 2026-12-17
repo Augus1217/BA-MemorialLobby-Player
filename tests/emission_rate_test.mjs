@@ -59,8 +59,18 @@ const ok = (cond, msg) => { assert(cond, msg); pass++; };
       }
     }
   }
-  ok(affected > 0, '全庫仍存在「emissionRate=0 但 rc.v>0」的系統（此修正有實益）');
-  console.log(`  [info] emissionRate=0／rc.v>0 的系統: ${affectedSystems}（${names.slice(0, 4).join(', ')}…）`);
+  // WO35（2026-11-11）判準更正：這 87 顆原本被當成「rc.v 優先有實益」的證據，
+  // 但 UnityPy 逐廳讀原始 typetree 證實它們全是 EmissionModule.enabled=False 的
+  // 停用發射器（連 WAKAMOFire 2 顆也是）⇒ rc.v=10 是殘留，不是真值。
+  // 資料端已把 curve 一併歸零並帶出 emissionEnabled，故此矛盾**必須為 0**。
+  ok(affected === 0, '全庫不應再有「emissionRate=0 但 rc.v>0」的矛盾（WO35 根因修）');
+  let disabled = 0;
+  for (const [lobby, v] of Object.entries(data)) {
+    if (lobby === '_meta') continue;
+    for (const s of v.systems || []) if (s.emissionEnabled === false) disabled++;
+  }
+  ok(disabled === 87, `停用發射器應 87 顆帶 emissionEnabled=false（got ${disabled}）`);
+  console.log(`  [info] emissionRate=0／rc.v>0 矛盾: ${affectedSystems}；停用發射器: ${disabled}`);
 }
 
 // 3. prewarm 的 burst 排程只有在真的生出粒子後才推進（事故 2 的原始碼守衛）

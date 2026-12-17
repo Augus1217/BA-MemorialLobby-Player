@@ -23,8 +23,20 @@ const WAIT_S = Number(process.env.WAIT_S) || 30;
 const ALLOWED = {
   'inactive-no-window':
     'GO 在 prefab 就是停用、timeline 也沒有開啟窗，且不是 intro 專屬 → Unity 不渲染',
+  // WO35 T03：intro 只是「鏈上有 intro* 祖先」的名稱啟發式；全庫 37 顆裡
+  // 8 顆（ch0238×4／ch0155×2／ch0261×2）在 director exposed refs、ControlTrack
+  // clip、m_IsActive binding、prefab Animator/Animation 四源查無開啟機制 ⇒
+  // 遊戲不畫（control_windows.json 無該 pid）。29 顆有 clip 的照常放行。
+  'intro-no-opener':
+    'intro 名稱啟發式但 control_windows.json 查無真開源 → 遊戲本來就不畫（WO35 T03）',
   'no-material':
     '沒有材質引用（FX/intro_fx 的空容器），沒有任何貼圖可採樣',
+  // 工單 16 P1/P2：PSR m_Enabled=0（模擬照跑、不渲染）與
+  // playOnAwake=false 且無窗（Unity 載入不啟動）都是既有合法丟棄理由。
+  'psr-off':
+    'PSR m_Enabled=0 → Unity 模擬照跑但不渲染（工單 16 P1，全庫 50 顆）',
+  'no-auto-play':
+    'playOnAwake=false 且無 activation 窗 → 載入不啟動（工單 16 P2，全庫 4 顆）',
   'no-texture':
     '材質連 DSFX slot 都沒有貼圖（Unity 取 shader 預設白圖也畫不出東西）',
 };

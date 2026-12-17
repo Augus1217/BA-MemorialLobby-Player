@@ -6,8 +6,8 @@
 //   用每顆粒子的隨機值插值）。
 // - **t ＝ age / startLifetime（正規化歲數 0→1），每顆粒子各自 Evaluate**——
 //   工單 8 N3 的資料面證據：82 條曲線 key 全落 0..1、末端恰=1.0（秒制會超出）。
-// - keyframe 的 time 也是 0..1；取樣用線性插值（Unity 的 in/outSlope 只在
-//   weighted/bezier 模式才影響，本庫全為 weightedMode=0 的線性段）。
+// - keyframe 的 time 也是 0..1；取樣用三次 Hermite（Unity AnimationCurve::Evaluate
+//   @0x80cf2c；key 的 in/outSlope 參與，weightedMode=0 也一樣——2026-11-21 M11 修正）。
 export function cdCurveAt(keys, t) {
   if (!Array.isArray(keys) || !keys.length) return 0;
   if (t <= keys[0].time) return Number(keys[0].value) || 0;
@@ -20,7 +20,18 @@ export function cdCurveAt(keys, t) {
       const d = b.time - a.time;
       const av = Number(a.value) || 0;
       const bv = Number(b.value) || 0;
-      return d > 1e-9 ? av + (bv - av) * ((t - a.time) / d) : bv;
+      if (d <= 1e-9) return bv;
+      const u = (t - a.time) / d;
+      // mech_audit M11：Unity AnimationCurve::Evaluate 是三次 Hermite；CD 曲線
+      // 的 key 帶 in/outSlope（例：ch0069 star outSlope=36.083），不能線性內插。
+      const as = Number(a.outSlope), bs = Number(b.inSlope);
+      if (Number.isFinite(as) && Number.isFinite(bs)) {
+        const u2 = u * u, u3 = u2 * u;
+        const h00 = 2*u3 - 3*u2 + 1, h10 = u3 - 2*u2 + u;
+        const h01 = -2*u3 + 3*u2, h11 = u3 - u2;
+        return h00*av + h10*d*as + h01*bv + h11*d*bs;
+      }
+      return av + (bv - av) * u;
     }
   }
   return Number(last.value) || 0;

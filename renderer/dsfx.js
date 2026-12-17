@@ -11,7 +11,7 @@ import {
   uvOffsetForFrame,
 } from './dsfx-shader.js';
 
-export { dsfxBindingFor } from './dsfx-shader.js';
+export { dsfxBindingFor, DSFX_FAMILIES } from './dsfx-shader.js';
 
 // 每個家族的 fragment 對 TEXCOORD 的用法不同（夜班 7 A4 的坑）：
 //   Additive_0 / AlphaBlend_0 : UV=T3, CD=T4.xy
@@ -129,7 +129,12 @@ function patchedFragment(src = ADDITIVE_FRAG) {
 // 裸 TextureSource 沒有上傳器 → 永不上傳 → 採樣全透明（additive 下完全隱形）。
 const _straightSources = new WeakMap();
 function straightAlphaSource(source) {
-  if (!source || source.alphaMode === 'no-premultiply-alpha') return source;
+  // 註解承諾「缺貼圖的 slot 綁 1×1 白圖」，但舊版第一行把 null 原樣放回，
+  // 讓 buildResources 把 null 放進 shader.resources ⇒ new Shader 讀 .source 崩潰。
+  // 這是 Yuuka_home 偶發 TypeError: Cannot read properties of null (reading 'source')
+  // 的唯一入口（貼圖載入競態／HMR 後 Texture.source 尚未初始化時命中）。
+  if (!source) return Texture.WHITE.source;
+  if (source.alphaMode === 'no-premultiply-alpha') return source;
   if (!(source instanceof ImageSource)) return source;
   let s = _straightSources.get(source);
   if (!s) {
@@ -197,7 +202,10 @@ function buildResources(family, textures, ug) {
     const tex = textures && textures[slot];
     // 缺貼圖的 slot 綁 1×1 白圖：Step_0 的 `_Tex_Main` 本來就是 null（Unity 端
     // def_texture="white"，夜班 A5），不綁 sampler 會讓 shader 編譯/取樣失敗。
-    res[slot] = straightAlphaSource((tex || Texture.WHITE).source);
+    // 雙保險：tex 可能是「已存在但 .source 尚未初始化」的 Texture（非同步載入／HMR
+    // 競態），此時不能把 null 傳進 straightAlphaSource，也不能讓 null 進 resources。
+    const src = (tex && tex.source) || Texture.WHITE.source;
+    res[slot] = straightAlphaSource(src);
   }
   return res;
 }
