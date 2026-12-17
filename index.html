@@ -1412,6 +1412,11 @@
       font-size: 11px; letter-spacing: .24em; font-weight: 700;
       color: #9fd9ff; line-height: 1.15;
     }
+    /* BA 名牌的經驗條語彙：名字下面一條淺藍細條（60% 填色＋25% 底） */
+    #titleBlock::after {
+      content: ""; height: 3px; width: 82%; margin-top: 4px; border-radius: 2px;
+      background: linear-gradient(90deg, #7fd6ff 0%, #b9ecff 58%, rgba(255, 255, 255, .22) 58%);
+    }
     #charName {
       color: #ffffff; font-size: 21px; letter-spacing: .05em; font-weight: 700;
       line-height: 1.25; text-shadow: 0 1px 4px rgba(0, 0, 0, .35);
