@@ -47,9 +47,13 @@ jobs:
           # core pack：只抽 loading/ 成員（~20MB）。clickfx 雖然也在 core 裡，但
           # 官方貼圖不進公開 dist——網頁版開機安裝 core 時會進 Cache Storage。
           # 注意：用 member-name 抽取而非 --include（GNU/BSD tar 相容），失敗時 fallback 本機既有 assets
+          # 2026-12-18：不再 --exclude='assets/loading/title*'。那個 exclude 是 cd0d6ad（repo 還
+          # 追蹤 title_h264.mp4）時代的；e4809c3 之後 repo 不再追蹤 assets/loading → 排除 title*
+          # 會讓 copy_web_assets.py 找不到 title_h264.mp4 直接 fail（CI 自 2026-10-25 起紅）。
+          # core 包的 loading/title_h264.mp4 是 build_assets 從 intro 同步的同一支視覺無損 H.264。
           URL_CORE="$WORKER_BASE/v${VER}/assets-core-v${VER}.tar.gz"
           if curl -sf "$URL_CORE" -o /tmp/core.tar.gz && \
-             tar xzf /tmp/core.tar.gz -C . --exclude='assets/loading/title*' assets/loading; then
+             tar xzf /tmp/core.tar.gz -C . assets/loading; then
             echo "  ✓ core/loading (v${VER})"
           else
             echo "::warning::Failed to extract core/loading (v${VER}), falling back to local assets"
