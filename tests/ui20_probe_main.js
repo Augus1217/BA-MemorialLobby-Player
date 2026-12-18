@@ -64,7 +64,7 @@ app.whenReady().then(async () => {
     if (level >= 3 && !/Content Security Policy|data:image\/png/.test(message)) errors.push(message.slice(0, 160));
   });
 
-  const url = `${DEV_URL}/#lobby=${LOBBY}&autostart=1&vignette=0&fx=1&skipUpdate=1`;
+  const url = `${DEV_URL}/#lobby=${LOBBY}&autostart=1&vignette=0&fx=1&skipUpdate=1&lang=${process.env.UI_LANG || 'tw'}`;
   win.loadURL(url);
   await sleep(400);
   win.webContents.reload();
@@ -78,10 +78,12 @@ app.whenReady().then(async () => {
     if (ok) { ready = true; break; }
   }
   console.log('[ui20] 就緒=' + ready);
-  // 等 intro 白閃結束（#whiteflash opacity→0）；FHD 較慢時 01_hud 會拍到全白
-  for (let i = 0; i < 40; i++) {
+  // 等 intro 白閃結束（#whiteflash opacity 連續 2.5 秒 <0.02）；FHD 較慢時 01_hud 會拍到全白
+  let calm = 0;
+  for (let i = 0; i < 60; i++) {
     const op = await js(`parseFloat(getComputedStyle(document.getElementById('whiteflash')).opacity) || 0`);
-    if (op < 0.02) break;
+    if (op < 0.02) calm += 1; else calm = 0;
+    if (calm >= 5) break;
     await sleep(500);
   }
   await sleep(IDLE_S * 1000);
@@ -255,11 +257,15 @@ app.whenReady().then(async () => {
       infoLine: parseFloat(cs('#infoLines .line', 'fontSize')) || 0,
       expLbl: parseFloat(cs('#exportPanel .panel-row .lbl', 'fontSize')) || 0,
       dlgTitle: parseFloat(cs('#appConfirmTitle', 'fontSize')) || 0,
+      selBg: (cs('#setSpaceSort', 'backgroundImage') || '').slice(0, 48),
     };
   })()`);
-  const polishOk = polish.svgs && polish.noGlyph && polish.navFont >= 14 && polish.titleCap >= 12
-    && polish.sbItem >= 17 && polish.setLbl >= 16 && polish.setTab >= 18 && polish.setHead >= 21
-    && polish.infoLine >= 15.5 && polish.expLbl >= 15.5 && polish.dlgTitle >= 22;
+  const desk = W >= 1000;
+  const polishOk = polish.svgs && polish.noGlyph
+    && polish.navFont >= (desk ? 16 : 11) && polish.titleCap >= 12
+    && polish.sbItem >= 17 && polish.setLbl >= 16 && polish.setTab >= (desk ? 20 : 16)
+    && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= 15.5 && polish.expLbl >= 15.5 && polish.dlgTitle >= 22
+    && /^url\(/.test(polish.selBg || '');
   console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
   finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);

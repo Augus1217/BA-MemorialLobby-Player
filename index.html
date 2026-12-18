@@ -1885,35 +1885,35 @@
     .spaceLock .svg-ico { width: 15px; height: 15px; vertical-align: -2px; }
 
     /* ── HUD 名牌 ── */
-    #titleBlock { padding: 9px 46px 10px 18px; min-width: 200px; }
-    #titleCap { font-size: 13px; letter-spacing: .22em; }
-    #charName { font-size: 25px; }
+    #titleBlock { padding: 10px 50px 11px 20px; min-width: 224px; }
+    #titleCap { font-size: 14px; letter-spacing: .22em; }
+    #charName { font-size: 27px; }
     #titleBlock::after { height: 4px; margin-top: 5px; }
     #hudTopBtns { gap: 12px; }
-    #hudTop .btn { width: 48px; height: 48px; }
+    #hudTop .btn { width: 50px; height: 50px; }
 
     /* ── 底部導覽列（大字＋大圖示） ── */
-    #hudNav { padding: 8px 12px; gap: 4px; border-radius: 24px; }
-    .ctl-btn { min-width: 94px; padding: 8px 10px 7px; gap: 4px; font-size: 15px; font-weight: 800; }
-    .ctl-btn .ico { width: 28px; height: 28px; }
-    .ctl-btn .ico svg { width: 26px; height: 26px; }
-    #btnStudents .btn-ico { width: 26px !important; height: 26px !important; }
+    #hudNav { padding: 9px 14px; gap: 5px; border-radius: 26px; }
+    .ctl-btn { min-width: 104px; padding: 9px 12px 8px; gap: 5px; font-size: 17px; font-weight: 800; }
+    .ctl-btn .ico { width: 31px; height: 31px; }
+    .ctl-btn .ico svg { width: 29px; height: 29px; }
+    #btnStudents .btn-ico { width: 29px !important; height: 29px !important; }
     .ctl-btn .tt { padding: 0 6px 0 4px; }
     #hudVoice { padding: 0 4px 0 12px; gap: 8px; }
-    #hudVoice .lbl { font-size: 14px; }
-    #hudVoice .segs button { padding: 5px 10px; font-size: 14px; border-radius: 9px; }
+    #hudVoice .lbl { font-size: 15px; }
+    #hudVoice .segs button { padding: 6px 11px; font-size: 15px; border-radius: 10px; }
 
     /* ── 共用控制項 ── */
-    .segs button { padding: 7px 14px; font-size: 16px; border-radius: 10px; }
-    .sbtn, .btnTxt { padding: 10px 22px; font-size: 16px; border-radius: 12px; }
-    .ck { font-size: 17px; gap: 10px; }
+    .segs button { padding: 8px 15px; font-size: 17px; border-radius: 10px; }
+    .sbtn, .btnTxt { padding: 11px 24px; font-size: 17px; border-radius: 12px; }
+    .ck { font-size: 18px; gap: 11px; }
     .ck input, input[type="checkbox"].ba-ck,
-    #settingsPanel input[type="checkbox"], #exportPanel input[type="checkbox"] { width: 26px; height: 26px; margin: 0 4px 0 0; }
+    #settingsPanel input[type="checkbox"], #exportPanel input[type="checkbox"] { width: 30px; height: 30px; margin: 0 4px 0 0; }
 
     /* ── 側欄（學生清單） ── */
-    #sidePanel { width: min(420px, 94vw); }
+    #sidePanel { width: min(440px, 94vw); }
     #sidePanel .sb-head { padding: 16px 16px 14px; }
-    .sb-title { font-size: 23px; padding-left: 12px; border-left-width: 5px; }
+    .sb-title { font-size: 25px; padding-left: 12px; border-left-width: 5px; }
     #sbClose { width: 38px; height: 38px; border-radius: 12px; flex: none; }
     .sb-searchrow { gap: 10px; }
     .sb-searchbox { position: relative; flex: 1; display: flex; min-width: 0; }
@@ -1921,62 +1921,62 @@
       position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
       width: 18px; height: 18px; color: var(--u20-muted); pointer-events: none;
     }
-    .sb-searchbox #sbSearch { width: 100%; padding: 10px 12px 10px 38px; font-size: 16px; border-radius: 12px; }
+    .sb-searchbox #sbSearch { width: 100%; padding: 11px 12px 11px 40px; font-size: 17px; border-radius: 12px; }
     #sbSort { width: 42px; height: 42px; border-radius: 12px; flex: none; color: #3d93c9; }
     #sbList { padding: 10px 12px 24px; }
-    .sb-group-head { font-size: 14px; padding: 12px 4px 6px; }
-    .sb-item { padding: 10px 10px; gap: 12px; border-radius: 15px; font-size: 18px; margin-bottom: 8px; }
-    .sb-ico { width: 44px; height: 44px; border-radius: 12px; }
-    .sb-keyhint { font-size: 13px; }
+    .sb-group-head { font-size: 15px; padding: 12px 4px 6px; }
+    .sb-item { padding: 11px 10px; gap: 13px; border-radius: 16px; font-size: 19px; margin-bottom: 9px; }
+    .sb-ico { width: 46px; height: 46px; border-radius: 13px; }
+    .sb-keyhint { font-size: 14px; }
     .sb-pin { width: 32px; height: 32px; }
     .sb-pin svg { width: 18px; height: 18px; }
     .sb-hot { font-size: 14px; }
 
     /* ── 設定面板（BA 選項） ── */
-    #settingsPanel { width: min(1180px, 95vw); height: min(800px, 92dvh); font-size: 17px; }
-    #settingsPanel.open { grid-template-columns: 216px 1fr; grid-template-rows: 76px 1fr auto; }
-    #settingsPanel .u20-head-title { font-size: 30px; padding: 2px 28px 13px; }
-    #settingsPanel .u20-head-title::after { width: 72px; height: 6px; }
+    #settingsPanel { width: min(1200px, 95vw); height: min(820px, 92dvh); font-size: 18px; }
+    #settingsPanel.open { grid-template-columns: 224px 1fr; grid-template-rows: 80px 1fr auto; }
+    #settingsPanel .u20-head-title { font-size: 34px; padding: 2px 30px 14px; }
+    #settingsPanel .u20-head-title::after { width: 78px; height: 6px; }
     #settingsPanel .u20-x { width: 42px; height: 42px; right: 18px; }
-    #settingsPanel .set-tabs button { font-size: 19px; padding: 16px 18px 16px 24px; }
-    #settingsPanel > div[id^="setTab"] { padding: 20px 34px 22px; }
+    #settingsPanel .set-tabs button { font-size: 22px; padding: 17px 12px; text-align: center; }
+    #settingsPanel > div[id^="setTab"] { padding: 22px 38px 24px; }
     #settingsPanel .set-section { margin: 0 0 26px; }
     #settingsPanel .set-head,
     #settingsPanel .set-head[data-i18n] {
-      font-size: 22px; letter-spacing: .02em; line-height: 1.35;
-      padding: 0 0 8px 14px; margin-bottom: 14px;
+      font-size: 25px; letter-spacing: .02em; line-height: 1.35;
+      padding: 0 0 9px 15px; margin-bottom: 15px;
     }
     #settingsPanel .set-head::before { width: 5px; top: 4px; bottom: 12px; }
     #settingsPanel .panel-row { margin: 14px 0; gap: 14px; }
-    #settingsPanel .lbl, #settingsPanel .panel-row .lbl { font-size: 17px; }
+    #settingsPanel .lbl, #settingsPanel .panel-row .lbl { font-size: 19px; }
     #settingsPanel input[type="text"], #settingsPanel input[type="number"], #settingsPanel input[type="search"],
     #settingsPanel select, #exportPanel input, #exportPanel select, #expTalkSel, #expCustomRow input {
-      font-size: 16px; padding: 8px 12px; border-radius: 10px;
+      font-size: 17px; padding: 9px 13px; border-radius: 10px;
     }
-    #settingsPanel .spaceSummary { font-size: 17px; line-height: 1.7; }
+    #settingsPanel .spaceSummary { font-size: 18px; line-height: 1.7; }
     #settingsPanel .spaceToolbar { gap: 10px; margin: 10px 0; }
     #settingsPanel .spaceToolbar input[type="search"], #settingsPanel .spaceToolbar select { min-height: 40px; }
     #settingsPanel .spaceToolbar .btnTxt { padding: 8px 16px; font-size: 16px; }
     #settingsPanel .spaceGroup { border-radius: 14px; margin-bottom: 10px; }
-    #settingsPanel .spaceGroupHead { font-size: 16px; padding: 12px 14px; gap: 10px; }
+    #settingsPanel .spaceGroupHead { font-size: 18px; padding: 13px 15px; gap: 10px; }
     #settingsPanel .spaceGroupHead .sg-arrow { width: 15px; display: flex; align-items: center; }
     #settingsPanel .spaceGroupHead .sg-arrow svg { width: 15px; height: 15px; display: block; }
-    #settingsPanel .spaceGroupHead .sg-sub { font-size: 16px; }
+    #settingsPanel .spaceGroupHead .sg-sub { font-size: 17px; }
     #settingsPanel .spaceGroup .sg-spaces { padding: 4px 12px 12px; }
     #settingsPanel .spaceGroup .spaceRow { padding: 6px 4px; }
     #settingsPanel .sg-spaces { --space-cols: minmax(130px, 230px) minmax(0, 1fr) auto 32px; }
-    #settingsPanel .spaceName { font-size: 16px; }
+    #settingsPanel .spaceName { font-size: 17px; }
     #settingsPanel .spaceKey, #settingsPanel .spaceKind, #settingsPanel .spaceMeta,
-    #settingsPanel .sg-num, #settingsPanel .rankNo, #settingsPanel .spaceBroken { font-size: 16px; }
+    #settingsPanel .sg-num, #settingsPanel .rankNo, #settingsPanel .spaceBroken { font-size: 17px; }
     #settingsPanel .spaceDel, #settingsPanel .spaceDl {
       width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0;
     }
     #settingsPanel .spaceDel svg, #settingsPanel .spaceDl svg { width: 15px; height: 15px; display: block; }
     #settingsPanel .sg-act { min-width: 30px; }
-    #setAssetsStatus { font-size: 16px; line-height: 1.8; }
-    #setSpaceMsg { font-size: 16px; }
+    #setAssetsStatus { font-size: 17px; line-height: 1.8; }
+    #setSpaceMsg { font-size: 17px; }
     #setTabAbout div[data-i18n="about.h1"], #setTabAbout div[data-i18n="about.h2"], #setTabAbout div[data-i18n="about.h3"] {
-      font-size: 16px; color: var(--u20-ink); line-height: 1.5;
+      font-size: 17px; color: var(--u20-ink); line-height: 1.5;
       padding: 9px 14px; margin-bottom: 8px;
       background: #f4fbff; border: 1px solid var(--u20-line); border-radius: 11px;
     }
@@ -1987,67 +1987,68 @@
     #setTabAbout .set-section { margin-top: 4px; }
 
     /* ── 匯出面板 ── */
-    #exportPanel { width: min(520px, 94vw); padding: 0 0 20px; }
-    #exportPanel .panel-title { font-size: 27px; padding: 16px 20px 16px; }
-    #exportPanel .panel-title::after { width: 64px; height: 6px; bottom: 7px; opacity: 1; flex: none; }
-    #exportPanel .panel-row { padding: 0 26px; margin: 14px 0; }
-    #exportPanel .panel-row .lbl { font-size: 16px; }
-    #expChar { font-size: 15px; }
-    #exportPanel .panel-btns { padding: 0 26px; margin-top: 20px; }
-    #exportPanel .segs button { padding: 6px 11px; font-size: 15px; }
+    #exportPanel { width: min(560px, 94vw); padding: 0 0 22px; }
+    #exportPanel .panel-title { font-size: 30px; padding: 18px 22px 22px; }
+    #exportPanel .panel-title::after { width: 70px; height: 6px; bottom: 8px; opacity: 1; flex: none; }
+    #exportPanel .panel-row { padding: 0 30px; margin: 15px 0; }
+    #exportPanel .panel-row .lbl { font-size: 17px; }
+    #expChar { font-size: 16px; }
+    #exportPanel .panel-btns { padding: 0 30px; margin-top: 22px; }
+    #exportPanel .segs button { padding: 7px 12px; font-size: 16px; }
 
     /* ── 角色介紹面板 ── */
-    #infoPanel { width: min(460px, 94vw); }
+    #infoPanel { width: min(480px, 94vw); }
     #infoPanel .info-head { padding: 16px 18px; gap: 14px; }
-    #infoIcon { width: 60px; height: 60px; border-radius: 14px; }
-    #infoName { font-size: 23px; }
+    #infoIcon { width: 64px; height: 64px; border-radius: 14px; }
+    #infoName { font-size: 25px; }
     #infoClose { width: 40px; height: 40px; }
     #infoBody { padding: 18px 20px 28px; }
-    #infoPanel .info-status { font-size: 16px; line-height: 1.7; padding: 12px 14px; margin-bottom: 16px; border-radius: 10px; }
+    #infoPanel .info-status { font-size: 17px; line-height: 1.7; padding: 13px 15px; margin-bottom: 18px; border-radius: 10px; }
     #infoPanel .info-meta { gap: 8px 16px; margin-bottom: 18px; }
-    #infoPanel .info-meta .row { font-size: 16px; line-height: 1.6; }
-    #infoPanel .info-meta .k { font-size: 15px; }
-    #infoPanel .info-sec { font-size: 18px; letter-spacing: .08em; margin: 22px 0 10px; padding-left: 10px; }
-    #infoPanel .info-intro { font-size: 16px; line-height: 1.9; }
+    #infoPanel .info-meta .row { font-size: 17px; line-height: 1.6; }
+    #infoPanel .info-meta .k { font-size: 16px; }
+    #infoPanel .info-sec { font-size: 20px; letter-spacing: .08em; margin: 24px 0 11px; padding-left: 10px; }
+    #infoPanel .info-intro { font-size: 17px; line-height: 1.9; }
     #infoPanel .info-lines { gap: 10px; }
-    #infoPanel .info-lines .line { font-size: 16px; line-height: 1.75; padding: 11px 14px 15px; gap: 10px; border-radius: 12px; }
+    #infoPanel .info-lines .line { font-size: 17px; line-height: 1.75; padding: 12px 15px 16px; gap: 10px; border-radius: 12px; }
     #infoPanel .info-lines .line .no { font-size: 14px; }
-    #infoPanel .info-lines .line .play { width: 30px; height: 30px; }
-    #infoPanel .info-empty { font-size: 16px; }
+    #infoPanel .info-lines .line .play { width: 32px; height: 32px; }
+    #infoPanel .info-empty { font-size: 17px; }
 
     /* ── 確認框／toast／REC ── */
     #skipConfirmBox, #appConfirmBox { padding: 28px 34px 24px; border-radius: 20px; }
-    #skipConfirmTitle, #appConfirmTitle { font-size: 24px; }
-    #skipConfirmMsg, #appConfirmMsg { font-size: 17px; margin-top: 16px; }
+    #skipConfirmTitle, #appConfirmTitle { font-size: 26px; }
+    #skipConfirmMsg, #appConfirmMsg { font-size: 18px; margin-top: 17px; }
     #skipConfirmBtns, #appConfirmBtns { gap: 16px; margin-top: 24px; }
     #skipConfirmBox::before, #appConfirmBox::before { width: 64px; height: 6px; margin-bottom: 16px; }
-    #toast { font-size: 16px; padding: 12px 26px; bottom: calc(104px + var(--sa-b)); }
-    #rotateHint { font-size: 16px; }
-    #recBadge { font-size: 16px; padding: 9px 16px; gap: 10px; }
+    #toast { font-size: 17px; padding: 12px 28px; bottom: calc(112px + var(--sa-b)); }
+    #rotateHint { font-size: 17px; }
+    #recBadge { font-size: 17px; padding: 10px 17px; gap: 10px; }
     #recBadge button { width: 30px; height: 30px; border-radius: 8px; }
-    #loading { font-size: 16px; }
-    #err { font-size: 16px; padding: 12px 18px; }
+    #loading { font-size: 17px; }
+    #err { font-size: 17px; padding: 13px 20px; }
 
     /* ── 小螢幕（≤760px）：字級略降但仍可讀 ── */
     @media (max-width: 760px) {
-      #titleBlock { min-width: 150px; padding: 7px 34px 8px 14px; }
-      #titleCap { font-size: 11px; }
-      #charName { font-size: 20px; }
+      #titleBlock { min-width: 160px; padding: 8px 36px 9px 15px; }
+      #titleCap { font-size: 12px; }
+      #charName { font-size: 22px; }
       #hudTop .btn { width: 42px; height: 42px; }
-      #hudNav { padding: 6px 8px; border-radius: 20px; }
-      .ctl-btn { min-width: 64px; padding: 6px 6px 5px; font-size: 11px; }
+      #hudNav { padding: 5px 8px; gap: 3px; border-radius: 20px; }
+      .ctl-btn { min-width: 58px; padding: 5px 3px 4px; gap: 3px; font-size: 12px; }
       .ctl-btn .ico, .ctl-btn .ico svg { width: 22px; height: 22px; }
       #btnStudents .btn-ico { width: 22px !important; height: 22px !important; }
-      #hudVoice .segs button { padding: 4px 8px; font-size: 12px; }
-      #settingsPanel { width: 96vw; height: 92dvh; font-size: 16px; }
-      #settingsPanel.open { grid-template-columns: 1fr; grid-template-rows: 62px auto 1fr auto; }
-      #settingsPanel .u20-head-title { font-size: 24px; }
-      #settingsPanel .set-tabs button { font-size: 16px; padding: 12px 14px; }
+      #hudVoice { padding-left: 6px; gap: 4px; }
+      #hudVoice .segs button { padding: 4px 7px; font-size: 12px; }
+      #settingsPanel { width: 96vw; height: 92dvh; font-size: 17px; }
+      #settingsPanel.open { grid-template-columns: 1fr; grid-template-rows: 64px auto 1fr auto; }
+      #settingsPanel .u20-head-title { font-size: 26px; }
+      #settingsPanel .set-tabs button { font-size: 17px; padding: 12px 14px; }
       #settingsPanel > div[id^="setTab"] { padding: 14px 18px 18px; }
-      #settingsPanel .set-head, #settingsPanel .set-head[data-i18n] { font-size: 19px; }
+      #settingsPanel .set-head, #settingsPanel .set-head[data-i18n] { font-size: 21px; }
       #settingsPanel .panel-row { flex-wrap: wrap; }
-      #sidePanel { width: min(360px, 94vw); }
-      #infoPanel { width: min(420px, 96vw); }
+      #sidePanel { width: min(380px, 94vw); }
+      #infoPanel { width: min(440px, 96vw); }
       #exportPanel .panel-row { padding: 0 18px; }
       #exportPanel .panel-btns { padding: 0 18px; }
     }
@@ -2063,12 +2064,79 @@
     #exportPanel .panel-title { padding-bottom: 20px; }
     #setRankList .sg-act svg { width: 22px; height: 22px; }
     #setRankList .rankNo { font-size: 16px; font-weight: 700; }
-    @media (min-width: 1440px) {
-      #sidePanel.open ~ #hudBottom { left: min(420px, 94vw); }
+    @media (min-width: 1520px) {
+      #sidePanel.open ~ #hudBottom { left: min(440px, 94vw); }
     }
-    @media (min-width: 1500px) {
-      #infoPanel.open ~ #hudBottom { right: min(460px, 94vw); }
+    @media (min-width: 1580px) {
+      #infoPanel.open ~ #hudBottom { right: min(480px, 94vw); }
     }
+
+    /* ── UI 2.1 追加 2：細節質感（卡片／focus／錯誤列／桌面下載鈕） ── */
+    #setTabExp .set-section {
+      background: #f6fbff; border: 1px solid var(--u20-line); border-radius: 14px;
+      padding: 16px 18px 18px;
+    }
+    #setTabExp .set-section .set-head { margin-bottom: 12px; }
+    #err {
+      background: #fff6f6; color: #8f2f2f;
+      border: 1.5px solid #f2b6b6; border-left: 6px solid #e05252;
+      box-shadow: 0 8px 26px rgba(12, 40, 70, .3);
+    }
+    #err.ok { background: #f2fbf4; color: #23663a; border-color: #b9e3c4; border-left-color: #3fae66; }
+    #setRankList > .spaceRow:hover > * { background: #f4fbff; }
+    #setDesktopDl {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 10px 20px; border: 1.5px solid var(--u20-line); border-radius: 12px;
+      background: #ffffff; color: var(--u20-deep); font-weight: 700; text-decoration: none;
+      box-shadow: 0 1px 2px rgba(20, 60, 100, .08);
+      transition: background .12s, border-color .12s;
+    }
+    #setDesktopDl:hover { background: #e8f7ff; border-color: #8fd8ff; }
+    #setDesktopDl svg { width: 18px; height: 18px; display: block; }
+    .btn:focus-visible, .ctl-btn:focus-visible, .sbtn:focus-visible, .btnTxt:focus-visible,
+    .sb-item:focus-visible, .sb-pin:focus-visible, .spaceDel:focus-visible, .spaceDl:focus-visible,
+    .segs button:focus-visible, .set-tabs button:focus-visible, .u20-x:focus-visible,
+    .info-lines .line .play:focus-visible, #sbSort:focus-visible, #recStop:focus-visible,
+    a:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 3px solid rgba(109, 208, 253, .8); outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #sidePanel, #infoPanel, .btn, .ctl-btn, .sb-item, .segs button, .sbtn, .btnTxt,
+      #settingsPanel.open, #exportPanel.open, #settingsPanel > div[id^="setTab"] { transition: none !important; animation: none !important; }
+    }
+
+    #settingsPanel .spaceOrphan { font-size: 16px; }
+    #settingsPanel .spaceBgmRow { font-size: 16px; }
+
+    .sb-empty { font-size: 16px; }
+    #settingsPanel .sg-empty { font-size: 16px; padding: 14px 8px; color: var(--u20-muted); }
+
+    /* ── 下拉選單：自繪 SVG 箭頭（取代 OS 原生箭頭）＋分頁淡入 ── */
+    #settingsPanel select, #exportPanel select, #expTalkSel {
+      -webkit-appearance: none; appearance: none;
+      padding-right: 36px !important;
+      background-color: #ffffff !important;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23506d8d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 9.5 12 15l5.5-5.5'/%3E%3C/svg%3E") !important;
+      background-repeat: no-repeat !important;
+      background-position: right 11px center !important;
+      background-size: 15px 15px !important;
+    }
+    #settingsPanel > div[id^="setTab"] { animation: u20TabIn .18s ease-out; }
+    @keyframes u20TabIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+    /* ── 對比度修正：白底面板上的舊淺色字（BGM 列／狀態訊息／空間列次要字） ── */
+    #settingsPanel .spaceKey { color: var(--u20-muted); }
+    #settingsPanel .spaceKind, #settingsPanel .spaceMeta, #settingsPanel .spaceSize,
+    #settingsPanel .sg-num, #settingsPanel .rankNo { color: var(--u20-ink2); }
+    #settingsPanel .spaceBroken { color: #a46a00; }
+    #settingsPanel .spaceBgmRow {
+      color: #8a6d1f; background: #fff9e8; border-color: #f0dca0;
+    }
+    #setSpaceMsg { color: #1f7a45; }
+    #setSpaceMsg.warn { color: #a46a00; }
+    #setAssetsStatus .ok { color: #1f7a45; }
+    #setAssetsStatus .warn { color: #a46a00; }
+    .sb-hot { color: #c97500; }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -2282,8 +2350,8 @@
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setCursorCk"> <span data-i18n="set.cursor">BA 遊標</span></label>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setClickFxCk"> <span data-i18n="set.clickfx">點擊特效 (Click FX)</span></label>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setUiSoundCk" checked> <span data-i18n="set.uisound">UI 音效</span></label>
-      <div style="margin:2px 0 6px 26px; display:flex; align-items:center; gap:8px;">
-        <span style="font-size:16px; color:var(--u20-ink2);" data-i18n="set.clickfxStyle">樣式</span>
+      <div style="margin:2px 0 8px 45px; display:flex; align-items:center; gap:8px;">
+        <span style="font-size:17px; color:var(--u20-ink2);" data-i18n="set.clickfxStyle">樣式</span>
         <select id="setClickFxStyle" data-i18n-aria-label="a11y.clickfxStyle" style="font-size:15px;">
           <option value="authentic" data-i18n="set.clickfxAuthentic">原版重製</option>
           <option value="legacy" data-i18n="set.clickfxLegacy" selected>舊版仿製</option>
@@ -2294,17 +2362,17 @@
     <div class="set-section">
       <div class="set-head" data-i18n="set.statsTitle">使用統計</div>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setStatsCk"> <span data-i18n="set.stats">分享匿名使用統計</span></label>
-      <div style="font-size: 16px; color:var(--u20-ink2); margin-top:2px; line-height:1.7;" data-i18n="set.statsDesc">只回報看過哪些大廳與停留秒數，用於人氣排行。預設關閉；關閉會刪除未送出的本地記錄。</div>
+      <div style="font-size: 17px; color:var(--u20-ink2); margin-top:2px; line-height:1.7;" data-i18n="set.statsDesc">只回報看過哪些大廳與停留秒數，用於人氣排行。預設關閉；關閉會刪除未送出的本地記錄。</div>
       <div style="margin-top:6px; display:flex; align-items:center; gap:8px;">
         <button id="setStatsReset" class="btnTxt" data-i18n="set.statsReset">重置識別碼</button>
-        <span id="setStatsResetDone" style="font-size: 16px; color:var(--u20-muted);"></span>
+        <span id="setStatsResetDone" style="font-size: 17px; color:var(--u20-muted);"></span>
       </div>
     </div>
 
     <div class="set-section">
       <div class="set-head" data-i18n="set.list">角色列表</div>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setJpOnlyCk" checked> <span data-i18n="set.jpOnly">顯示日服限定角色</span></label>
-      <div style="font-size: 16px; color:var(--u20-ink2); margin-top:2px; line-height:1.7;" data-i18n="set.jpOnlyDesc">日服限定角色只有日文語音（沒有韓文語音）。</div>
+      <div style="font-size: 17px; color:var(--u20-ink2); margin-top:2px; line-height:1.7;" data-i18n="set.jpOnlyDesc">日服限定角色只有日文語音（沒有韓文語音）。</div>
     </div>
 
     <div class="set-section">
@@ -2315,11 +2383,11 @@
         <div style="background:rgba(255,255,255,.08); border-radius:6px; height:14px; overflow:hidden;" role="progressbar" id="setProgressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div id="setProgressFill" style="height:100%; width:0%; background:rgba(120,140,255,.55); transition:width .3s;"></div>
         </div>
-        <div id="setProgressText" style="font-size: 16px; color:var(--u20-ink2); margin-top:5px;">0%</div>
+        <div id="setProgressText" style="font-size: 17px; color:var(--u20-ink2); margin-top:5px;">0%</div>
         <div style="background:rgba(255,255,255,.08); border-radius:6px; height:10px; overflow:hidden; margin-top:6px;">
           <div id="setProgressFillTotal" style="height:100%; width:0%; background:rgba(120,200,160,.55); transition:width .3s;"></div>
         </div>
-        <div id="setProgressTextTotal" style="font-size: 16px; color:var(--u20-ink2); margin-top:5px;"></div>
+        <div id="setProgressTextTotal" style="font-size: 17px; color:var(--u20-ink2); margin-top:5px;"></div>
       </div>
     </div>
 
@@ -2328,7 +2396,7 @@
     <div id="setTabWall" style="display:none;">
       <div class="set-section">
         <div class="set-head" data-i18n="set.wall.title">互動桌布</div>
-        <div id="setWallStatus" style="font-size: 16px; color:var(--u20-ink2); margin:4px 0 8px;"></div>
+        <div id="setWallStatus" style="font-size: 17px; color:var(--u20-ink2); margin:4px 0 8px;"></div>
         <div style="margin: 6px 0 10px;">
           <button id="setWallToggle" class="btnTxt primary" data-i18n="set.wall.start">啟動桌布</button>
         </div>
@@ -2351,7 +2419,7 @@
         <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setWallFullCk" checked> <span data-i18n="set.wall.fullscreen">有全螢幕應用在前時暫停</span></label>
         <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setWallBatteryCk" checked> <span data-i18n="set.wall.battery">電池供電時降低影格率</span></label>
         <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setWallAutostartCk"> <span data-i18n="set.wall.autostart">開機自動啟動桌布</span></label>
-        <div id="setWallNote" style="font-size: 15px; color:var(--u20-muted); margin-top:8px; line-height:1.7;"></div>
+        <div id="setWallNote" style="font-size: 16px; color:var(--u20-muted); margin-top:8px; line-height:1.7;"></div>
       </div>
     </div>
 
@@ -2390,7 +2458,7 @@
         </div>
         <button id="setRankRefresh" class="btnTxt" data-i18n="set.rankRefresh">重新整理</button>
       </div>
-      <div id="setRankSummary" style="font-size: 16px; color:var(--u20-ink2); margin:6px 0;"></div>
+      <div id="setRankSummary" style="font-size: 17px; color:var(--u20-ink2); margin:6px 0;"></div>
       <div id="setRankList" class="spaceGrid sg-rank" style="margin-top:4px; overflow-y:auto;"></div>
       <div style="margin-top:10px; font-size: 15px; color:var(--u20-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <span data-i18n="set.rankFoot">開啟使用統計來參與排行，讓榜單更準。</span>
@@ -2404,22 +2472,22 @@
         <!-- 2026-11-20 使用者裁定「遊戲怎麼做，我們就怎麼做」：遊戲有環境粒子層 → 改為預設開；
              退路 fx=0（URL）或 localStorage ba_particles=0。執行期 syncSettingsEffectCks() 會以 particlesFxEnabled() 回填。 -->
         <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setParticlesCk" checked> <span data-i18n="set.exp.fx">特殊效果（環境粒子）</span></label>
-        <div style="font-size: 16px; color:var(--u20-ink2); margin-top:2px; line-height:1.7;" data-i18n="set.exp.fxDesc">依遊戲資料重建的紀念大廳環境粒子（boke 光斑、塵埃、櫻花、星芒等）。遊戲本來就有此層，預設開啟；可用 fx=0 或取消勾選關閉，切換立即套用於目前大廳。</div>
+        <div style="font-size: 17px; color:var(--u20-ink2); margin-top:2px; line-height:1.7;" data-i18n="set.exp.fxDesc">依遊戲資料重建的紀念大廳環境粒子（boke 光斑、塵埃、櫻花、星芒等）。遊戲本來就有此層，預設開啟；可用 fx=0 或取消勾選關閉，切換立即套用於目前大廳。</div>
       </div>
     </div><!-- /setTabExp -->
 
     <div id="setTabAbout" style="display:none;">
-      <div style="font-size: 16px; color:var(--u20-ink2); line-height:2;" data-i18n="set.aboutDesc">BA Memorial Lobby 回憶大廳播放器。</div>
+      <div style="font-size: 17px; color:var(--u20-ink2); line-height:2;" data-i18n="set.aboutDesc">BA Memorial Lobby 回憶大廳播放器。</div>
       <!-- 遊戲本身沒有把互動方式寫在 UI 上（摸頭/視線都是隱藏手勢），
            首次使用者只能亂點。這裡補一段說明。 -->
       <div class="set-section">
         <div class="set-head" data-i18n="about.howto">怎麼玩</div>
-        <div style="font-size: 16px; color:var(--u20-ink2); line-height:1.9;">
+        <div style="font-size: 17px; color:var(--u20-ink2); line-height:1.9;">
           <div data-i18n="about.h1">點角色身體：說話</div>
           <div data-i18n="about.h2">按住頭髮：摸頭</div>
           <div data-i18n="about.h3">拖曳眼睛附近：視線跟隨</div>
         </div>
-        <div style="font-size: 16px; color:var(--u20-muted); margin-top:6px;" data-i18n="about.offlineHint"></div>
+        <div style="font-size: 17px; color:var(--u20-muted); margin-top:6px;" data-i18n="about.offlineHint"></div>
       </div>
       <div style="margin-top:14px; font-size: 16px; color:var(--u20-ink2);">
         <span data-i18n="set.officialDl">官方遊戲下載：</span>
@@ -2432,7 +2500,7 @@
         </div>
       </div>
       <div id="setDesktopDlRow" style="display:none; margin-top:10px;">
-        <a id="setDesktopDl" href="https://github.com/Augus1217/BA-MemorialLobby-Player/releases" target="_blank" rel="noopener" style="font-size: 16px; color:var(--u20-deep);" data-i18n="set.desktopDl">下載桌面版</a>
+        <a id="setDesktopDl" href="https://github.com/Augus1217/BA-MemorialLobby-Player/releases" target="_blank" rel="noopener" style="font-size: 16px;" ><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5v10M8.2 11 12 14.8l3.8-3.8M5 19.5h14"/></svg><span data-i18n="set.desktopDl">下載桌面版</span></a>
       </div>
     </div>
 

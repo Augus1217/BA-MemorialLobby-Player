@@ -5929,7 +5929,7 @@ function renderStorageLine(quota) {
   if (!el) {
     el = document.createElement('div');
     el.id = 'setStorageLine';
-    el.style.cssText = 'font-size: 14px; color:#c6d2f5; margin-top:6px;';
+    el.style.cssText = 'font-size: 16px; color:var(--u20-ink2); margin-top:6px;';
     setAssetsStatus.after(el);
   }
   if (quota?.quota > 0) {
@@ -6275,16 +6275,16 @@ async function renderRankList(force = false) {
   for (const b of document.querySelectorAll('#setRankSegs button')) {
     b.classList.toggle('on', String(_rankDays) === b.dataset.d);
   }
-  list.innerHTML = `<div style="font-size: 14px;color:#9aa4e0;padding:8px;" class="sg-empty">${t('loading.loading')}</div>`;
+  list.innerHTML = `<div style="font-size: 16px;color:var(--u20-muted);padding:10px 8px;" class="sg-empty">${t('loading.loading')}</div>`;
   if (summary) summary.textContent = '';
   let top = null;
   try { top = await statsFetchTop(_rankDays, force); }
-  catch { list.innerHTML = `<div style="font-size: 14px;color:#9aa4e0;padding:8px;" class="sg-empty">${t('set.statusOffline')}</div>`; return; }
+  catch { list.innerHTML = `<div style="font-size: 16px;color:var(--u20-muted);padding:10px 8px;" class="sg-empty">${t('set.statusOffline')}</div>`; return; }
   const rows = Object.entries(top.byLobby || {})
     .map(([lobby, v]) => ({ lobby, ...v }))
     .sort((a, b) => a.rank - b.rank);
   if (!rows.length) {
-    list.innerHTML = `<div style="font-size: 14px;color:#9aa4e0;padding:8px;" class="sg-empty">${t('set.rankEmpty')}</div>`;
+    list.innerHTML = `<div style="font-size: 16px;color:var(--u20-muted);padding:10px 8px;" class="sg-empty">${t('set.rankEmpty')}</div>`;
     return;
   }
   // 參與人數取各間去重數的最大值（不同間有重疊，這是下界，誠實不灌水）

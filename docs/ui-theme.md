@@ -285,3 +285,37 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   setTab≥18／setHead≥21／infoLine≥15.5／expLbl≥15.5／dlgTitle≥22 → PASS。
 - 截圖：1600×900（預設）、1920×1080（`_fhd`）、1366×768（`_laptop`）、720×900（`_m`）。
 - `gcl_row_probes_test.mjs` 99/99 PASS（app.js 維持行數中性 27/27）、`npm run lint` OK。
+
+
+### UI 2.1b 追加（同日，對照遊戲「選項」畫面再放大一輪＋細節質感）
+
+對照 Waydroid 遊戲截圖（`prep/ui20/shot_018.png` 選項、`shot_016.png` 大廳）發現
+上一輪還偏小，再放大一輪：
+
+| 區域 | UI 2.1 | UI 2.1b |
+|---|---|---|
+| 名牌 caption／名字 | 13／25 | 14／27（面板 min 224） |
+| 底列標籤／圖示 | 15／26 | **17／29**（min-width 104；HUD 鈕 50px） |
+| 側欄標題／列／頭像 | 23／18／44 | **25／19／46**（寬 440） |
+| 設定本體／標題／分頁／區段 | 17／30／19／22 | **18／34／22（居中）／25** |
+| 設定標籤／輸入／勾選 | 17／16／17 | **19／17／18（checkbox 30px）** |
+| 管理空間 summary／群組／列 | 17／16／16 | **18／18／17** |
+| 匯出標題／標籤 | 27／16 | **30／17（寬 560）** |
+| 資訊 名字／meta·intro·台詞／sec | 23／16／18 | **25／17／20（寬 480）** |
+| 確認框 標題／訊息 | 24／17 | **26／18** |
+| toast／REC／err | 16 | **17** |
+
+- 細節：
+  - 下拉選單 `appearance:none`＋**自繪 SVG 箭頭**（取代 OS 原生箭頭；`background-image !important`
+    蓋掉舊 `#settingsPanel select { background: #fff !important }`）。
+  - 設定分頁切換淡入（`u20TabIn .18s`）＋ `prefers-reduced-motion` 關閉動效。
+  - `:focus-visible` 統一天藍 focus ring（鍵盤操作）。
+  - `#err` 改 BA 白底紅邊卡片（`#err.ok` 綠色版）。
+  - 實驗性分頁內容改淺藍卡片；關於頁「下載桌面版」改按鈕＋下載 SVG（i18n 移進 span 保留 SVG）。
+  - 白底對比修正：BGM 列改深琥珀 `#8a6d1f`／成功訊息 `#1f7a45`／警告 `#a46a00`；
+    空間列次要字改 `--u20-ink2`／`--u20-muted`；排行榜列 hover 底色。
+  - 小螢幕底列縮到 min-width 58／圖示 22／字 12，720×900 不再切掉「韓語」。
+  - 側欄／資訊面板底列讓位門檻改 ≥1520／≥1580px（配合放大後的 nav 寬度）。
+- 探針：`ui21-polish` 門檻更新（桌面 navFont≥16／setTab≥20／setHead≥23；行動裝置 ≥11／16／19）、
+  新增 `selBg` 必須是 `url(...)` SVG；`UI_LANG` env 可跑英文版（英文 1600 實測 nav 不裁字）；
+  白閃等待改「連續 2.5 秒 opacity<0.02」避免 FHD 拍到 intro 全白。
