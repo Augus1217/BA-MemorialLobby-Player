@@ -711,7 +711,7 @@ function showToast(msg) {
 }
 
 function showErr(msg) {
-  errEl.style.display = 'block'; try { playUiSfx('error'); } catch {}
+  errEl.style.display = 'block';
   errEl.textContent = String(msg);
   console.error('[renderer]', msg?.stack || msg);
 }
@@ -16553,18 +16553,22 @@ init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__p
 
 
 // ═══════════════════════════════════════════════════════════════════════════
-// UI 音效（2026-12-18）：遊戲原版 UI 音效（點擊／返回／開面板／確認／錯誤）
+// UI 音效（2026-12-18）：照遊戲真值對齊（SoundUIExcel 18 列；報告
+//   ~/BA-Agent-Output39/data/prep/UI_SFX_DESIGN_REPORT.md）
+// - 遊戲預設點擊音：BUTTON_CLICK → UI_Button_Touch（96.7% 元件；按下瞬間播）
+// - 返回鍵：BACK_BUTTON_CLICK → UI_Button_Back
+// - 沒有「開面板／確認／錯誤」點擊音；SkipButton 在遊戲是無聲（SoundUniqueId=""）
+// - 音量：source.volume=1.0，mixer Fx UI 0 dB 疊在 Fx Bus -2 dB 下 → -2 dB ≈ 0.794
 // 來源：Assets scripts/extract_ui_sfx.py（JP bundles audio-sfx_ui → manual/ui →
 //   core pack → assets/ui/ui_*.ogg）。clickfx 是視覺，這一層是聽覺。
 // 設定→視覺效果「UI 音效」可關（localStorage ba_uisound=0）。
-// 用 var（非 const）避免 init() 同步段呼叫 showErr 時 TDZ。
+// 用 var（非 const）避免模組初始化順序造成 TDZ。
 // ═══════════════════════════════════════════════════════════════════════════
-var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back', open: 'ui_notice', confirm: 'ui_complete_check', error: 'ui_error_neg' };
-var UI_SFX_VOL = { click: 0.5, back: 0.5, open: 0.42, confirm: 0.45, error: 0.4 };
+var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back' };
+var UI_SFX_GAIN = Math.pow(10, -2 / 20);   // 遊戲 DefaultMix：Fx UI 0 dB 疊 Fx Bus -2 dB
 var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, skipNo: 1, appConfirmNo: 1 };
-var UI_SFX_CONFIRM_IDS = { skipYes: 1, appConfirmYes: 1, expStart: 1 };
+var UI_SFX_SILENT_IDS = { btnSkip: 1 };     // 遊戲 SkipButton：SoundUniqueId=""、PlaySound=0
 var uiSfxBuf = new Map();
-var _uiSfxLast = 0;
 function uiSfxEnabled() { try { return localStorage.getItem('ba_uisound') !== '0'; } catch { return true; } }
 function uiSfxBuffer(kind) {
   if (!uiSfxBuf.has(kind)) {
@@ -16583,34 +16587,23 @@ function playUiSfx(kind) {
   try { if (document.body.classList.contains('wallpaperMode')) return; } catch {}
   const ctx = ensureAudio();
   if (!ctx) return;
-  const now = performance.now();
-  if (now - _uiSfxLast < 28) return;   // 連點防爆音（同幀多事件只響一次）
-  _uiSfxLast = now;
   uiSfxBuffer(kind).then((buf) => {
     if (!buf) return;
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const g = ctx.createGain();
-    g.gain.value = UI_SFX_VOL[kind] ?? 0.45;
+    g.gain.value = UI_SFX_GAIN;
     src.connect(g).connect(ctx.destination);
     try { src.start(); } catch {}
   }).catch(() => {});
 }
-// 全域點擊 → 音效（capture 先於各按鈕 handler；只認真的可點元素）
-document.addEventListener('click', (e) => {
+// 按下瞬間 → 音效（遊戲 MXButton.OnPress(true)，不是放開的 click；capture 先於各按鈕 handler）
+document.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
   const el = e.target && e.target.closest ? e.target.closest('button, .sb-item, .sb-pin, .ck, a') : null;
   if (!el || el.disabled) return;
-  try {
-    if (el.id === 'btnStudents') { playUiSfx(sidePanel.classList.contains('open') ? 'back' : 'open'); return; }
-    if (el.id === 'btnInfo') { playUiSfx(infoPanel.classList.contains('open') ? 'back' : 'open'); return; }
-    if (el.id === 'btnCtlSettings' || el.id === 'btnCtlRank' || el.id === 'btnCtlExport') {
-      const isOpen = settingsPanel.classList.contains('open') || exportPanel.classList.contains('open');
-      playUiSfx(isOpen ? 'back' : 'open'); return;
-    }
-    if (UI_SFX_BACK_IDS[el.id]) { playUiSfx('back'); return; }
-    if (UI_SFX_CONFIRM_IDS[el.id]) { playUiSfx('confirm'); return; }
-  } catch {}
-  playUiSfx('click');
+  if (UI_SFX_SILENT_IDS[el.id]) return;
+  playUiSfx(UI_SFX_BACK_IDS[el.id] ? 'back' : 'click');
 }, true);
 // 設定→視覺效果「UI 音效」勾選（預設開）
 (function () {

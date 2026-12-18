@@ -106,11 +106,64 @@ app.whenReady().then(async () => {
   const fontOk = /BA NotoSansTC/.test(fontInfo.body) && fontInfo.tc && fontInfo.mg;
   console.log('[ui20] 字體斷言=' + (fontOk ? 'PASS' : 'FAIL'));
   const sfx = await js(`(async () => { const out = {};
-    for (const f of ['ui_button_touch','ui_button_back','ui_notice','ui_complete_check','ui_error_neg']) {
+    for (const f of ['ui_button_touch','ui_button_back']) {
       try { const r = await fetch('assets/ui/' + f + '.ogg'); out[f] = r.ok; } catch (e) { out[f] = false; }
     } return out; })()`);
   const sfxOk = Object.values(sfx).every(Boolean);
   console.log('[ui20] ui-sfx=' + JSON.stringify(sfx) + ' → ' + (sfxOk ? 'PASS' : 'FAIL'));
+
+  // UI 音效真值對齊（2026-12-18）：pointerdown 即播、click 不播、btnSkip 無聲、back=UI_Button_Back、
+  // 音量 -2 dB（Fx UI 0 dB 疊 Fx Bus -2 dB）、且不再引用 open/confirm/error 三檔。
+  await js(`(() => {
+    window.__uiSfx = { durs: [], gains: [] };
+    try {
+      const _start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function () {
+        try { window.__uiSfx.durs.push(this.buffer ? this.buffer.duration : -1); } catch (e) {}
+        return _start.apply(this, arguments);
+      };
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        const _cg = AC.prototype.createGain;
+        AC.prototype.createGain = function () {
+          const g = _cg.apply(this, arguments);
+          window.__uiSfx.gains.push(g);
+          return g;
+        };
+      }
+    } catch (e) { window.__uiSfx.err = String(e); }
+  })()`);
+  const pd = (id) => js(`(() => { const el = document.getElementById('${id}');
+    if (!el) return false;
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+    return true; })()`);
+  const near = (a, b) => Math.abs(a - b) < 0.012;
+  await pd('btnCtlSettings');
+  await sleep(900);
+  const d1 = await js(`window.__uiSfx.durs.slice()`);
+  await js(`document.getElementById('setTabBtnMain')?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))`);
+  await sleep(450);
+  const d2 = await js(`window.__uiSfx.durs.slice()`);
+  await pd('btnSkip');
+  await sleep(450);
+  const d3 = await js(`window.__uiSfx.durs.slice()`);
+  await pd('setCloseX');
+  await sleep(900);
+  const d4 = await js(`window.__uiSfx.durs.slice()`);
+  const nClick1 = d1.filter((x) => near(x, 0.0442)).length;
+  const nClick2 = d2.filter((x) => near(x, 0.0442)).length;
+  const nClick3 = d3.filter((x) => near(x, 0.0442)).length;
+  const nBack4 = d4.filter((x) => near(x, 0.0707)).length;
+  const gainOk = await js(`window.__uiSfx.gains.some(g => Math.abs(g.gain.value - Math.pow(10, -2/20)) < 0.002)`);
+  const urls = await js(`performance.getEntriesByType('resource').map(e => e.name)`);
+  const gotClick = urls.some((u) => /ui_button_touch\.ogg/.test(u));
+  const gotBack = urls.some((u) => /ui_button_back\.ogg/.test(u));
+  const src = await js(`fetch('/renderer/app.js').then(r => r.text())`);
+  const removedGone = !/ui_notice|ui_complete_check|ui_error_neg/.test(src);
+  const sfxBehavior = { nClick1, nClick2, nClick3, nBack4, gainOk, gotClick, gotBack, removedGone };
+  const sfxBehaviorOk = nClick1 >= 1 && nClick2 === nClick1 && nClick3 === nClick1 && nBack4 >= 1
+    && gainOk && gotClick && gotBack && removedGone;
+  console.log('[ui20] ui-sfx-behavior=' + JSON.stringify(sfxBehavior) + ' → ' + (sfxBehaviorOk ? 'PASS' : 'FAIL'));
 
   // 1) HUD（滑鼠移入才顯示）
   win.webContents.sendInputEvent({ type: 'mouseMove', x: W / 2, y: H / 2 });
@@ -176,5 +229,5 @@ app.whenReady().then(async () => {
   await sleep(300);
 
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

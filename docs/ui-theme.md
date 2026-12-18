@@ -207,20 +207,29 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   `balloonFont` 同一套語言規則）：tw/cn → `'BA NotoSansTC'`；ja/kr/en → `'BA MalgunGothic'`
   （kr 後備 `BA NotoSansKR`）。ui20_probe 加字體斷言。
 
-### 2. UI 音效（遊戲原版 AudioClip）
+### 2. UI 音效（2026-12-18 晚：照遊戲真值對齊）
 
-- 遊戲的 UI 除了滑鼠點擊特效（既有 clickfx）還有音效。從 JP bundles 的 UI 音效包抽出 5 顆
-  （`Assets/scripts/extract_ui_sfx.py` → `manual/ui/*.ogg` → core pack `assets/ui/`）：
-  | kind | 遊戲 clip | 長度 | 用在哪 |
-  |---|---|---|---|
-  | click | `UI_Button_Touch`（prolog sfx_ui） | 0.044s | 一般按鈕／清單列／分頁／勾選 |
-  | back | `UI_Button_Back` | 0.071s | 關閉 X／取消／返回 |
-  | open | `UI_Notice` | 0.174s | 開設定／匯出／側欄／角色介紹 |
-  | confirm | `UI_Complete_Check` | 0.802s | 確認（skipYes／appConfirmYes／開始匯出） |
-  | error | `UI_Error_Neg` | 1.306s | `showErr` |
-- `renderer/app.js` 尾端 `playUiSfx(kind)`（AudioContext、音量 0.4–0.5、28ms 去抖）＋全域 click
-  委派（capture）；設定→視覺效果「UI 音效」可關（`localStorage ba_uisound`，預設開）。
-  provenance：`Assets/data/ui_sfx_manifest.json`。
+- 深挖遊戲資料（`~/BA-Agent-Output39/data/prep/UI_SFX_DESIGN_REPORT.md`）：
+  - `SoundUIExcel` 表 18 列；16,399 個 UI 音效元件中 **15,856（96.7%）** 是
+    `BUTTON_CLICK` → `Audio/SFX_UI/UI_Button_Touch`（0.0442s）；返回是
+    `BACK_BUTTON_CLICK` → `UI_Button_Back`（0.0707s）。
+  - 遊戲在 `MXButton.OnPress(true)` **按下瞬間**播（不是放開的 click）；`MXToggle` 預設同
+    `BUTTON_CLICK`；`UGUIManager.OnBack` 播 `BACK_BUTTON_CLICK`。
+  - 播放音量：`source.volume = 1.0`、pitch 1.0、mixer `Fx UI`（0 dB）疊在 `Fx Bus`（-2 dB）下
+    → 相對 Master -2 dB ≈ 0.794。
+  - 沒有「開面板／確認／錯誤」的點擊音；`UI_Notice` 只綁 `TITLE_BUTTON_NOTICE`（0 使用）；
+    `UI_Complete_Check`／`UI_Error_Neg` 不在點擊表。遊戲 `SkipButton` 是顯式無聲
+    （`SoundUniqueId=""`、`PlaySound=0`）。
+- Player 落地（`renderer/app.js` 尾端）：
+  - `UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back' }`（只留 2 檔；
+    `open/confirm/error` 三顆已從 `manual/ui`、manifest、core pack 移除）。
+  - 全域 `pointerdown` 委派（capture，`button===0`）→ `playUiSfx('click'|'back')`；
+    `#btnSkip` 列入 `UI_SFX_SILENT_IDS`（無聲）；`showErr` 不再播音。
+  - `UI_SFX_GAIN = 10^(-2/20)`（≈0.794）；無去抖、無 per-button 音量。
+  - 設定→視覺效果「UI 音效」可關（`localStorage ba_uisound`，預設開）。
+  - 來源：`Assets/scripts/extract_ui_sfx.py` → `manual/ui/*.ogg` → core pack `assets/ui/`；
+    provenance：`Assets/data/ui_sfx_manifest.json`。ui20_probe 加 `ui-sfx-behavior` 斷言
+    （pointerdown 播／click 不播／btnSkip 無聲／back 0.0707s／gain 0.794／只剩 2 檔）。
 
 ### 3. 用語對齊（Waydroid TW 實測）
 
