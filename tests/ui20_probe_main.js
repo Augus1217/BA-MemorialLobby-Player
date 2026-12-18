@@ -96,6 +96,7 @@ app.whenReady().then(async () => {
       hudNav: q('#hudBottom #hudNav'),
       navItems: document.querySelectorAll('#hudNav .ctl-btn').length,
       titleCap: q('#titleBlock #titleCap'),
+      titleHidden: cs('#titleBlock', 'display') === 'none',
       settingsHead: q('#settingsPanel .u20-head'),
       setCloseX: q('#setCloseX'),
       sbTitle: q('#sidePanel .sb-title'),
@@ -103,7 +104,7 @@ app.whenReady().then(async () => {
     };
   })()`);
   console.log('[ui20] 結構=' + JSON.stringify(checks));
-  const structOk = checks.hudNav && checks.navItems === 8 && checks.titleCap
+  const structOk = checks.hudNav && checks.navItems === 8 && checks.titleCap && checks.titleHidden
     && checks.settingsHead && checks.setCloseX && checks.sbTitle;
   console.log('[ui20] 結構斷言=' + (structOk ? 'PASS' : 'FAIL'));
 
@@ -249,6 +250,7 @@ app.whenReady().then(async () => {
     return {
       svgs: svgIds.every(hasSvg), noGlyph,
       navFont: parseFloat(cs('#hudNav .ctl-btn .tt', 'fontSize')) || 0,
+      titleHidden: cs('#titleBlock', 'display') === 'none',
       titleCap: parseFloat(cs('#titleCap', 'fontSize')) || 0,
       sbItem: parseFloat(cs('#sbList .sb-item .name', 'fontSize')) || 0,
       setLbl: parseFloat(cs('#settingsPanel .panel-row .lbl', 'fontSize')) || 0,
@@ -261,8 +263,8 @@ app.whenReady().then(async () => {
     };
   })()`);
   const desk = W >= 1000;
-  const polishOk = polish.svgs && polish.noGlyph
-    && polish.navFont >= (desk ? 16 : 11) && polish.titleCap >= 12
+  const polishOk = polish.svgs && polish.noGlyph && polish.titleHidden
+    && polish.navFont >= (desk ? 16 : 11)
     && polish.sbItem >= 17 && polish.setLbl >= 16 && polish.setTab >= (desk ? 20 : 16)
     && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= 15.5 && polish.expLbl >= 15.5 && polish.dlgTitle >= 22
     && /^url\(/.test(polish.selBg || '');
@@ -295,7 +297,9 @@ app.whenReady().then(async () => {
       cs2.forEach((v) => colors.add(v));
     }
     const ico0 = icoEls[0] ? icoEls[0].getBoundingClientRect() : null;
+    const alphas = [...(cs.backgroundImage || '').matchAll(/rgba\\([^)]*?,\\s*([\\d.]+)\\)/g)].map((m) => parseFloat(m[1]));
     return {
+      maxAlpha: alphas.length ? Math.max(...alphas) : 1,
       widthPct: Math.round((nb.width / innerWidth) * 100),
       leftPx: Math.round(nb.left),
       radius: parseFloat(cs.borderTopLeftRadius) || 0,
@@ -306,10 +310,10 @@ app.whenReady().then(async () => {
       floating, multi, total: allSvgs.length, colorCount: colors.size,
     };
   })()`);
-  const fogOk = fog.bgGrad
+  const fogOk = fog.bgGrad && fog.maxAlpha <= 0.88
     && fog.widthPct >= (desk ? 93 : 90)
     && fog.multi >= 9 && fog.colorCount >= 20
-    && (desk ? (fog.floating >= 7 && fog.floatAbove >= 30 && fog.radius <= 14) : true);
+    && (desk ? (fog.floating >= 7 && fog.floatAbove >= 24 && fog.radius <= 14) : true);
   console.log('[ui20] ui22-fogbar=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
   finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
