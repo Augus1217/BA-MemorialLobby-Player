@@ -1446,67 +1446,80 @@
     .btn-ico { background-color: var(--u20-ink); }
     .btn:hover .btn-ico { background-color: var(--u20-deep); }
 
-    /* ── 3. 底部導覽列（#hudBottom）：BA 大廳底列（白霧條＋圖示在上文字在下） ── */
+    /* ── 3. 底部導覽列（#hudBottom）：BA 大廳底列（整條白霧條；圖示浮在條上、文字在條內） ──
+       量自遊戲 1920×1040（shot_016）：條 x 32..1888（左右 1.67vw 留白）、y 957..1016（高 5.7vh）、
+       圓角 10px、底距 24px（2.2vh）；圖示約 100px（5.2vw）浮在條頂上、標籤 24px 深藍墨。
+       UI 2.2：由置中膠囊改成遊戲式整條白霧條。 ── */
     #hudBottom {
+      --navBarH: clamp(48px, 5.7vh, 62px);
+      --navIco: clamp(52px, 5.2vw, 96px);
+      --navFont: clamp(14px, 1.2vw, 22px);
       position: absolute; left: 0; right: 0; bottom: 0;
       display: flex; justify-content: center;
-      padding: 0 10px calc(10px + var(--sa-b));
+      padding: 0 1.7vw calc(2.2vh + var(--sa-b));
       pointer-events: none;
     }
     #hudNav {
       pointer-events: auto;
-      display: flex; align-items: stretch; gap: 2px;
-      padding: 6px 10px;
-      max-width: 97vw; overflow-x: auto; scrollbar-width: none;
-      border-radius: 20px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, .95) 0%, rgba(232, 246, 255, .93) 100%);
-      border: 1.5px solid rgba(255, 255, 255, .98);
-      box-shadow: 0 10px 32px rgba(10, 40, 72, .30), inset 0 1px 0 #fff;
-      -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      position: relative;
+      display: flex; align-items: stretch; justify-content: center; gap: 0;
+      width: 100%; height: var(--navBarH);
+      padding: 0 6px;
+      overflow: visible;
+      border-radius: clamp(8px, .55vw, 12px);
+      background: linear-gradient(180deg, rgba(255, 255, 255, .92) 0%, rgba(244, 248, 252, .88) 46%, rgba(236, 244, 250, .90) 100%);
+      border: 1px solid rgba(255, 255, 255, .96);
+      box-shadow: 0 6px 20px rgba(10, 40, 72, .22), inset 0 1px 0 #fff, inset 0 -1px 0 rgba(186, 212, 232, .55);
+      -webkit-backdrop-filter: blur(10px) saturate(1.12); backdrop-filter: blur(10px) saturate(1.12);
     }
-    #hudNav::-webkit-scrollbar { display: none; }
     .ctl-btn {
-      flex: 0 0 auto;   /* 不壓縮：英文標籤（Fullscreen／Export video）比中文長，讓按鈕撐開、nav 自己橫向捲 */
-      width: auto;      /* 蓋掉 v1 的 width:100%（在 flex 橫列裡會每個按鈕吃滿整條） */
+      flex: 1 1 0; min-width: 0;
       font-family: inherit;   /* <button> 的 UA 預設是 Arial（不吃 body 的 BA 字體）→ 標籤寬度也會差 */
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-      min-width: 74px; padding: 7px 8px 6px;
-      background: transparent; border: 0; border-radius: 13px;
-      color: var(--u20-ink); font-size: 12px; font-weight: 700; letter-spacing: .01em; line-height: 1.1;
+      position: relative;
+      clip-path: none !important;   /* v1 平行四邊形斜切會把浮在條上的圖示裁掉 */
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      height: 100%; padding: 0 6px 5px;
+      background: transparent; border: 0; border-radius: clamp(6px, .45vw, 9px);
+      color: var(--u20-ink); font-size: var(--navFont); font-weight: 800; letter-spacing: .01em; line-height: 1.15;
       cursor: var(--cur-img) var(--cur-hx) var(--cur-hy), pointer;
       transition: background .15s, color .15s, transform .1s;
     }
-    .ctl-btn .ico { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; color: #3d93c9; }
-    .ctl-btn .ico svg { width: 22px; height: 22px; }
-    .ctl-btn .tt { white-space: nowrap; overflow: visible; text-overflow: clip; letter-spacing: 0; padding: 0 8px 0 4px; }   /* 末字防裁：粗體合成會超出 advance，右側留 8px 餘裕 */
-    .ctl-btn:hover { background: #e2f4ff; color: var(--u20-deep); }
-    .ctl-btn:hover .ico { color: var(--u20-deep); }
-    .ctl-btn:active { transform: scale(.95); }
-    .ctl-btn.on {
-      background: linear-gradient(180deg, #c9edff, #96d9ff);
-      color: var(--u20-deep);
-      box-shadow: inset 0 0 0 1px rgba(109, 208, 253, .75);
+    .ctl-btn .ico {
+      position: absolute; left: 50%; bottom: calc(100% - 9px); transform: translateX(-50%);
+      width: var(--navIco); height: var(--navIco);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform .16s ease, filter .16s ease;
     }
-    .ctl-btn.on .ico { color: var(--u20-deep); }
+    .ctl-btn .ico svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 3px rgba(10, 40, 72, .26)); }
+    .ctl-btn .tt { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; text-shadow: 0 1px 0 rgba(255, 255, 255, .85); }
+    .ctl-btn:hover { background: rgba(190, 230, 255, .40); color: var(--u20-deep); }
+    .ctl-btn:hover .ico { transform: translateX(-50%) translateY(-3px) scale(1.05); }
+    .ctl-btn:active { transform: scale(.97); }
+    .ctl-btn.on, #btnStudents.is-open {
+      background: linear-gradient(180deg, #3a608c 0%, #27486e 60%, #1f3d5f 100%);
+      color: #ffffff;
+      box-shadow: 0 2px 8px rgba(8, 30, 60, .28), inset 0 1px 0 rgba(255, 255, 255, .22);
+    }
+    .ctl-btn.on .tt, #btnStudents.is-open .tt { text-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
     .ctl-btn.off { opacity: .42; }
     /* 學生列表鈕（原 #btnStudents，搬進底列） */
     #btnStudents {
-      position: static; left: auto; top: auto; transform: none; z-index: auto;
-      width: auto; height: auto; border-radius: 13px;
+      position: relative; left: auto; top: auto; transform: none; z-index: auto;
+      width: auto; height: 100%; border-radius: clamp(6px, .45vw, 9px);
     }
-    #btnStudents .btn-ico { width: 22px; height: 22px; background-color: currentColor; }
-    #btnStudents:hover .btn-ico { background-color: currentColor; }
-    #btnStudents .ico { color: #3d93c9; }
-    #btnStudents:hover .ico { color: var(--u20-deep); }
+    #btnStudents .btn-ico { width: 100% !important; height: 100% !important; }
+    #icoStudents .ico-menu, #icoStudents .ico-close { width: 100%; height: 100%; align-items: center; justify-content: center; }
+    #icoStudents .ico-menu svg, #icoStudents .ico-close svg { width: 100%; height: 100%; }
     /* 底列右端的語音切換 */
     #hudVoice {
+      flex: 0 0 auto; align-self: center;
       display: flex; align-items: center; gap: 6px;
-      padding: 0 4px 0 10px; margin-left: 4px;
+      padding: 0 4px 0 10px; margin-left: 6px;
       border-left: 1px solid var(--u20-line);
     }
-    #hudVoice .lbl { font-size: 11px; color: var(--u20-ink2); font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+    #hudVoice .lbl { font-size: clamp(11px, .78vw, 15px); color: var(--u20-ink2); font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
     #hudVoice .segs { gap: 3px; }
-    #hudVoice .segs button { padding: 4px 8px; font-size: 12px; border-radius: 8px; }
+    #hudVoice .segs button { padding: 4px 8px; font-size: clamp(11px, .78vw, 15px); border-radius: 8px; }
 
     /* ── 4. 共用控制項：分段鈕／文字鈕（BA 淺底藍框圓角） ── */
     .segs { display: flex; gap: 4px; }
@@ -1840,9 +1853,10 @@
 
     /* ── 11. 小螢幕：底列縮圖示、設定面板單欄 ── */
     @media (max-width: 760px) {
-      #hudNav { padding: 4px 6px; border-radius: 16px; }
-      .ctl-btn { min-width: 58px; padding: 5px 5px 4px; font-size: 10px; }
-      .ctl-btn .ico, .ctl-btn .ico svg { width: 20px; height: 20px; }
+      #hudBottom { --navBarH: 44px; --navIco: 36px; --navFont: 12px; padding: 0 6px calc(8px + var(--sa-b)); }
+      #hudNav { padding: 0 2px; }
+      .ctl-btn { padding: 0 2px 4px; }
+      .ctl-btn .ico { bottom: calc(100% - 7px); }
       #hudVoice { padding-left: 6px; }
       #hudVoice .lbl { display: none; }
       #settingsPanel.open { grid-template-columns: 1fr; grid-template-rows: 56px auto 1fr auto; }
@@ -1870,7 +1884,7 @@
       background: none !important; -webkit-mask: none !important; mask: none !important;
     }
     .btn-ico svg { width: 100%; height: 100%; display: block; }
-    #btnInfo .btn-ico, #btnSkip .btn-ico { width: 25px !important; height: 25px !important; }
+    #btnInfo .btn-ico, #btnSkip .btn-ico { width: 36px !important; height: 36px !important; }
     #icoStudents .ico-close { display: none; }
     #btnStudents.is-open #icoStudents .ico-menu { display: none; }
     #btnStudents.is-open #icoStudents .ico-close { display: block; }
@@ -1892,13 +1906,7 @@
     #hudTopBtns { gap: 12px; }
     #hudTop .btn { width: 50px; height: 50px; }
 
-    /* ── 底部導覽列（大字＋大圖示） ── */
-    #hudNav { padding: 9px 14px; gap: 5px; border-radius: 26px; }
-    .ctl-btn { min-width: 104px; padding: 9px 12px 8px; gap: 5px; font-size: 17px; font-weight: 800; }
-    .ctl-btn .ico { width: 31px; height: 31px; }
-    .ctl-btn .ico svg { width: 29px; height: 29px; }
-    #btnStudents .btn-ico { width: 29px !important; height: 29px !important; }
-    .ctl-btn .tt { padding: 0 6px 0 4px; }
+    /* ── 底部導覽列（2.2 白霧條：條高／圖示／字級由 #hudBottom 的 --navBarH/--navIco/--navFont 控制） ── */
     #hudVoice { padding: 0 4px 0 12px; gap: 8px; }
     #hudVoice .lbl { font-size: 15px; }
     #hudVoice .segs button { padding: 6px 11px; font-size: 15px; border-radius: 10px; }
@@ -2034,10 +2042,10 @@
       #titleCap { font-size: 12px; }
       #charName { font-size: 22px; }
       #hudTop .btn { width: 42px; height: 42px; }
-      #hudNav { padding: 5px 8px; gap: 3px; border-radius: 20px; }
-      .ctl-btn { min-width: 58px; padding: 5px 3px 4px; gap: 3px; font-size: 12px; }
-      .ctl-btn .ico, .ctl-btn .ico svg { width: 22px; height: 22px; }
-      #btnStudents .btn-ico { width: 22px !important; height: 22px !important; }
+      #hudBottom { --navBarH: 44px; --navIco: 36px; --navFont: 12px; padding: 0 6px calc(8px + var(--sa-b)); }
+      #hudNav { padding: 0 2px; }
+      .ctl-btn { padding: 0 2px 4px; }
+      .ctl-btn .ico { bottom: calc(100% - 7px); }
       #hudVoice { padding-left: 6px; gap: 4px; }
       #hudVoice .segs button { padding: 4px 7px; font-size: 12px; }
       #settingsPanel { width: 96vw; height: 92dvh; font-size: 17px; }
@@ -2065,10 +2073,10 @@
     #setRankList .sg-act svg { width: 22px; height: 22px; }
     #setRankList .rankNo { font-size: 16px; font-weight: 700; }
     @media (min-width: 1520px) {
-      #sidePanel.open ~ #hudBottom { left: min(440px, 94vw); }
+      #sidePanel.open ~ #hudBottom { left: min(440px, 94vw); --navIco: clamp(48px, 4.2vw, 72px); }
     }
     @media (min-width: 1580px) {
-      #infoPanel.open ~ #hudBottom { right: min(480px, 94vw); }
+      #infoPanel.open ~ #hudBottom { right: min(480px, 94vw); --navIco: clamp(48px, 4.2vw, 72px); }
     }
 
     /* ── UI 2.1 追加 2：細節質感（卡片／focus／錯誤列／桌面下載鈕） ── */
@@ -2178,8 +2186,8 @@
         <div id="charName"></div>
       </div>
       <div id="hudTopBtns">
-        <button id="btnInfo" class="btn" data-i18n-title="hud.info" title="角色介紹"><span class="btn-ico" id="icoInfo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.2v5"/><circle cx="12" cy="7.9" r="1" fill="currentColor" stroke="none"/></svg></span></button>
-        <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><span class="btn-ico" id="icoSkip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.6 6.4 11 12l-5.4 5.6z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/><path d="M12.8 6.4 18.2 12l-5.4 5.6z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg></span></button>
+        <button id="btnInfo" class="btn" data-i18n-title="hud.info" title="角色介紹"><span class="btn-ico" id="icoInfo" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22InfoA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><circle cx="32" cy="32" r="23" fill="url(#u22InfoA)" stroke="#15508f" stroke-width="2.4"/><circle cx="32" cy="32" r="17.5" fill="none" stroke="#c9ecff" stroke-width="2.2" opacity=".7"/><circle cx="32" cy="21.5" r="3.3" fill="#ffffff"/><path d="M32 28v15" stroke="#ffffff" stroke-width="5.2" stroke-linecap="round"/></svg></span></button>
+        <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><span class="btn-ico" id="icoSkip" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22SkipA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><path d="M10 13l21 19-21 19z" fill="url(#u22SkipA)" stroke="#15508f" stroke-width="2.6" stroke-linejoin="round"/><path d="M33 13l21 19-21 19z" fill="url(#u22SkipA)" stroke="#15508f" stroke-width="2.6" stroke-linejoin="round"/><path d="M14.5 20l11 10-11 10z" fill="#ffa64d" stroke="#b45700" stroke-width="1.4" stroke-linejoin="round"/><path d="M37.5 20l11 10-11 10z" fill="#ffa64d" stroke="#b45700" stroke-width="1.4" stroke-linejoin="round"/></svg></span></button>
       </div>
     </div>
   </div>
@@ -2219,14 +2227,14 @@
   <!-- UI 2.0：BA 大廳式底部導覽列（原 #sbCtrl 控制區整組搬進這裡，ids 不變） -->
   <div id="hudBottom" class="hudbar">
     <div id="hudNav" role="toolbar">
-      <button id="btnStudents" class="ctl-btn" data-i18n-title="hud.students" title="學生列表"><span class="ico"><span class="btn-ico" id="icoStudents" aria-hidden="true"><span class="ico-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.4" height="6.4" rx="1.8"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.8"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.8"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.8"/></svg></span><span class="ico-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/></svg></span></span></span><span class="tt" data-i18n="nav.students">學生</span></button>
-      <button id="btnCtlBgm" class="ctl-btn" title="音樂"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 17.4V6.3l8.2-1.9v10.7"/><ellipse cx="6.9" cy="17.6" rx="2.4" ry="2.1"/><ellipse cx="15.1" cy="15.9" rx="2.4" ry="2.1"/></svg></span><span class="tt" data-ck="bgm">音樂</span></button>
-      <button id="btnCtlFull" class="ctl-btn" title="全螢幕"><span class="ico"><svg class="fs-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9V5.5a1 1 0 0 1 1-1H9"/><path d="M15 4.5h3.5a1 1 0 0 1 1 1V9"/><path d="M19.5 15v3.5a1 1 0 0 1-1 1H15"/><path d="M9 19.5H5.5a1 1 0 0 1-1-1V15"/></svg><svg class="fs-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5V8a1 1 0 0 1-1 1H4.5"/><path d="M15 4.5V8a1 1 0 0 0 1 1h3.5"/><path d="M15 19.5V16a1 1 0 0 1 1-1h3.5"/><path d="M9 19.5V16a1 1 0 0 0-1-1H4.5"/></svg></span><span class="tt" data-ck="full">全螢幕</span></button>
-      <button id="btnCtlFocus" class="ctl-btn" title="專注模式"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/></svg></span><span class="tt" data-ck="focus">專注模式</span></button>
-      <button id="btnCtlExport" class="ctl-btn" title="匯出影片"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.8" width="12.4" height="10.4" rx="2.6"/><path d="M15.4 10.4l4.6-2.3v7.8l-4.6-2.3z"/><path d="M7.8 10.2 11.3 12l-3.5 1.8z" fill="currentColor" stroke="none"/></svg></span><span class="tt" data-ck="export">匯出影片</span></button>
-      <button id="btnCtlSettings" class="ctl-btn" title="設定"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.3 14.9a1.7 1.7 0 0 0 .34 1.87l.06.06a2.05 2.05 0 1 1-2.9 2.9l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2.05 2.05 0 1 1-4.1 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2.05 2.05 0 1 1-2.9-2.9l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2.05 2.05 0 1 1 0-4.1h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2.05 2.05 0 1 1 2.9-2.9l.06.06a1.7 1.7 0 0 0 1.87.34h.08a1.7 1.7 0 0 0 1.03-1.56V3a2.05 2.05 0 1 1 4.1 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2.05 2.05 0 1 1 2.9 2.9l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2.05 2.05 0 1 1 0 4.1h-.09a1.7 1.7 0 0 0-1.56 1.03z"/></svg></span><span class="tt" data-ck="settings">設定</span></button>
-      <button id="btnCtlRank" class="ctl-btn" title="人氣排行"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v4.6a4 4 0 0 1-8 0V4z"/><path d="M8 5.4H5.4a2.4 2.4 0 0 0 2.5 4.3"/><path d="M16 5.4h2.6a2.4 2.4 0 0 1-2.5 4.3"/><path d="M12 12.6v3.6"/><path d="M8.6 20h6.8"/><path d="M9.9 16.2h4.2V20H9.9z"/></svg></span><span class="tt" data-ck="rank">人氣排行</span></button>
-      <button id="btnCtlPost" class="ctl-btn" title="濾鏡效果"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></span><span class="tt" data-ck="post">濾鏡效果</span></button>
+      <button id="btnStudents" class="ctl-btn" data-i18n-title="hud.students" title="學生列表"><span class="ico"><span class="btn-ico" id="icoStudents" aria-hidden="true"><span class="ico-menu"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22StuA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient><linearGradient id="u22StuB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d4edff"/></linearGradient></defs><g transform="rotate(-8 32 32)"><rect x="15" y="7" width="34" height="50" rx="6" fill="url(#u22StuA)" stroke="#15508f" stroke-width="2.2"/><rect x="19.5" y="11.5" width="25" height="41" rx="4" fill="url(#u22StuB)" stroke="#15508f" stroke-width="1.5"/><rect x="23.5" y="16" width="17" height="17" rx="3" fill="#3aa7ff"/><circle cx="32" cy="22.5" r="3.4" fill="#ffffff"/><path d="M26.3 30.4c1.4-3 3.5-4.4 5.7-4.4s4.3 1.4 5.7 4.4z" fill="#ffffff"/><path d="M24 39.5h16M24 43.5h12M24 47.5h14" stroke="#7fc4f5" stroke-width="2.2" stroke-linecap="round"/></g></svg></span><span class="ico-close"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22StuX" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><circle cx="32" cy="32" r="23" fill="url(#u22StuX)" stroke="#15508f" stroke-width="2.4"/><circle cx="32" cy="32" r="17.5" fill="none" stroke="#c9ecff" stroke-width="2.2" opacity=".7"/><path d="M22.5 22.5l19 19M41.5 22.5l-19 19" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/></svg></span></span></span><span class="tt" data-i18n="nav.students">學生</span></button>
+      <button id="btnCtlBgm" class="ctl-btn" title="音樂"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22Bgm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><path d="M25 13 51 7v9L25 22z" fill="url(#u22Bgm)" stroke="#15508f" stroke-width="2.2" stroke-linejoin="round"/><path d="M25 13v32M51 7v32" stroke="#15508f" stroke-width="7.6" stroke-linecap="round"/><path d="M25 13v32M51 7v32" stroke="#5fc6ff" stroke-width="3.6" stroke-linecap="round"/><ellipse cx="19.5" cy="46.5" rx="10.2" ry="7.6" transform="rotate(-18 19.5 46.5)" fill="url(#u22Bgm)" stroke="#15508f" stroke-width="2.2"/><ellipse cx="45.5" cy="40.5" rx="10.2" ry="7.6" transform="rotate(-18 45.5 40.5)" fill="url(#u22Bgm)" stroke="#15508f" stroke-width="2.2"/><path d="M13 44c2.2-2.2 5.2-3 8.2-2.4M39 38c2.2-2.2 5.2-3 8.2-2.4" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".85"/><path d="M10.5 12.5l1.7 4 4 1.7-4 1.7-1.7 4-1.7-4-4-1.7 4-1.7z" fill="#ffd75e" stroke="#b47a00" stroke-width="1.3" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="bgm">音樂</span></button>
+      <button id="btnCtlFull" class="ctl-btn" title="全螢幕"><span class="ico"><svg class="fs-in" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22FullA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><rect x="6" y="9" width="52" height="38" rx="8" fill="url(#u22FullA)" stroke="#15508f" stroke-width="2.2"/><rect x="11" y="14" width="42" height="28" rx="4.5" fill="#eaf8ff"/><path d="M19 24v-5h5M45 24v-5h-5M19 32v5h5M45 32v5h-5" fill="none" stroke="#1c86e8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 22.5l9 5-9 5z" fill="#ffa64d" stroke="#b45700" stroke-width="1.4" stroke-linejoin="round"/><rect x="25" y="49.5" width="14" height="5" rx="2.5" fill="#15508f"/></svg><svg class="fs-out" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22FullB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><rect x="6" y="9" width="52" height="38" rx="8" fill="url(#u22FullB)" stroke="#15508f" stroke-width="2.2"/><rect x="11" y="14" width="42" height="28" rx="4.5" fill="#eaf8ff"/><path d="M24 19v5h-5M40 19v5h5M24 37v-5h-5M40 37v-5h5" fill="none" stroke="#1c86e8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.5 22.5l9 5-9 5z" fill="#ffa64d" stroke="#b45700" stroke-width="1.4" stroke-linejoin="round"/><rect x="25" y="49.5" width="14" height="5" rx="2.5" fill="#15508f"/></svg></span><span class="tt" data-ck="full">全螢幕</span></button>
+      <button id="btnCtlFocus" class="ctl-btn" title="專注模式"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22FocA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient><radialGradient id="u22FocB" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#c9f1ff"/><stop offset="1" stop-color="#3aa7ff"/></radialGradient></defs><circle cx="31" cy="33" r="23" fill="url(#u22FocA)" stroke="#15508f" stroke-width="2.2"/><circle cx="31" cy="33" r="17" fill="#f2fbff" stroke="#15508f" stroke-width="1.6"/><circle cx="31" cy="33" r="11" fill="url(#u22FocB)" stroke="#15508f" stroke-width="1.6"/><path d="M31 22a11 11 0 0 1 9.5 5.5L31 33z" fill="#ffffff" opacity=".55"/><circle cx="27.2" cy="28.8" r="2.5" fill="#ffffff" opacity=".95"/><path d="M50 7l1.9 4.3 4.3 1.9-4.3 1.9L50 19.4l-1.9-4.3-4.3-1.9 4.3-1.9z" fill="#ffd75e" stroke="#b47a00" stroke-width="1.3" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="focus">專注模式</span></button>
+      <button id="btnCtlExport" class="ctl-btn" title="匯出影片"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22ExpA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><rect x="5" y="16" width="34" height="32" rx="7" fill="url(#u22ExpA)" stroke="#15508f" stroke-width="2.2"/><rect x="9.5" y="20.5" width="25" height="23" rx="4.5" fill="#eaf8ff"/><path d="M18.5 26.5l10 5.5-10 5.5z" fill="#ffa64d" stroke="#b45700" stroke-width="1.5" stroke-linejoin="round"/><path d="M39 27.5l17-8.5v26l-17-8.5z" fill="url(#u22ExpA)" stroke="#15508f" stroke-width="2.2" stroke-linejoin="round"/><path d="M43.5 28.2l8-4v15.6l-8-4z" fill="#eaf8ff" opacity=".55"/></svg></span><span class="tt" data-ck="export">匯出影片</span></button>
+      <button id="btnCtlSettings" class="ctl-btn" title="設定"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22SetA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><path d="M27.5 15.4 L27.2 9.5 L36.8 9.5 L36.5 15.4 L40.6 17.1 L44.5 12.7 L51.3 19.5 L46.9 23.4 L48.6 27.5 L54.5 27.2 L54.5 36.8 L48.6 36.5 L46.9 40.6 L51.3 44.5 L44.5 51.3 L40.6 46.9 L36.5 48.6 L36.8 54.5 L27.2 54.5 L27.5 48.6 L23.4 46.9 L19.5 51.3 L12.7 44.5 L17.1 40.6 L15.4 36.5 L9.5 36.8 L9.5 27.2 L15.4 27.5 L17.1 23.4 L12.7 19.5 L19.5 12.7 L23.4 17.1 Z" fill="url(#u22SetA)" stroke="#15508f" stroke-width="2.2" stroke-linejoin="round"/><path d="M21.5 20.5a19 19 0 0 1 11-6.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".75"/><circle cx="32" cy="32" r="9.6" fill="#ffffff" stroke="#15508f" stroke-width="2"/><circle cx="32" cy="32" r="4.4" fill="#3aa7ff"/></svg></span><span class="tt" data-ck="settings">設定</span></button>
+      <button id="btnCtlRank" class="ctl-btn" title="人氣排行"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22RankA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><path d="M20 7h24v14a12 12 0 0 1-24 0z" fill="url(#u22RankA)" stroke="#15508f" stroke-width="2.2"/><path d="M20 11h-6.5a2 2 0 0 0-2 2c0 5.6 3.8 9.4 8.5 10.4M44 11h6.5a2 2 0 0 1 2 2c0 5.6-3.8 9.4-8.5 10.4" fill="none" stroke="#15508f" stroke-width="4.2" stroke-linecap="round"/><path d="M20 11h-6.5a2 2 0 0 0-2 2c0 5.6 3.8 9.4 8.5 10.4M44 11h6.5a2 2 0 0 1 2 2c0 5.6-3.8 9.4-8.5 10.4" fill="none" stroke="#6fd0ff" stroke-width="1.8" stroke-linecap="round"/><path d="M32 13l1.9 4 4.4.6-3.2 3.1.8 4.4-3.9-2.1-3.9 2.1.8-4.4-3.2-3.1 4.4-.6z" fill="#ffd75e" stroke="#b47a00" stroke-width="1.2" stroke-linejoin="round"/><path d="M29.5 34h5v6h-5z" fill="#5fc6ff" stroke="#15508f" stroke-width="1.8"/><rect x="21" y="40" width="22" height="9" rx="3" fill="url(#u22RankA)" stroke="#15508f" stroke-width="2.2"/><rect x="26" y="50" width="12" height="4.5" rx="2.2" fill="#15508f"/></svg></span><span class="tt" data-ck="rank">人氣排行</span></button>
+      <button id="btnCtlPost" class="ctl-btn" title="濾鏡效果"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u22PostA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fd0ff"/><stop offset="1" stop-color="#1e82e8"/></linearGradient></defs><path d="M12 53 38 25" stroke="#15508f" stroke-width="8" stroke-linecap="round"/><path d="M12 53 38 25" stroke="url(#u22PostA)" stroke-width="4.2" stroke-linecap="round"/><path d="M13.5 49.5l4.5 4.5" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".75"/><path d="M45 5l2.7 6.6 6.6 2.7-6.6 2.7L45 23.7l-2.7-6.7-6.6-2.7 6.6-2.7z" fill="#ffd75e" stroke="#b47a00" stroke-width="1.4" stroke-linejoin="round"/><path d="M54 30l1.7 4.2 4.2 1.7-4.2 1.7L54 41.8l-1.7-4.2-4.2-1.7 4.2-1.7z" fill="#ff9ec4" stroke="#a83a6b" stroke-width="1.2" stroke-linejoin="round"/><path d="M27 7l1.5 3.6 3.6 1.5-3.6 1.5L27 17.2l-1.5-3.6-3.6-1.5 3.6-1.5z" fill="#8fe6ff" stroke="#1b7fe4" stroke-width="1.2" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="post">濾鏡效果</span></button>
       <div class="ctl-row" id="hudVoice">
         <span class="lbl" id="ctlVoiceLbl">語音</span>
         <div class="segs" id="ctlVoiceSegs">

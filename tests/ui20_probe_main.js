@@ -267,6 +267,50 @@ app.whenReady().then(async () => {
     && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= 15.5 && polish.expLbl >= 15.5 && polish.dlgTitle >= 22
     && /^url\(/.test(polish.selBg || '');
   console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
+
+  // UI 2.2（2026-12-18 使用者裁決）：底列＝遊戲式整條白霧條（全寬、圓角 ≤14、白霧漸層）
+  // ＋ 底列/HUD 圖示＝彩色插畫 SVG（多色 fill/stroke、不是單色線性 currentColor）。
+  // 遊戲量測（shot_016 1920×1040）：條寬 96.7vw、高 5.7vh、圓角 10px、圖示約 5.2vw 浮在條頂上。
+  const fog = await js(`(() => {
+    const nav = document.getElementById('hudNav');
+    const nb = nav.getBoundingClientRect();
+    const cs = getComputedStyle(nav);
+    const icoEls = [...document.querySelectorAll('#hudNav .ctl-btn .ico')];
+    const floating = icoEls.filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.height > 0 && r.top < nb.top - 8;
+    }).length;
+    const colors = new Set();
+    let multi = 0;
+    const allSvgs = [...document.querySelectorAll('#hudNav .ctl-btn .ico svg, #icoInfo svg, #icoSkip svg')];
+    for (const svg of allSvgs) {
+      const cs2 = new Set();
+      svg.querySelectorAll('[fill],[stroke]').forEach((n) => {
+        for (const a of ['fill', 'stroke']) {
+          const v = n.getAttribute(a);
+          if (v && v !== 'none' && v !== 'currentColor' && v !== 'transparent' && v !== '#ffffff') cs2.add(v);
+        }
+      });
+      if (cs2.size >= 3) multi++;
+      cs2.forEach((v) => colors.add(v));
+    }
+    const ico0 = icoEls[0] ? icoEls[0].getBoundingClientRect() : null;
+    return {
+      widthPct: Math.round((nb.width / innerWidth) * 100),
+      leftPx: Math.round(nb.left),
+      radius: parseFloat(cs.borderTopLeftRadius) || 0,
+      bgGrad: /gradient/.test(cs.backgroundImage || ''),
+      barH: Math.round(nb.height),
+      icoH: ico0 ? Math.round(ico0.height) : 0,
+      floatAbove: ico0 ? Math.round(nb.top - ico0.top) : 0,
+      floating, multi, total: allSvgs.length, colorCount: colors.size,
+    };
+  })()`);
+  const fogOk = fog.bgGrad
+    && fog.widthPct >= (desk ? 93 : 90)
+    && fog.multi >= 9 && fog.colorCount >= 20
+    && (desk ? (fog.floating >= 7 && fog.floatAbove >= 30 && fog.radius <= 14) : true);
+  console.log('[ui20] ui22-fogbar=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

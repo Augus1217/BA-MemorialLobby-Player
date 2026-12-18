@@ -319,3 +319,32 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
 - 探針：`ui21-polish` 門檻更新（桌面 navFont≥16／setTab≥20／setHead≥23；行動裝置 ≥11／16／19）、
   新增 `selBg` 必須是 `url(...)` SVG；`UI_LANG` env 可跑英文版（英文 1600 實測 nav 不裁字）；
   白閃等待改「連續 2.5 秒 opacity<0.02」避免 FHD 拍到 intro 全白。
+
+## UI 2.2（2026-12-18 晚）：底列改遊戲式整條白霧條＋彩色插畫 SVG
+
+使用者裁決：「更貼遊戲，底列改成整條白霧條。指定用 SVG 純粹是覺得 Emoji 很醜，SVG 也加畫彩色插畫。」
+
+- **底列（量自 `prep/ui20/shot_016.png`，1920×1040）**：
+  - 遊戲條：x 32..1888（左右 1.67vw）、y 957..1016（高 59px＝5.7vh）、圓角 10px、底距 24px（2.2vh）、
+    白霧漸層 `#f3f4f4` 系半透明白。圖示約 100px（5.2vw）浮在條頂上、標籤約 24px（1.25vw）深藍墨。
+  - 落地：`#hudBottom` 定義 `--navBarH: clamp(48px,5.7vh,62px)`、`--navIco: clamp(52px,5.2vw,96px)`、
+    `--navFont: clamp(14px,1.2vw,22px)`；`#hudNav` 全寬（左右 1.7vw 留白）＋白霧漸層＋backdrop blur＋
+    圓角 `clamp(8px,.55vw,12px)`；`.ctl-btn` 改 `flex:1 1 0` 等分（英文標籤 ellipsis 防裁）。
+  - 圖示改絕對定位浮在條頂：`.ctl-btn .ico { position:absolute; left:50%; bottom:calc(100% - 9px); transform:translateX(-50%) }`
+    （8 顆皆 `floating=true`，1600 實測浮出 73px）。
+  - 選取態（`.ctl-btn.on`、`#btnStudents.is-open`）改深藍斜邊頁籤感（`#3a608c→#1f3d5f` 漸層＋白字＋內高光）。
+  - 側欄／資訊面板開啟時 `--navIco` 縮為 `clamp(48px,4.2vw,72px)` 防擠。
+- **彩色插畫 SVG（全部 10 顆：底列 8＋HUD info/skip）**：
+  - 統一語彙：`viewBox 0 0 64 64`、白底＋天藍→深藍漸層（`#6fd0ff→#1e82e8`）、深藍描邊 `#15508f`、
+    白高光＋金/橙/粉點綴（`#ffd75e`/`#ffa64d`/`#ff9ec4`）。
+  - 內容：學生＝傾斜 ID 卡（藍底＋人像照＋三條線）；音樂＝雙音符＋金色星；全螢幕＝顯示器＋四角
+    括號＋橙播放三角（fs-in/fs-out 各一）；專注＝相機光圈鏡＋金色星；匯出＝攝影機＋橙播放三角；
+    設定＝藍齒輪（8 齒、白圈藍心）＋高光弧；排行＝獎盃＋金星＋底座；濾鏡＝魔法棒＋金/粉/青三顆星。
+    HUD info＝藍圓 i 徽章；skip＝藍底橙心雙快轉三角。
+  - `.btn-ico` 尺寸：HUD 鈕 36px（原 25）；底列 `.ico` 100% 填滿。
+- **踩到的坑（修好）**：v1 的 `.ctl-btn` 還留著 `clip-path: polygon(...)` 平行四邊形斜切，
+  會把浮在條上的圖示裁成 0（只剩條內 8px 一條縫）→ 新規則加 `clip-path: none !important`；
+  `#btnStudents` 舊 `position:static` 蓋掉新的 `relative`（圖示全飄到 nav 正中央）→ 改 `position:relative`。
+- **探針**：`ui20_probe_main.js` 新增 `ui22-fogbar` 斷言——寬度 ≥93%（行動 ≥90%）、圓角 ≤14、
+  漸層背景、≥7 顆圖示浮在條頂上且浮出 ≥30px、SVG 多色（≥9 顆 SVG 各有 ≥3 色、總色 ≥20）→ PASS。
+- **驗證**：1600×900（中文／英文）、1920×1080、720×900 probe 全 PASS；gcl 99/99 PASS；lint OK。
