@@ -70,7 +70,7 @@ function buildMenu(showPlayer, onOpenWallpaperSettings) {
     },
   ]);
   tray.setContextMenu(menu);
-  tray.setToolTip('BA Memorial Lobby' + (s.active ? (s.paused ? ' ⏸' : ' 🖼') : ''));
+  tray.setToolTip('BA Memorial Lobby' + (s.active ? (s.paused ? '（已暫停）' : '（桌布模式）') : ''));
 }
 
 function createTray({ showPlayer, onOpenWallpaperSettings }) {

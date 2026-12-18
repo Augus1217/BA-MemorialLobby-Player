@@ -1856,6 +1856,219 @@
       #settingsPanel > .panel-btns { grid-column: 1; grid-row: 4; padding: 8px 16px 12px; }
     }
 
+
+    /* ════════════════════════════════════════════════════════════════════════
+       UI 2.1 精緻化（2026-12-18）：大字級＋SVG 圖示＋間距（遊戲 BA 的閱讀感）
+       - 使用者回饋：① SVG/Emoji 圖示不漂亮 → 全部換成同一套線性 SVG
+                     ② 太多小字 → 正文 16–17px、標題 22–30px、說明 15–16px
+       ════════════════════════════════════════════════════════════════════════ */
+
+    /* ── 圖示：全部走 inline SVG（取代 PNG mask／文字 glyph） ── */
+    .btn-ico {
+      width: 26px !important; height: 26px !important;
+      display: flex !important; align-items: center; justify-content: center;
+      background: none !important; -webkit-mask: none !important; mask: none !important;
+    }
+    .btn-ico svg { width: 100%; height: 100%; display: block; }
+    #btnInfo .btn-ico, #btnSkip .btn-ico { width: 25px !important; height: 25px !important; }
+    #icoStudents .ico-close { display: none; }
+    #btnStudents.is-open #icoStudents .ico-menu { display: none; }
+    #btnStudents.is-open #icoStudents .ico-close { display: block; }
+    #infoClose, #sbClose, #setCloseX, #recStop { display: flex; align-items: center; justify-content: center; padding: 0; }
+    #infoClose svg { width: 20px; height: 20px; }
+    #sbClose svg { width: 20px; height: 20px; }
+    #setCloseX svg { width: 24px; height: 24px; }
+    #recStop svg { width: 14px; height: 14px; }
+    .svg-ico { width: 15px; height: 15px; vertical-align: -2px; flex: none; }
+    .spaceMeta .svg-ico, .sb-hot .svg-ico { width: 14px; height: 14px; vertical-align: -1px; }
+    #sbSort .svg-ico { width: 20px; height: 20px; vertical-align: middle; }
+    .spaceLock .svg-ico { width: 15px; height: 15px; vertical-align: -2px; }
+
+    /* ── HUD 名牌 ── */
+    #titleBlock { padding: 9px 46px 10px 18px; min-width: 200px; }
+    #titleCap { font-size: 13px; letter-spacing: .22em; }
+    #charName { font-size: 25px; }
+    #titleBlock::after { height: 4px; margin-top: 5px; }
+    #hudTopBtns { gap: 12px; }
+    #hudTop .btn { width: 48px; height: 48px; }
+
+    /* ── 底部導覽列（大字＋大圖示） ── */
+    #hudNav { padding: 8px 12px; gap: 4px; border-radius: 24px; }
+    .ctl-btn { min-width: 94px; padding: 8px 10px 7px; gap: 4px; font-size: 15px; font-weight: 800; }
+    .ctl-btn .ico { width: 28px; height: 28px; }
+    .ctl-btn .ico svg { width: 26px; height: 26px; }
+    #btnStudents .btn-ico { width: 26px !important; height: 26px !important; }
+    .ctl-btn .tt { padding: 0 6px 0 4px; }
+    #hudVoice { padding: 0 4px 0 12px; gap: 8px; }
+    #hudVoice .lbl { font-size: 14px; }
+    #hudVoice .segs button { padding: 5px 10px; font-size: 14px; border-radius: 9px; }
+
+    /* ── 共用控制項 ── */
+    .segs button { padding: 7px 14px; font-size: 16px; border-radius: 10px; }
+    .sbtn, .btnTxt { padding: 10px 22px; font-size: 16px; border-radius: 12px; }
+    .ck { font-size: 17px; gap: 10px; }
+    .ck input, input[type="checkbox"].ba-ck,
+    #settingsPanel input[type="checkbox"], #exportPanel input[type="checkbox"] { width: 26px; height: 26px; margin: 0 4px 0 0; }
+
+    /* ── 側欄（學生清單） ── */
+    #sidePanel { width: min(420px, 94vw); }
+    #sidePanel .sb-head { padding: 16px 16px 14px; }
+    .sb-title { font-size: 23px; padding-left: 12px; border-left-width: 5px; }
+    #sbClose { width: 38px; height: 38px; border-radius: 12px; flex: none; }
+    .sb-searchrow { gap: 10px; }
+    .sb-searchbox { position: relative; flex: 1; display: flex; min-width: 0; }
+    .sb-searchbox > svg {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      width: 18px; height: 18px; color: var(--u20-muted); pointer-events: none;
+    }
+    .sb-searchbox #sbSearch { width: 100%; padding: 10px 12px 10px 38px; font-size: 16px; border-radius: 12px; }
+    #sbSort { width: 42px; height: 42px; border-radius: 12px; flex: none; color: #3d93c9; }
+    #sbList { padding: 10px 12px 24px; }
+    .sb-group-head { font-size: 14px; padding: 12px 4px 6px; }
+    .sb-item { padding: 10px 10px; gap: 12px; border-radius: 15px; font-size: 18px; margin-bottom: 8px; }
+    .sb-ico { width: 44px; height: 44px; border-radius: 12px; }
+    .sb-keyhint { font-size: 13px; }
+    .sb-pin { width: 32px; height: 32px; }
+    .sb-pin svg { width: 18px; height: 18px; }
+    .sb-hot { font-size: 14px; }
+
+    /* ── 設定面板（BA 選項） ── */
+    #settingsPanel { width: min(1180px, 95vw); height: min(800px, 92dvh); font-size: 17px; }
+    #settingsPanel.open { grid-template-columns: 216px 1fr; grid-template-rows: 76px 1fr auto; }
+    #settingsPanel .u20-head-title { font-size: 30px; padding: 2px 28px 13px; }
+    #settingsPanel .u20-head-title::after { width: 72px; height: 6px; }
+    #settingsPanel .u20-x { width: 42px; height: 42px; right: 18px; }
+    #settingsPanel .set-tabs button { font-size: 19px; padding: 16px 18px 16px 24px; }
+    #settingsPanel > div[id^="setTab"] { padding: 20px 34px 22px; }
+    #settingsPanel .set-section { margin: 0 0 26px; }
+    #settingsPanel .set-head,
+    #settingsPanel .set-head[data-i18n] {
+      font-size: 22px; letter-spacing: .02em; line-height: 1.35;
+      padding: 0 0 8px 14px; margin-bottom: 14px;
+    }
+    #settingsPanel .set-head::before { width: 5px; top: 4px; bottom: 12px; }
+    #settingsPanel .panel-row { margin: 14px 0; gap: 14px; }
+    #settingsPanel .lbl, #settingsPanel .panel-row .lbl { font-size: 17px; }
+    #settingsPanel input[type="text"], #settingsPanel input[type="number"], #settingsPanel input[type="search"],
+    #settingsPanel select, #exportPanel input, #exportPanel select, #expTalkSel, #expCustomRow input {
+      font-size: 16px; padding: 8px 12px; border-radius: 10px;
+    }
+    #settingsPanel .spaceSummary { font-size: 17px; line-height: 1.7; }
+    #settingsPanel .spaceToolbar { gap: 10px; margin: 10px 0; }
+    #settingsPanel .spaceToolbar input[type="search"], #settingsPanel .spaceToolbar select { min-height: 40px; }
+    #settingsPanel .spaceToolbar .btnTxt { padding: 8px 16px; font-size: 16px; }
+    #settingsPanel .spaceGroup { border-radius: 14px; margin-bottom: 10px; }
+    #settingsPanel .spaceGroupHead { font-size: 16px; padding: 12px 14px; gap: 10px; }
+    #settingsPanel .spaceGroupHead .sg-arrow { width: 15px; display: flex; align-items: center; }
+    #settingsPanel .spaceGroupHead .sg-arrow svg { width: 15px; height: 15px; display: block; }
+    #settingsPanel .spaceGroupHead .sg-sub { font-size: 16px; }
+    #settingsPanel .spaceGroup .sg-spaces { padding: 4px 12px 12px; }
+    #settingsPanel .spaceGroup .spaceRow { padding: 6px 4px; }
+    #settingsPanel .sg-spaces { --space-cols: minmax(130px, 230px) minmax(0, 1fr) auto 32px; }
+    #settingsPanel .spaceName { font-size: 16px; }
+    #settingsPanel .spaceKey, #settingsPanel .spaceKind, #settingsPanel .spaceMeta,
+    #settingsPanel .sg-num, #settingsPanel .rankNo, #settingsPanel .spaceBroken { font-size: 16px; }
+    #settingsPanel .spaceDel, #settingsPanel .spaceDl {
+      width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0;
+    }
+    #settingsPanel .spaceDel svg, #settingsPanel .spaceDl svg { width: 15px; height: 15px; display: block; }
+    #settingsPanel .sg-act { min-width: 30px; }
+    #setAssetsStatus { font-size: 16px; line-height: 1.8; }
+    #setSpaceMsg { font-size: 16px; }
+    #setTabAbout div[data-i18n="about.h1"], #setTabAbout div[data-i18n="about.h2"], #setTabAbout div[data-i18n="about.h3"] {
+      font-size: 16px; color: var(--u20-ink); line-height: 1.5;
+      padding: 9px 14px; margin-bottom: 8px;
+      background: #f4fbff; border: 1px solid var(--u20-line); border-radius: 11px;
+    }
+    #setTabAbout div[data-i18n="about.h1"]::before, #setTabAbout div[data-i18n="about.h2"]::before, #setTabAbout div[data-i18n="about.h3"]::before {
+      content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 10px;
+      border-radius: 50%; background: var(--u20-accent); vertical-align: 1px;
+    }
+    #setTabAbout .set-section { margin-top: 4px; }
+
+    /* ── 匯出面板 ── */
+    #exportPanel { width: min(520px, 94vw); padding: 0 0 20px; }
+    #exportPanel .panel-title { font-size: 27px; padding: 16px 20px 16px; }
+    #exportPanel .panel-title::after { width: 64px; height: 6px; bottom: 7px; opacity: 1; flex: none; }
+    #exportPanel .panel-row { padding: 0 26px; margin: 14px 0; }
+    #exportPanel .panel-row .lbl { font-size: 16px; }
+    #expChar { font-size: 15px; }
+    #exportPanel .panel-btns { padding: 0 26px; margin-top: 20px; }
+    #exportPanel .segs button { padding: 6px 11px; font-size: 15px; }
+
+    /* ── 角色介紹面板 ── */
+    #infoPanel { width: min(460px, 94vw); }
+    #infoPanel .info-head { padding: 16px 18px; gap: 14px; }
+    #infoIcon { width: 60px; height: 60px; border-radius: 14px; }
+    #infoName { font-size: 23px; }
+    #infoClose { width: 40px; height: 40px; }
+    #infoBody { padding: 18px 20px 28px; }
+    #infoPanel .info-status { font-size: 16px; line-height: 1.7; padding: 12px 14px; margin-bottom: 16px; border-radius: 10px; }
+    #infoPanel .info-meta { gap: 8px 16px; margin-bottom: 18px; }
+    #infoPanel .info-meta .row { font-size: 16px; line-height: 1.6; }
+    #infoPanel .info-meta .k { font-size: 15px; }
+    #infoPanel .info-sec { font-size: 18px; letter-spacing: .08em; margin: 22px 0 10px; padding-left: 10px; }
+    #infoPanel .info-intro { font-size: 16px; line-height: 1.9; }
+    #infoPanel .info-lines { gap: 10px; }
+    #infoPanel .info-lines .line { font-size: 16px; line-height: 1.75; padding: 11px 14px 15px; gap: 10px; border-radius: 12px; }
+    #infoPanel .info-lines .line .no { font-size: 14px; }
+    #infoPanel .info-lines .line .play { width: 30px; height: 30px; }
+    #infoPanel .info-empty { font-size: 16px; }
+
+    /* ── 確認框／toast／REC ── */
+    #skipConfirmBox, #appConfirmBox { padding: 28px 34px 24px; border-radius: 20px; }
+    #skipConfirmTitle, #appConfirmTitle { font-size: 24px; }
+    #skipConfirmMsg, #appConfirmMsg { font-size: 17px; margin-top: 16px; }
+    #skipConfirmBtns, #appConfirmBtns { gap: 16px; margin-top: 24px; }
+    #skipConfirmBox::before, #appConfirmBox::before { width: 64px; height: 6px; margin-bottom: 16px; }
+    #toast { font-size: 16px; padding: 12px 26px; bottom: calc(104px + var(--sa-b)); }
+    #rotateHint { font-size: 16px; }
+    #recBadge { font-size: 16px; padding: 9px 16px; gap: 10px; }
+    #recBadge button { width: 30px; height: 30px; border-radius: 8px; }
+    #loading { font-size: 16px; }
+    #err { font-size: 16px; padding: 12px 18px; }
+
+    /* ── 小螢幕（≤760px）：字級略降但仍可讀 ── */
+    @media (max-width: 760px) {
+      #titleBlock { min-width: 150px; padding: 7px 34px 8px 14px; }
+      #titleCap { font-size: 11px; }
+      #charName { font-size: 20px; }
+      #hudTop .btn { width: 42px; height: 42px; }
+      #hudNav { padding: 6px 8px; border-radius: 20px; }
+      .ctl-btn { min-width: 64px; padding: 6px 6px 5px; font-size: 11px; }
+      .ctl-btn .ico, .ctl-btn .ico svg { width: 22px; height: 22px; }
+      #btnStudents .btn-ico { width: 22px !important; height: 22px !important; }
+      #hudVoice .segs button { padding: 4px 8px; font-size: 12px; }
+      #settingsPanel { width: 96vw; height: 92dvh; font-size: 16px; }
+      #settingsPanel.open { grid-template-columns: 1fr; grid-template-rows: 62px auto 1fr auto; }
+      #settingsPanel .u20-head-title { font-size: 24px; }
+      #settingsPanel .set-tabs button { font-size: 16px; padding: 12px 14px; }
+      #settingsPanel > div[id^="setTab"] { padding: 14px 18px 18px; }
+      #settingsPanel .set-head, #settingsPanel .set-head[data-i18n] { font-size: 19px; }
+      #settingsPanel .panel-row { flex-wrap: wrap; }
+      #sidePanel { width: min(360px, 94vw); }
+      #infoPanel { width: min(420px, 96vw); }
+      #exportPanel .panel-row { padding: 0 18px; }
+      #exportPanel .panel-btns { padding: 0 18px; }
+    }
+
+    /* ── 2.1 追加：排行榜緊湊列／側欄・資訊面板開啟時底列讓位 ── */
+    #setRankList { align-content: start; }
+    #setRankList > .spaceRow > * { padding: 10px 4px; border-bottom: 1px solid var(--u20-line2); }
+    #setRankList .sg-num { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; }
+    #setRankList .sg-act { justify-content: center; }
+    #setRankList .spaceName { font-size: 16px; font-weight: 700; }
+    #infoBody::-webkit-scrollbar { width: 8px; }
+    #infoBody::-webkit-scrollbar-thumb { background: #b9dff2; border-radius: 4px; }
+    #exportPanel .panel-title { padding-bottom: 20px; }
+    #setRankList .sg-act svg { width: 22px; height: 22px; }
+    #setRankList .rankNo { font-size: 16px; font-weight: 700; }
+    @media (min-width: 1440px) {
+      #sidePanel.open ~ #hudBottom { left: min(420px, 94vw); }
+    }
+    @media (min-width: 1500px) {
+      #infoPanel.open ~ #hudBottom { right: min(460px, 94vw); }
+    }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -1897,8 +2110,8 @@
         <div id="charName"></div>
       </div>
       <div id="hudTopBtns">
-        <button id="btnInfo" class="btn" data-i18n-title="hud.info" title="角色介紹"><span class="btn-ico" id="icoInfo" aria-hidden="true"></span></button>
-        <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><span class="btn-ico" id="icoSkip" aria-hidden="true"></span></button>
+        <button id="btnInfo" class="btn" data-i18n-title="hud.info" title="角色介紹"><span class="btn-ico" id="icoInfo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.2v5"/><circle cx="12" cy="7.9" r="1" fill="currentColor" stroke="none"/></svg></span></button>
+        <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><span class="btn-ico" id="icoSkip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.6 6.4 11 12l-5.4 5.6z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/><path d="M12.8 6.4 18.2 12l-5.4 5.6z" fill="currentColor" stroke="currentColor" stroke-width="1.2"/></svg></span></button>
       </div>
     </div>
   </div>
@@ -1909,7 +2122,7 @@
       <div>
         <div id="infoName"></div>
       </div>
-      <button id="infoClose" class="btn" data-i18n-title="info.close" title="關閉">×</button>
+      <button id="infoClose" class="btn" data-i18n-title="info.close" title="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/></svg></button>
     </div>
     <div id="infoBody">
       <div id="infoStatus" class="info-status"></div>
@@ -1925,11 +2138,11 @@
     <div class="sb-head">
       <div class="sb-titlebar">
         <div class="sb-title" data-i18n="hud.students">學生列表</div>
-        <button id="sbClose" class="btn" data-i18n-title="sidebar.close" title="收合">×</button>
+        <button id="sbClose" class="btn" data-i18n-title="sidebar.close" title="收合"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/></svg></button>
       </div>
       <div class="sb-searchrow">
-        <input id="sbSearch" type="text" data-i18n-ph="sidebar.searchPh" data-i18n-aria-label="a11y.searchStudents" placeholder="搜尋學生 / 名稱 / ID…" />
-        <button id="sbSort" class="btn" data-i18n-title="sidebar.sortName" title="名稱排序" style="width:34px; height:34px; border-radius:6px; flex:none;">A↓</button>
+        <div class="sb-searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.5 15.5 20 20"/></svg><input id="sbSearch" type="text" data-i18n-ph="sidebar.searchPh" data-i18n-aria-label="a11y.searchStudents" placeholder="搜尋學生 / 名稱 / ID…" /></div>
+        <button id="sbSort" class="btn" data-i18n-title="sidebar.sortName" title="名稱排序"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5v15M7.5 19.5l-3-3M7.5 19.5l3-3"/><path d="M13 6.5h6.5M13 11.5h4.5M13 16.5h2.5"/></svg></button>
       </div>
     </div>
     <div id="sbList"></div>
@@ -1938,14 +2151,14 @@
   <!-- UI 2.0：BA 大廳式底部導覽列（原 #sbCtrl 控制區整組搬進這裡，ids 不變） -->
   <div id="hudBottom" class="hudbar">
     <div id="hudNav" role="toolbar">
-      <button id="btnStudents" class="ctl-btn" data-i18n-title="hud.students" title="學生列表"><span class="ico"><span class="btn-ico" id="icoStudents" aria-hidden="true"></span></span><span class="tt" data-i18n="nav.students">學生</span></button>
-      <button id="btnCtlBgm" class="ctl-btn" title="音樂"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.2V6.2l7.6-1.9v12.4"/><path d="M6.9 16.9a2 2 0 1 0 4.1-.1 2 2 0 0 0-4.1.1z"/><path d="M14.5 15.6a2 2 0 1 0 4.1-.1 2 2 0 0 0-4.1.1z"/></svg></span><span class="tt" data-ck="bgm">音樂</span></button>
-      <button id="btnCtlFull" class="ctl-btn" title="全螢幕"><span class="ico"><svg class="fs-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4.5h4.5"/><path d="M15.5 4.5H20V9"/><path d="M20 15v4.5h-4.5"/><path d="M8.5 19.5H4V15"/></svg><svg class="fs-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5V9H4.5"/><path d="M15 4.5V9h4.5"/><path d="M15 19.5V15h4.5"/><path d="M9 19.5V15H4.5"/></svg></span><span class="tt" data-ck="full">全螢幕</span></button>
-      <button id="btnCtlFocus" class="ctl-btn" title="專注模式"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.1"/><circle cx="12" cy="12" r="4.3"/><circle cx="12" cy="12" r="1.15" fill="currentColor" stroke="none"/></svg></span><span class="tt" data-ck="focus">專注模式</span></button>
-      <button id="btnCtlExport" class="ctl-btn" title="匯出影片"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.2" width="13.4" height="9.6" rx="2.4"/><circle cx="9.7" cy="12" r="2.6"/><path d="M16.4 10.2l4.6-2.2v8l-4.6-2.2"/></svg></span><span class="tt" data-ck="export">匯出影片</span></button>
-      <button id="btnCtlSettings" class="ctl-btn" title="設定"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.4"/><path d="M12 3.5V7"/><path d="M20.5 12H17"/><path d="M3.5 12H7"/><path d="M12 20.5V17"/><path d="M6.2 6.2l2.3 2.3"/><path d="M17.8 6.2l-2.3 2.3"/><path d="M6.2 17.8l2.3-2.3"/><path d="M17.8 17.8l-2.3-2.3"/></svg></span><span class="tt" data-ck="settings">設定</span></button>
-      <button id="btnCtlRank" class="ctl-btn" title="人氣排行"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4.5a5 5 0 0 1-10 0V4z"/><path d="M7 5.5H4.5a2.6 2.6 0 0 0 2.7 4.6M17 5.5h2.5a2.6 2.6 0 0 1-2.7 4.6"/><path d="M12 13.5V17M8.5 20h7M10 17.2h4"/></svg></span><span class="tt" data-ck="rank">人氣排行</span></button>
-      <button id="btnCtlPost" class="ctl-btn" title="濾鏡效果"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9.3" cy="12" r="5.6" opacity=".55"/><circle cx="12" cy="12" r="5.6" opacity=".55"/><circle cx="14.7" cy="12" r="5.6" opacity=".55"/></svg></span><span class="tt" data-ck="post">濾鏡效果</span></button>
+      <button id="btnStudents" class="ctl-btn" data-i18n-title="hud.students" title="學生列表"><span class="ico"><span class="btn-ico" id="icoStudents" aria-hidden="true"><span class="ico-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.4" height="6.4" rx="1.8"/><rect x="13.6" y="4" width="6.4" height="6.4" rx="1.8"/><rect x="4" y="13.6" width="6.4" height="6.4" rx="1.8"/><rect x="13.6" y="13.6" width="6.4" height="6.4" rx="1.8"/></svg></span><span class="ico-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/></svg></span></span></span><span class="tt" data-i18n="nav.students">學生</span></button>
+      <button id="btnCtlBgm" class="ctl-btn" title="音樂"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 17.4V6.3l8.2-1.9v10.7"/><ellipse cx="6.9" cy="17.6" rx="2.4" ry="2.1"/><ellipse cx="15.1" cy="15.9" rx="2.4" ry="2.1"/></svg></span><span class="tt" data-ck="bgm">音樂</span></button>
+      <button id="btnCtlFull" class="ctl-btn" title="全螢幕"><span class="ico"><svg class="fs-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9V5.5a1 1 0 0 1 1-1H9"/><path d="M15 4.5h3.5a1 1 0 0 1 1 1V9"/><path d="M19.5 15v3.5a1 1 0 0 1-1 1H15"/><path d="M9 19.5H5.5a1 1 0 0 1-1-1V15"/></svg><svg class="fs-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5V8a1 1 0 0 1-1 1H4.5"/><path d="M15 4.5V8a1 1 0 0 0 1 1h3.5"/><path d="M15 19.5V16a1 1 0 0 1 1-1h3.5"/><path d="M9 19.5V16a1 1 0 0 0-1-1H4.5"/></svg></span><span class="tt" data-ck="full">全螢幕</span></button>
+      <button id="btnCtlFocus" class="ctl-btn" title="專注模式"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.4"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/></svg></span><span class="tt" data-ck="focus">專注模式</span></button>
+      <button id="btnCtlExport" class="ctl-btn" title="匯出影片"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6.8" width="12.4" height="10.4" rx="2.6"/><path d="M15.4 10.4l4.6-2.3v7.8l-4.6-2.3z"/><path d="M7.8 10.2 11.3 12l-3.5 1.8z" fill="currentColor" stroke="none"/></svg></span><span class="tt" data-ck="export">匯出影片</span></button>
+      <button id="btnCtlSettings" class="ctl-btn" title="設定"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.3 14.9a1.7 1.7 0 0 0 .34 1.87l.06.06a2.05 2.05 0 1 1-2.9 2.9l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2.05 2.05 0 1 1-4.1 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2.05 2.05 0 1 1-2.9-2.9l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2.05 2.05 0 1 1 0-4.1h.09a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2.05 2.05 0 1 1 2.9-2.9l.06.06a1.7 1.7 0 0 0 1.87.34h.08a1.7 1.7 0 0 0 1.03-1.56V3a2.05 2.05 0 1 1 4.1 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2.05 2.05 0 1 1 2.9 2.9l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2.05 2.05 0 1 1 0 4.1h-.09a1.7 1.7 0 0 0-1.56 1.03z"/></svg></span><span class="tt" data-ck="settings">設定</span></button>
+      <button id="btnCtlRank" class="ctl-btn" title="人氣排行"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v4.6a4 4 0 0 1-8 0V4z"/><path d="M8 5.4H5.4a2.4 2.4 0 0 0 2.5 4.3"/><path d="M16 5.4h2.6a2.4 2.4 0 0 1-2.5 4.3"/><path d="M12 12.6v3.6"/><path d="M8.6 20h6.8"/><path d="M9.9 16.2h4.2V20H9.9z"/></svg></span><span class="tt" data-ck="rank">人氣排行</span></button>
+      <button id="btnCtlPost" class="ctl-btn" title="濾鏡效果"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></span><span class="tt" data-ck="post">濾鏡效果</span></button>
       <div class="ctl-row" id="hudVoice">
         <span class="lbl" id="ctlVoiceLbl">語音</span>
         <div class="segs" id="ctlVoiceSegs">
@@ -2043,7 +2256,7 @@
   <div id="settingsPanel">
     <div class="u20-head">
       <div class="u20-head-title" data-i18n="set.title">設定</div>
-      <button id="setCloseX" class="u20-x" data-i18n-title="set.close" title="關閉">×</button>
+      <button id="setCloseX" class="u20-x" data-i18n-title="set.close" title="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/></svg></button>
     </div>
     <div class="set-tabs">
       <button id="setTabBtnMain" class="on" data-i18n="set.title">設定</button>
@@ -2070,8 +2283,8 @@
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setClickFxCk"> <span data-i18n="set.clickfx">點擊特效 (Click FX)</span></label>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setUiSoundCk" checked> <span data-i18n="set.uisound">UI 音效</span></label>
       <div style="margin:2px 0 6px 26px; display:flex; align-items:center; gap:8px;">
-        <span style="font-size:14px; color:#c6d2f5;" data-i18n="set.clickfxStyle">樣式</span>
-        <select id="setClickFxStyle" data-i18n-aria-label="a11y.clickfxStyle" style="background:#1a2140; color:#e6ebff; border:1px solid #3a4470; border-radius:6px; padding:3px 8px; font-size:13px;">
+        <span style="font-size:16px; color:var(--u20-ink2);" data-i18n="set.clickfxStyle">樣式</span>
+        <select id="setClickFxStyle" data-i18n-aria-label="a11y.clickfxStyle" style="font-size:15px;">
           <option value="authentic" data-i18n="set.clickfxAuthentic">原版重製</option>
           <option value="legacy" data-i18n="set.clickfxLegacy" selected>舊版仿製</option>
         </select>
@@ -2081,17 +2294,17 @@
     <div class="set-section">
       <div class="set-head" data-i18n="set.statsTitle">使用統計</div>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setStatsCk"> <span data-i18n="set.stats">分享匿名使用統計</span></label>
-      <div style="font-size: 14px; color:#c6d2f5; margin-top:2px; line-height:1.7;" data-i18n="set.statsDesc">只回報看過哪些大廳與停留秒數，用於人氣排行。預設關閉；關閉會刪除未送出的本地記錄。</div>
+      <div style="font-size: 16px; color:var(--u20-ink2); margin-top:2px; line-height:1.7;" data-i18n="set.statsDesc">只回報看過哪些大廳與停留秒數，用於人氣排行。預設關閉；關閉會刪除未送出的本地記錄。</div>
       <div style="margin-top:6px; display:flex; align-items:center; gap:8px;">
         <button id="setStatsReset" class="btnTxt" data-i18n="set.statsReset">重置識別碼</button>
-        <span id="setStatsResetDone" style="font-size: 14px; color:#9aa4e0;"></span>
+        <span id="setStatsResetDone" style="font-size: 16px; color:var(--u20-muted);"></span>
       </div>
     </div>
 
     <div class="set-section">
       <div class="set-head" data-i18n="set.list">角色列表</div>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setJpOnlyCk" checked> <span data-i18n="set.jpOnly">顯示日服限定角色</span></label>
-      <div style="font-size: 14px; color:#c6d2f5; margin-top:2px; line-height:1.7;" data-i18n="set.jpOnlyDesc">日服限定角色只有日文語音（沒有韓文語音）。</div>
+      <div style="font-size: 16px; color:var(--u20-ink2); margin-top:2px; line-height:1.7;" data-i18n="set.jpOnlyDesc">日服限定角色只有日文語音（沒有韓文語音）。</div>
     </div>
 
     <div class="set-section">
@@ -2102,11 +2315,11 @@
         <div style="background:rgba(255,255,255,.08); border-radius:6px; height:14px; overflow:hidden;" role="progressbar" id="setProgressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div id="setProgressFill" style="height:100%; width:0%; background:rgba(120,140,255,.55); transition:width .3s;"></div>
         </div>
-        <div id="setProgressText" style="font-size: 14px; color:#c6d2f5; margin-top:5px;">0%</div>
+        <div id="setProgressText" style="font-size: 16px; color:var(--u20-ink2); margin-top:5px;">0%</div>
         <div style="background:rgba(255,255,255,.08); border-radius:6px; height:10px; overflow:hidden; margin-top:6px;">
           <div id="setProgressFillTotal" style="height:100%; width:0%; background:rgba(120,200,160,.55); transition:width .3s;"></div>
         </div>
-        <div id="setProgressTextTotal" style="font-size: 14px; color:#c6d2f5; margin-top:5px;"></div>
+        <div id="setProgressTextTotal" style="font-size: 16px; color:var(--u20-ink2); margin-top:5px;"></div>
       </div>
     </div>
 
@@ -2115,7 +2328,7 @@
     <div id="setTabWall" style="display:none;">
       <div class="set-section">
         <div class="set-head" data-i18n="set.wall.title">互動桌布</div>
-        <div id="setWallStatus" style="font-size: 14px; color:#c6d2f5; margin:4px 0 8px;"></div>
+        <div id="setWallStatus" style="font-size: 16px; color:var(--u20-ink2); margin:4px 0 8px;"></div>
         <div style="margin: 6px 0 10px;">
           <button id="setWallToggle" class="btnTxt primary" data-i18n="set.wall.start">啟動桌布</button>
         </div>
@@ -2138,7 +2351,7 @@
         <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setWallFullCk" checked> <span data-i18n="set.wall.fullscreen">有全螢幕應用在前時暫停</span></label>
         <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setWallBatteryCk" checked> <span data-i18n="set.wall.battery">電池供電時降低影格率</span></label>
         <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setWallAutostartCk"> <span data-i18n="set.wall.autostart">開機自動啟動桌布</span></label>
-        <div id="setWallNote" style="font-size: 13px; color:#9aa4e0; margin-top:8px; line-height:1.7;"></div>
+        <div id="setWallNote" style="font-size: 15px; color:var(--u20-muted); margin-top:8px; line-height:1.7;"></div>
       </div>
     </div>
 
@@ -2148,7 +2361,7 @@
       <div class="spaceToolbar">
         <input type="search" id="setSpaceSearch" data-i18n-aria-label="set.space.search" data-i18n-ph="set.space.search" placeholder="搜尋資源包…">
         <select id="setSpaceSort" data-i18n-aria-label="a11y.sortBy">
-          <option value="size" data-i18n="set.space.sortSize">大小↓</option>
+          <option value="size" data-i18n="set.space.sortSize">檔案大小</option>
           <option value="name" data-i18n="set.space.sortName">名稱</option>
         </select>
         <button id="setSpaceVerify" class="btnTxt" data-i18n="set.space.verify">檢查完整性</button>
@@ -2177,9 +2390,9 @@
         </div>
         <button id="setRankRefresh" class="btnTxt" data-i18n="set.rankRefresh">重新整理</button>
       </div>
-      <div id="setRankSummary" style="font-size: 14px; color:#c6d2f5; margin:6px 0;"></div>
+      <div id="setRankSummary" style="font-size: 16px; color:var(--u20-ink2); margin:6px 0;"></div>
       <div id="setRankList" class="spaceGrid sg-rank" style="margin-top:4px; overflow-y:auto;"></div>
-      <div style="margin-top:8px; font-size: 14px; color:#9aa4e0; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div style="margin-top:10px; font-size: 15px; color:var(--u20-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
         <span data-i18n="set.rankFoot">開啟使用統計來參與排行，讓榜單更準。</span>
         <button id="setRankJoin" class="btnTxt" data-i18n="set.rankJoin">去開啟</button>
       </div>
@@ -2191,24 +2404,24 @@
         <!-- 2026-11-20 使用者裁定「遊戲怎麼做，我們就怎麼做」：遊戲有環境粒子層 → 改為預設開；
              退路 fx=0（URL）或 localStorage ba_particles=0。執行期 syncSettingsEffectCks() 會以 particlesFxEnabled() 回填。 -->
         <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setParticlesCk" checked> <span data-i18n="set.exp.fx">特殊效果（環境粒子）</span></label>
-        <div style="font-size: 14px; color:#c6d2f5; margin-top:2px; line-height:1.7;" data-i18n="set.exp.fxDesc">依遊戲資料重建的紀念大廳環境粒子（boke 光斑、塵埃、櫻花、星芒等）。遊戲本來就有此層，預設開啟；可用 fx=0 或取消勾選關閉，切換立即套用於目前大廳。</div>
+        <div style="font-size: 16px; color:var(--u20-ink2); margin-top:2px; line-height:1.7;" data-i18n="set.exp.fxDesc">依遊戲資料重建的紀念大廳環境粒子（boke 光斑、塵埃、櫻花、星芒等）。遊戲本來就有此層，預設開啟；可用 fx=0 或取消勾選關閉，切換立即套用於目前大廳。</div>
       </div>
     </div><!-- /setTabExp -->
 
     <div id="setTabAbout" style="display:none;">
-      <div style="font-size: 14px; color:#dbe4ff; line-height:2;" data-i18n="set.aboutDesc">BA Memorial Lobby 回憶大廳播放器。</div>
+      <div style="font-size: 16px; color:var(--u20-ink2); line-height:2;" data-i18n="set.aboutDesc">BA Memorial Lobby 回憶大廳播放器。</div>
       <!-- 遊戲本身沒有把互動方式寫在 UI 上（摸頭/視線都是隱藏手勢），
            首次使用者只能亂點。這裡補一段說明。 -->
       <div class="set-section">
         <div class="set-head" data-i18n="about.howto">怎麼玩</div>
-        <div style="font-size: 14px; color:#dbe4ff; line-height:1.9;">
+        <div style="font-size: 16px; color:var(--u20-ink2); line-height:1.9;">
           <div data-i18n="about.h1">點角色身體：說話</div>
           <div data-i18n="about.h2">按住頭髮：摸頭</div>
           <div data-i18n="about.h3">拖曳眼睛附近：視線跟隨</div>
         </div>
-        <div style="font-size: 14px; color:#a9b6e0; margin-top:6px;" data-i18n="about.offlineHint"></div>
+        <div style="font-size: 16px; color:var(--u20-muted); margin-top:6px;" data-i18n="about.offlineHint"></div>
       </div>
-      <div style="margin-top:10px; font-size: 14px; color:#dbe4ff;">
+      <div style="margin-top:14px; font-size: 16px; color:var(--u20-ink2);">
         <span data-i18n="set.officialDl">官方遊戲下載：</span>
         <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:8px;">
           <a href="https://play.google.com/store/apps/details?id=com.nexon.bluearchive" target="_blank" rel="noopener"><img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="64"></a>
@@ -2219,7 +2432,7 @@
         </div>
       </div>
       <div id="setDesktopDlRow" style="display:none; margin-top:10px;">
-        <a id="setDesktopDl" href="https://github.com/Augus1217/BA-MemorialLobby-Player/releases" target="_blank" rel="noopener" style="font-size: 14px; color:#a9c4ff;" data-i18n="set.desktopDl">下載桌面版</a>
+        <a id="setDesktopDl" href="https://github.com/Augus1217/BA-MemorialLobby-Player/releases" target="_blank" rel="noopener" style="font-size: 16px; color:var(--u20-deep);" data-i18n="set.desktopDl">下載桌面版</a>
       </div>
     </div>
 
@@ -2231,7 +2444,7 @@
   <div id="recBadge">
     <span class="rec-dot"></span> REC <span id="recTime">0:00</span>
     <span class="rec-sep">/</span> <span id="recDur">0:10</span>
-    <button id="recStop" data-i18n-title="rec.stop" title="停止錄製">■</button>
+    <button id="recStop" data-i18n-title="rec.stop" title="停止錄製"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg></button>
   </div>
 
   <!-- Asset download overlay -->

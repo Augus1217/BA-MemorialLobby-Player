@@ -45,7 +45,7 @@ function syncSbSort() {
   if (!sbSort) return;
   const top = _sbSort === 'top';
   if (top) sbSort.innerHTML = ICO.flame;
-  else sbSort.textContent = 'A↓';
+  else sbSort.innerHTML = ICO.sortName;
   sbSort.title = t(top ? 'sidebar.sortTop' : 'sidebar.sortName');
 }
 function groupBestRank(g) {
@@ -5858,12 +5858,12 @@ function renderSettingsAssets() {
   }
   const local = info.localVersion;
   const verRow = t('set.statusVersion', { remote: info.remoteVersion, local: local || t('dl.localNone') });
-  let html = `${info.needsDownload ? `<span class="warn">${ICO.warn}</span>` : '<span class="ok">✓</span> '}${verRow}`;
+  let html = `${info.needsDownload ? `<span class="warn">${ICO.warn}</span>` : `<span class="ok">${ICO.check}</span> `}${verRow}`;
   if (info.needsDownload && Array.isArray(info.needsDownloadPacks) && info.needsDownloadPacks.length) {
     const packs = info.packages || {};
     let bytes = 0;
     for (const k of info.needsDownloadPacks) bytes += packs[k]?.size || 0;
-    html += `<br><span class="warn">⤓</span> ${t('set.pending', { n: info.needsDownloadPacks.length, size: fmtBytes(bytes) })}`;
+    html += `<br><span class="warn">${ICO.download}</span> ${t('set.pending', { n: info.needsDownloadPacks.length, size: fmtBytes(bytes) })}`;
     // 講清楚「更新 ≠ 重下」：已安裝且 sha 相符的包直接沿用（桌機留在原地、
     // 網頁跨版本搬進新快取），只有上面列出的缺包會走網路。
     try {
@@ -5874,8 +5874,8 @@ function renderSettingsAssets() {
         if (packs[k] && inst[k] === packs[k].sha256) { haveN++; haveBytes += packs[k].size || 0; }
       }
       if (haveN) {
-        html += `<br><span class="ok">✓</span> ${t('set.updateOnly')}`;
-        html += `<br><span class="ok">✓</span> ${t('set.reuse', { n: haveN, size: fmtBytes(haveBytes) })}`;
+        html += `<br><span class="ok">${ICO.check}</span> ${t('set.updateOnly')}`;
+        html += `<br><span class="ok">${ICO.check}</span> ${t('set.reuse', { n: haveN, size: fmtBytes(haveBytes) })}`;
       }
     } catch {}
     // 下載中重開面板：保持暫停鈕＋進度可見，不重貼標籤
@@ -6010,7 +6010,7 @@ async function startSettingsDownload() {
     setAssetsProgress.style.display = 'none';
     await refreshSettingsAssets();
     if (cancelled) {
-      try { setAssetsStatus.innerHTML += `<br><span class="warn">⏸ ${t('set.paused')}</span>`; } catch {}
+      try { setAssetsStatus.innerHTML += `<br><span class="warn">${ICO.pause} ${t('set.paused')}</span>`; } catch {}
     }
   }).catch((e) => {
     _dlRunning = false;
@@ -6228,7 +6228,7 @@ function spaceInstalledRow(p, usedBy) {
   const dn = spacePackName(p);
   const delTxt = t('set.space.delete');
   const delBtn = p.deletable
-    ? `<button class="spaceDel" data-key="${escapeHtml(p.key)}" title="${escapeHtml(delTxt)}" aria-label="${escapeHtml(delTxt)}">✕</button>`
+    ? `<button class="spaceDel" data-key="${escapeHtml(p.key)}" title="${escapeHtml(delTxt)}" aria-label="${escapeHtml(delTxt)}">${ICO.close}</button>`
     : `<span class="spaceLock" data-i18n-title="set.space.locked" title="${escapeHtml(t('set.space.locked'))}">${ICO.lock}</span>`;
   const info = [];
   if (dn.sub) info.push(`<span class="spaceKey">${escapeHtml(dn.sub)}</span>`);
@@ -6263,7 +6263,7 @@ function spaceMissingRow(m) {
     + `<span class="spaceName sg-cell">${escapeHtml(spaceLobbyDisplay(k))}</span>`
     + `<span class="sg-cell sg-info">${info}</span>`
     + `<span class="spaceSize sg-num">${m.bytes > 0 ? fmtBytes(m.bytes) : '—'}</span>`
-    + `<span class="sg-act"><button class="spaceDl" data-key="${escapeHtml(k)}"${busy ? ' disabled' : ''} title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${busy ? '…' : '⤓'}</button></span>`
+    + `<span class="sg-act"><button class="spaceDl" data-key="${escapeHtml(k)}"${busy ? ' disabled' : ''} title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">${busy ? '…' : ICO.download}</button></span>`
     + `</div>`;
 }
 
@@ -6309,7 +6309,7 @@ async function renderRankList(force = false) {
 function spaceGroupCard(id, title, rowsHtml, sub, collapsed) {
   return `<section class="spaceGroup${collapsed ? ' collapsed' : ''}" data-group="${id}">`
     + `<button class="spaceGroupHead" data-group="${id}" aria-expanded="${collapsed ? 'false' : 'true'}">`
-    + `<span class="sg-arrow" aria-hidden="true">▾</span>`
+    + `<span class="sg-arrow" aria-hidden="true">${ICO.chevron}</span>`
     + `<span class="sg-title">${escapeHtml(title)}</span>`
     + `<span class="sg-sub">${escapeHtml(sub)}</span>`
     + `</button>`
@@ -7328,13 +7328,13 @@ function applyUiThemeTextures() {
     dots: 'tex_dots.png', angle: 'angle_deco.png',
     grad: 'grad.png', frame: 'frame_story.png',
   };
-  // HUD 圖示（遊戲原版 sprite）：用 CSS mask 上色（白 sprite × 遊戲 tint），
-  // 所以給的是 --ico 變數而不是 <img src>。
-  for (const [id, f] of [['icoInfo', 'icon_info.png'], ['icoSkip', 'icon_skip.png'],
-                         ['icoStudents', 'icon_menu.png']]) {
-    const el = document.getElementById(id);
-    if (el) el.style.setProperty('--ico', `url("${assetUrl('assets/ui/' + f)}")`);
-  }
+  // HUD 圖示（2026-12-18）：已改 inline SVG（index.html #icoInfo/#icoSkip/#icoStudents），
+  // 不再用 PNG mask 的 --ico；icon_info/icon_skip/icon_menu 不再載入。
+  // （下面只留遊戲紋理 sprite 的 --ba-tex-*。）
+  //
+  //
+  //
+  //
   const st = document.documentElement.style;
   for (const [k, f] of Object.entries(map)) {
     st.setProperty(`--ba-tex-${k}`, `url("${assetUrl('assets/ui/' + f)}")`);
@@ -7764,7 +7764,7 @@ function toggleInfoPanel(force) {
 //  * 氣泡靠 dialogActive 常駐跨句；進度條逐句走
 //  * busy='preview'＋自有 block requester：點按/按住手勢全部拒絕（見各 starter）
 let preview = null;   // { groupKey, lobby, lines, idx, audio, lineEl, barEl }
-const SVG_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ring" d="M12 2.9c5-.4 9.1 3.7 8.9 8.8-.2 5-4.3 8.7-9.2 8.5-4.9-.2-8.7-4.4-8.4-9.3.2-4.8 3.8-7.7 8.7-8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="tri" d="M10.1 8.7l4.9 3-4.8 3.1z" fill="currentColor"/><rect class="stop" x="9" y="9" width="6" height="6" rx="1.2" fill="currentColor"/></svg>';
+const SVG_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="tri" d="M10.2 8.5l5.3 3.5-5.3 3.5z" fill="currentColor"/><rect class="stop" x="9" y="9" width="6" height="6" rx="1.3" fill="currentColor"/></svg>';
 
 function previewClipFor(voiceId) {
   const anims = SCHEDULE?.lobbies?.[currentLobby]?.animations || {};
@@ -8053,15 +8053,15 @@ const PIN_SVG_OUTLINE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentCol
 const PIN_SVG_FILLED  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10.2C19 15 12 21 12 21S5 15 5 10.2a7 7 0 0 1 14 0z" fill="currentColor" stroke="none"/><circle cx="12" cy="10.2" r="2.6"/></svg>';
 
 // ---- 手繪 SVG 小圖示（取代彩色 emoji，跨平台一致；同 PIN_SVG 筆觸） ----
-const SVG_OPEN = '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+const SVG_OPEN = '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 const ICO = {
-  flame: SVG_OPEN + '<path d="M12 21.5c-4.2 0-7.2-2.9-7.2-6.8 0-2.6 1.5-4.9 3.1-6.6.5 1.5 1.1 2.6 2.1 3.4-.4-2.5.5-5.3 2.5-7.2 2.7 2.1 4.7 5 4.7 8.4 0 3.9-3 8.8-5.2 8.8z"/><path d="M12 21.5c-1.9 0-3.4-1.4-3.4-3.1 0-1.2.7-2.2 1.4-3 .2.7.5 1.2 1 1.6-.2-1.2.2-2.5 1-3.4 1.3 1 2.4 2.4 2.4 4.2 0 1.9-1.2 3.7-2.4 3.7z"/></svg>',
-  eye: SVG_OPEN + '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
-  timer: SVG_OPEN + '<circle cx="12" cy="13.5" r="6.5"/><path d="M12 10.2v3.6l2.3 1.4M9.5 2.5h5M12 2.5V7"/></svg>',
-  users: SVG_OPEN + '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9.5" r="2.4"/><path d="M16.6 14.7c2.1.3 3.6 1.8 4 4.3"/></svg>',
-  lock: SVG_OPEN + '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></svg>',
-  warn: SVG_OPEN + '<path d="M12 3.5 22 20H2z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></svg>',
-  medal: (color, n) => '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="5"/><path d="M8.6 10.2 6 3.5h3.8L12 7.6l2.2-4.1H18l-2.6 6.7"/><text x="12" y="17" text-anchor="middle" font-size="7" fill="' + color + '" stroke="none">' + n + '</text></svg>',
+  flame: SVG_OPEN + '<path d="M12 21.2c-3.9 0-6.7-2.7-6.7-6.4 0-2.4 1.3-4.6 2.9-6.2.4 1.4 1 2.5 1.9 3.2-.3-2.4.5-5 2.4-6.9 2.6 2 4.5 4.8 4.5 8 0 3.7-2.8 8.3-5 8.3z"/><path d="M12 21.2c-1.8 0-3.2-1.3-3.2-2.9 0-1.1.6-2.1 1.3-2.8.2.6.5 1.1.9 1.5-.2-1.1.2-2.3 1-3.2 1.2.9 2.2 2.2 2.2 3.9 0 1.8-1.1 3.5-2.2 3.5z"/></svg>', check: SVG_OPEN + '<path d="M5 12.6l4.3 4.3L19 6.8"/></svg>',
+  eye: SVG_OPEN + '<path d="M2.6 12S6.1 5.6 12 5.6 21.4 12 21.4 12 17.9 18.4 12 18.4 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/></svg>', pause: SVG_OPEN + '<rect x="7" y="5.5" width="3.4" height="13" rx="1.3" fill="currentColor" stroke="none"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1.3" fill="currentColor" stroke="none"/></svg>',
+  timer: SVG_OPEN + '<circle cx="12" cy="13.4" r="6.6"/><path d="M12 10.1v3.6l2.3 1.4M9.5 2.6h5M12 2.6v3.9"/></svg>', download: SVG_OPEN + '<path d="M12 4.5v10M8.2 11 12 14.8l3.8-3.8M5 19.5h14"/></svg>',
+  users: SVG_OPEN + '<circle cx="9" cy="8.6" r="3"/><path d="M3.6 19.4c.6-3.1 2.7-4.9 5.4-4.9s4.8 1.8 5.4 4.9"/><circle cx="16.9" cy="9.6" r="2.3"/><path d="M16.7 14.7c2 .3 3.5 1.8 3.9 4.2"/></svg>', close: SVG_OPEN + '<path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/></svg>',
+  lock: SVG_OPEN + '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></svg>', chevron: SVG_OPEN + '<path d="M6.5 9.5 12 15l5.5-5.5"/></svg>',
+  warn: SVG_OPEN + '<path d="M12 3.5 22 20H2z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></svg>', sortName: SVG_OPEN + '<path d="M7.5 4.5v15M7.5 19.5l-3-3M7.5 19.5l3-3"/><path d="M13 6.5h6.5M13 11.5h4.5M13 16.5h2.5"/></svg>',
+  medal: (color, n) => '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="5"/><path d="M8.6 10.2 6 3.5h3.8L12 7.6l2.2-4.1H18l-2.6 6.7"/><text x="12" y="17" text-anchor="middle" font-size="7" fill="' + color + '" stroke="none">' + n + '</text></svg>', search: SVG_OPEN + '<circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.5 15.5 20 20"/></svg>',
 };
 
 const PIN_KEY = 'ba_pinned';
@@ -8206,9 +8206,9 @@ function renderSidebar() {
 function toggleSidebar(force) {
   const open = typeof force === 'boolean' ? force : !sidePanel.classList.contains('open');
   sidePanel.classList.toggle('open', open);
-  const icoSt = document.getElementById('icoStudents');
-  if (icoSt) icoSt.style.setProperty('--ico',
-    `url("${assetUrl('assets/ui/' + (open ? 'icon_close.png' : 'icon_menu.png'))}")`);
+  btnStudents.classList.toggle('is-open', open);
+  // 圖示切換由 CSS 做（#btnStudents.is-open 顯示 .ico-close、隱藏 .ico-menu）
+  // （原本的 --ico PNG mask 已移除）
   if (open) renderSidebar();
   // 焦點衛生（同設定面板）：關閉時收回焦點，避免 Space/Enter 觸發隱藏按鈕重開
   if (!open) {
@@ -16214,9 +16214,9 @@ function mountWaterLayer(dataKey, lobbyKey, gen) {
       wo31Compensate();   // T05 ①：掛載當下立即套一次 M⁻¹（addSlotObject 內已跑過 updateSlotObject ⇒ 必須在其後補償）
       wo31FollowTick();   // §B：掛載當下也立即套一次跟隨（避免首幀水層閃在靜態位置）
       log(`[wo32] ${lobbyKey}: 水層 queue 分層掛載 waterQueue=${waterQueue} 邊界 slot[${b.index}] ${b.slotName} → ${b.nextName ?? '(末尾)'}`
-        + (b.contiguous ? '' : ` ⚠頁序不連續（S* 後已知 pq<waterQ ×${b.violAfter}，fallback 規則仍綁 S*）`)
-        + (b.unknown ? ` ⚠unknown 頁 ×${b.unknown}（-1/缺表＝不參與比大小）` : '')
-        + (b.drawOrderTL ? ' ⚠有 DrawOrderTimeline（不重綁；邊界 slot 離開 drawOrder 時 updateSlotObject 自動隱藏）' : ''));
+        + (b.contiguous ? '' : ` 注意：頁序不連續（S* 後已知 pq<waterQ ×${b.violAfter}，fallback 規則仍綁 S*）`)
+        + (b.unknown ? ` 注意：unknown 頁 ×${b.unknown}（-1/缺表＝不參與比大小）` : '')
+        + (b.drawOrderTL ? ' 注意：有 DrawOrderTimeline（不重綁；邊界 slot 離開 drawOrder 時 updateSlotObject 自動隱藏）' : ''));
     } else {
       wo31Mode = 'plainChild';
       waterFollowRef = null;   // plainChild 無跟隨；ref 不留殘值（下次 slotObject 掛載重捕捉）

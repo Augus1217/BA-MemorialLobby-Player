@@ -78,6 +78,12 @@ app.whenReady().then(async () => {
     if (ok) { ready = true; break; }
   }
   console.log('[ui20] 就緒=' + ready);
+  // 等 intro 白閃結束（#whiteflash opacity→0）；FHD 較慢時 01_hud 會拍到全白
+  for (let i = 0; i < 40; i++) {
+    const op = await js(`parseFloat(getComputedStyle(document.getElementById('whiteflash')).opacity) || 0`);
+    if (op < 0.02) break;
+    await sleep(500);
+  }
   await sleep(IDLE_S * 1000);
 
   // 結構斷言（2.0 的骨架）
@@ -228,6 +234,33 @@ app.whenReady().then(async () => {
   await js(`document.getElementById('setCloseX')?.click()`);
   await sleep(300);
 
+  // UI 2.1 精緻化斷言（2026-12-18）：全部圖示 inline SVG、字級已放大（使用者回饋）
+  const polish = await js(`(() => {
+    const cs = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : ''; };
+    const hasSvg = (sel) => !!document.querySelector(sel + ' svg');
+    const svgIds = ['#icoInfo','#icoSkip','#icoStudents','#btnCtlBgm .ico','#btnCtlFull .ico','#btnCtlFocus .ico',
+      '#btnCtlExport .ico','#btnCtlSettings .ico','#btnCtlRank .ico','#btnCtlPost .ico',
+      '#sbClose','#infoClose','#setCloseX','#sbSort','#recStop'];
+    const noGlyph = ['sbSort','infoClose','sbClose','setCloseX','recStop'].every((id) => {
+      const el = document.getElementById(id); return el && el.textContent.trim() === '';
+    });
+    return {
+      svgs: svgIds.every(hasSvg), noGlyph,
+      navFont: parseFloat(cs('#hudNav .ctl-btn .tt', 'fontSize')) || 0,
+      titleCap: parseFloat(cs('#titleCap', 'fontSize')) || 0,
+      sbItem: parseFloat(cs('#sbList .sb-item .name', 'fontSize')) || 0,
+      setLbl: parseFloat(cs('#settingsPanel .panel-row .lbl', 'fontSize')) || 0,
+      setTab: parseFloat(cs('#settingsPanel .set-tabs button', 'fontSize')) || 0,
+      setHead: parseFloat(cs('#settingsPanel .set-head', 'fontSize')) || 0,
+      infoLine: parseFloat(cs('#infoLines .line', 'fontSize')) || 0,
+      expLbl: parseFloat(cs('#exportPanel .panel-row .lbl', 'fontSize')) || 0,
+      dlgTitle: parseFloat(cs('#appConfirmTitle', 'fontSize')) || 0,
+    };
+  })()`);
+  const polishOk = polish.svgs && polish.noGlyph && polish.navFont >= 14 && polish.titleCap >= 12
+    && polish.sbItem >= 17 && polish.setLbl >= 16 && polish.setTab >= 18 && polish.setHead >= 21
+    && polish.infoLine >= 15.5 && polish.expLbl >= 15.5 && polish.dlgTitle >= 22;
+  console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

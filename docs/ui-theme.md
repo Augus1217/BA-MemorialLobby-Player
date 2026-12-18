@@ -235,3 +235,53 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
 
 - 確認鈕 `確定` → **`確認`**（遊戲 通知／歡迎獎勵 彈窗的按鈕）；語音 `日文／韓文` → **`日語／韓語`**
   （遊戲 選項→語言→變更語音：韓語／日語）；`學生列表` → **`學生清單`**（遊戲學生畫面標題）。
+
+
+## UI 2.1 精緻化（2026-12-18 晚）
+
+使用者回饋：「有些圖示（SVG、Emoji）不太好看，畫好看一點，並全部換成 SVG」、
+「很多字都太小了，你早上玩 BA 的時候，應該沒看到有這麼多小字吧？」
+
+### 1. 全部圖示改 inline SVG（同一套 24×24 線性圖示）
+- HUD 頂部 `#icoInfo` / `#icoSkip`：原本是遊戲 PNG sprite 的 CSS mask（`--ico`），
+  改 inline SVG（info 圓圈 i、skip 雙箭頭）；`applyUiThemeTextures` 不再載入
+  `icon_info.png` / `icon_skip.png` / `icon_menu.png`。
+- 底列 8 項：學生（2×2 圓角格；開側欄時 JS 切 `#btnStudents.is-open` → 換成 X）、
+  音樂、全螢幕（fs-in/fs-out）、專注模式、匯出影片（攝影機＋播放三角）、設定（齒輪）、
+  人氣排行（獎盃）、濾鏡效果（對比半圓）。
+- 關閉／排序／停止：`#infoClose`、`#sbClose`、`#setCloseX` 的文字 `×`、`#sbSort` 的 `A↓`、
+  `#recStop` 的 `■` 全部換 SVG；`#sbSort` 改 `ICO.sortName`／人氣排序 `ICO.flame`。
+- 側欄搜尋框加放大鏡 SVG（`.sb-searchbox`）。
+- 管理空間：`spaceDel` `✕`→`ICO.close`、`spaceDl` `⤓`→`ICO.download`、`sg-arrow` `▾`→
+  `ICO.chevron`、`setAssetsStatus` 的 `✓/⏸/⤓`→`ICO.check/pause/download`；`verifyOk`
+  i18n 去掉 `✓`；排序選項文字「大小↓」→「檔案大小」等（5 語）。
+- `tray.js` tooltip 的 `⏸`／`🖼` 改純文字「（已暫停）／（桌布模式）」。
+- `ICO` 新增 `check / pause / download / close / chevron / sortName / search`，筆觸統一
+  `stroke-width 1.9`、`round` cap/join；`SVG_PLAY` 改正圓 ring。
+
+### 2. 字級整體放大（遊戲 BA 的閱讀感；正文 16–17、標題 22–30）
+| 區域 | 之前 | 現在 |
+|---|---|---|
+| HUD 名牌 caption／名字 | 11／21 | 13／25 |
+| 底列標籤／圖示 | 12／22 | 15／26（min-width 94px） |
+| 側欄標題／搜尋／列 | 19／14／15 | 23／16／18（頭像 44px） |
+| 設定面板本體／分頁／區段標題 | 15／17／19(21) | 17／19／22 |
+| 設定標籤／輸入／勾選 | 14 | 17／16／17（checkbox 26px） |
+| 設定說明（inline） | 14／13 | 16／15 |
+| 管理空間 summary／列／鍵 | 14／14／13 | 17／16／16 |
+| 匯出面板標題／標籤 | 23／14 | 27／16（標題黃底線 opacity 1） |
+| 角色介紹 名字／meta／intro／台詞 | 18／14／14／14 | 23／16／16／16（play 30px） |
+| 確認框 標題／訊息 | 20／15 | 24／17 |
+| toast／rotate／REC／err | 14 | 16 |
+- 設定面板放大至 `min(1180px,95vw) × min(800px,92dvh)`、左欄 216px、標題帶 76px。
+- 排行榜列 `align-content: start`（之前 flex:1 把 grid 列拉成超高空白）；列高緊湊＋底線。
+- 側欄／角色介紹開啟時，寬螢幕（≥1440／≥1500px）底列讓位（`~ #hudBottom` 的 left/right），
+  不再被面板遮住一半。
+- 小螢幕（≤760px）維持單欄、字級略降（底列 11px、圖示 22px、設定 16px）。
+
+### 3. 驗證
+- `tests/ui20_probe_main.js` 新增 `ui21-polish` 斷言：15 個圖示容器都有 `<svg>`、
+  5 個純圖示按鈕 `textContent` 為空、navFont≥14／titleCap≥12／sbItem≥17／setLbl≥16／
+  setTab≥18／setHead≥21／infoLine≥15.5／expLbl≥15.5／dlgTitle≥22 → PASS。
+- 截圖：1600×900（預設）、1920×1080（`_fhd`）、1366×768（`_laptop`）、720×900（`_m`）。
+- `gcl_row_probes_test.mjs` 99/99 PASS（app.js 維持行數中性 27/27）、`npm run lint` OK。
