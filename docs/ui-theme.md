@@ -370,3 +370,14 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
 - **探針**：`ui21-polish` 加 `titleHidden`（`#titleBlock` display none，取代 titleCap 字級門檻）；
   `ui22-fogbar` 加 `maxAlpha`（由 background-image 解析 rgba alpha，門檻 ≤0.88）＋`floatAbove ≥24`。
 - **驗證**：1600 tw/en、1920×1080、720×900 全 PASS；gcl 99/99；lint OK。
+
+## UI 2.4（2026-12-18 晚）：語音切換收進設定，底列只留 8 顆
+
+- 使用者同意（「HUD 好還是側欄好」→ 維持 HUD；「語音那組收進設定」→「好」）。
+- 把 `#hudVoice`（語音 日語／韓語）從 `#hudNav` 移到 `#settingsPanel` → `#setTabMain` 的「語言」section，
+  成為 `.panel-row#setVoiceLangRow`（沿用 `#ctlVoiceSegs`／`#ctlVoiceLbl`，app.js 的
+  `ctlVoiceSegs` 點擊監聽與 `ctlText('voiceLang')` 更新不用改）；`#hudNav` 只剩 8 顆 `.ctl-btn`，
+  `flex:1` 等分整條，不再有右端語音區（更像遊戲大廳底列）。
+- 清掉死掉的 `#hudVoice` CSS（base／2.1b／兩個 mobile 區塊）與 idle 的 `.segs` pointer-events 規則。
+- 探針：`ui22-fogbar` 加 `voiceInSettings`（`#settingsPanel #ctlVoiceSegs` 存在且 `#hudNav` 內沒有）。
+- 驗證：1600 tw/en、1920×1080、720×900 全 PASS；gcl 99/99；lint OK。

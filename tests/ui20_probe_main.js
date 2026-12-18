@@ -297,6 +297,7 @@ app.whenReady().then(async () => {
       cs2.forEach((v) => colors.add(v));
     }
     const ico0 = icoEls[0] ? icoEls[0].getBoundingClientRect() : null;
+    const voiceInSettings = !!document.querySelector('#settingsPanel #ctlVoiceSegs') && !document.querySelector('#hudNav #ctlVoiceSegs');
     const alphas = [...(cs.backgroundImage || '').matchAll(/rgba\\([^)]*?,\\s*([\\d.]+)\\)/g)].map((m) => parseFloat(m[1]));
     return {
       maxAlpha: alphas.length ? Math.max(...alphas) : 1,
@@ -307,10 +308,10 @@ app.whenReady().then(async () => {
       barH: Math.round(nb.height),
       icoH: ico0 ? Math.round(ico0.height) : 0,
       floatAbove: ico0 ? Math.round(nb.top - ico0.top) : 0,
-      floating, multi, total: allSvgs.length, colorCount: colors.size,
+      floating, multi, total: allSvgs.length, colorCount: colors.size, voiceInSettings,
     };
   })()`);
-  const fogOk = fog.bgGrad && fog.maxAlpha <= 0.88
+  const fogOk = fog.bgGrad && fog.maxAlpha <= 0.88 && fog.voiceInSettings
     && fog.widthPct >= (desk ? 93 : 90)
     && fog.multi >= 9 && fog.colorCount >= 20
     && (desk ? (fog.floating >= 7 && fog.floatAbove >= 24 && fog.radius <= 14) : true);

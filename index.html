@@ -1426,7 +1426,7 @@
     #hud.idle #hudTop { opacity: 1; transform: none; }
     #hud.idle { pointer-events: none; }
     #hud.idle #hudBottom { pointer-events: auto; }
-    #hud.idle #hudTop .btn, #hud.idle #hudBottom .ctl-btn, #hud.idle #hudBottom .segs button { pointer-events: auto; }
+    #hud.idle #hudTop .btn, #hud.idle #hudBottom .ctl-btn { pointer-events: auto; }
 
     /* ── 2. 按鈕（圖示鈕）：白底圓鈕＋深藍墨（BA 大廳的圖示鈕語彙） ── */
     .btn {
@@ -1515,16 +1515,6 @@
     #btnStudents .btn-ico { width: 100% !important; height: 100% !important; }
     #icoStudents .ico-menu, #icoStudents .ico-close { width: 100%; height: 100%; align-items: center; justify-content: center; }
     #icoStudents .ico-menu svg, #icoStudents .ico-close svg { width: 100%; height: 100%; }
-    /* 底列右端的語音切換 */
-    #hudVoice {
-      flex: 0 0 auto; align-self: center;
-      display: flex; align-items: center; gap: 6px;
-      padding: 0 4px 0 10px; margin-left: 6px;
-      border-left: 1px solid var(--u20-line);
-    }
-    #hudVoice .lbl { font-size: clamp(11px, .78vw, 15px); color: var(--u20-ink2); font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
-    #hudVoice .segs { gap: 3px; }
-    #hudVoice .segs button { padding: 4px 8px; font-size: clamp(11px, .78vw, 15px); border-radius: 8px; }
 
     /* ── 4. 共用控制項：分段鈕／文字鈕（BA 淺底藍框圓角） ── */
     .segs { display: flex; gap: 4px; }
@@ -1862,8 +1852,6 @@
       #hudNav { padding: 0 2px; }
       .ctl-btn { padding: 0 2px 4px; }
       .ctl-btn .ico { bottom: calc(100% - 3px); }
-      #hudVoice { padding-left: 6px; }
-      #hudVoice .lbl { display: none; }
       #settingsPanel.open { grid-template-columns: 1fr; grid-template-rows: 56px auto 1fr auto; }
       #settingsPanel .set-tabs {
         grid-column: 1; grid-row: 2; flex-direction: row; overflow-x: auto;
@@ -1912,9 +1900,6 @@
     #hudTop .btn { width: 50px; height: 50px; }
 
     /* ── 底部導覽列（2.2 白霧條：條高／圖示／字級由 #hudBottom 的 --navBarH/--navIco/--navFont 控制） ── */
-    #hudVoice { padding: 0 4px 0 12px; gap: 8px; }
-    #hudVoice .lbl { font-size: 15px; }
-    #hudVoice .segs button { padding: 6px 11px; font-size: 15px; border-radius: 10px; }
 
     /* ── 共用控制項 ── */
     .segs button { padding: 8px 15px; font-size: 17px; border-radius: 10px; }
@@ -2051,8 +2036,6 @@
       #hudNav { padding: 0 2px; }
       .ctl-btn { padding: 0 2px 4px; }
       .ctl-btn .ico { bottom: calc(100% - 3px); }
-      #hudVoice { padding-left: 6px; gap: 4px; }
-      #hudVoice .segs button { padding: 4px 7px; font-size: 12px; }
       #settingsPanel { width: 96vw; height: 92dvh; font-size: 17px; }
       #settingsPanel.open { grid-template-columns: 1fr; grid-template-rows: 64px auto 1fr auto; }
       #settingsPanel .u20-head-title { font-size: 26px; }
@@ -2240,13 +2223,6 @@
       <button id="btnCtlSettings" class="ctl-btn" title="設定"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23SetA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient></defs><path d="M27.5 15.4 L27.2 9.5 L36.8 9.5 L36.5 15.4 L40.6 17.1 L44.5 12.7 L51.3 19.5 L46.9 23.4 L48.6 27.5 L54.5 27.2 L54.5 36.8 L48.6 36.5 L46.9 40.6 L51.3 44.5 L44.5 51.3 L40.6 46.9 L36.5 48.6 L36.8 54.5 L27.2 54.5 L27.5 48.6 L23.4 46.9 L19.5 51.3 L12.7 44.5 L17.1 40.6 L15.4 36.5 L9.5 36.8 L9.5 27.2 L15.4 27.5 L17.1 23.4 L12.7 19.5 L19.5 12.7 L23.4 17.1 Z" fill="url(#u23SetA)" stroke="#2f7cc0" stroke-width="2" stroke-linejoin="round"/><path d="M21.5 20.5a19 19 0 0 1 11-6.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".85"/><circle cx="32" cy="32" r="9.2" fill="#eaf7ff" stroke="#2f7cc0" stroke-width="1.6"/><circle cx="32" cy="32" r="4" fill="#43a7ee"/></svg></span><span class="tt" data-ck="settings">設定</span></button>
       <button id="btnCtlRank" class="ctl-btn" title="人氣排行"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23RankA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><linearGradient id="u23RankB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient></defs><path d="M20 8h24v13.5a12 12 0 0 1-24 0z" fill="url(#u23RankA)" stroke="#2f7cc0" stroke-width="2"/><path d="M20 11.5h-6.2a1.8 1.8 0 0 0-1.8 1.8c0 5.4 3.6 9 8 10" fill="none" stroke="#2f7cc0" stroke-width="3.4" stroke-linecap="round"/><path d="M20 11.5h-6.2a1.8 1.8 0 0 0-1.8 1.8c0 5.4 3.6 9 8 10" fill="none" stroke="#8fd8ff" stroke-width="1.3" stroke-linecap="round"/><path d="M44 11.5h6.2a1.8 1.8 0 0 1 1.8 1.8c0 5.4-3.6 9-8 10" fill="none" stroke="#2f7cc0" stroke-width="3.4" stroke-linecap="round"/><path d="M44 11.5h6.2a1.8 1.8 0 0 1 1.8 1.8c0 5.4-3.6 9-8 10" fill="none" stroke="#8fd8ff" stroke-width="1.3" stroke-linecap="round"/><path d="M32 13.6l1.8 3.8 4.2.6-3 2.9.7 4.1-3.7-2-3.7 2 .7-4.1-3-2.9 4.2-.6z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1" stroke-linejoin="round"/><path d="M29.6 33.5h4.8v5.6h-4.8z" fill="#7fd0fb" stroke="#2f7cc0" stroke-width="1.6"/><rect x="21.5" y="39.5" width="21" height="8.6" rx="2.8" fill="url(#u23RankB)" stroke="#2f7cc0" stroke-width="2"/><rect x="26.5" y="49.5" width="11" height="4.2" rx="2.1" fill="#3b86c6"/></svg></span><span class="tt" data-ck="rank">人氣排行</span></button>
       <button id="btnCtlPost" class="ctl-btn" title="濾鏡效果"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23PostA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient></defs><path d="M13 52 37.5 26" stroke="#2f7cc0" stroke-width="6.2" stroke-linecap="round"/><path d="M13 52 37.5 26" stroke="#8fd8ff" stroke-width="3" stroke-linecap="round"/><path d="M14.5 48.5l4.5 4.5" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/><path d="M45 6.5l2.4 5.8 5.8 2.4-5.8 2.4L45 22.9l-2.4-5.8-5.8-2.4 5.8-2.4z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1.1" stroke-linejoin="round"/><path d="M53.5 30l1.5 3.7 3.7 1.5-3.7 1.5-1.5 3.7-1.5-3.7-3.7-1.5 3.7-1.5z" fill="#ffb8d2" stroke="#c56a8e" stroke-width="1" stroke-linejoin="round"/><path d="M27 7.5l1.3 3.2 3.2 1.3-3.2 1.3L27 16.5l-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#b6e9ff" stroke="#4a9fe0" stroke-width="1" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="post">濾鏡效果</span></button>
-      <div class="ctl-row" id="hudVoice">
-        <span class="lbl" id="ctlVoiceLbl">語音</span>
-        <div class="segs" id="ctlVoiceSegs">
-          <button data-v="jp" data-ck="voiceJp">日文</button>
-          <button data-v="kr" data-ck="voiceKr">韓文</button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -2355,6 +2331,13 @@
       <div class="panel-row">
         <span class="lbl" data-i18n="set.uiLang">介面與名稱語言</span>
         <div class="segs" id="setLangSegs"></div>
+      </div>
+      <div class="panel-row" id="setVoiceLangRow">
+        <span class="lbl" id="ctlVoiceLbl">語音</span>
+        <div class="segs" id="ctlVoiceSegs">
+          <button data-v="jp" data-ck="voiceJp">日文</button>
+          <button data-v="kr" data-ck="voiceKr">韓文</button>
+        </div>
       </div>
     </div>
 
