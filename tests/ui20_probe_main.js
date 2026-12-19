@@ -461,12 +461,71 @@ app.whenReady().then(async () => {
   await shot('05i_picker_confirmed');
   const pickerOk = geo && interactOk && confirmOk;
 
-  // 5) 角色介紹面板
+  // 5) 角色介紹面板（UI 2.5d：遊戲「學生介紹」彈窗文法；S05 053/055 實測）
   await js(`document.getElementById('btnInfo')?.click()`);
   await sleep(700);
   await shot('06_info');
-  await js(`document.getElementById('infoClose')?.click()`);
-  await sleep(400);
+  const info = await js(`(() => {
+    const narrow = innerWidth / innerHeight <= 1.2 + 1e-6;
+    const u = narrow ? Math.min(innerWidth * 0.94 / 2078, innerHeight / 1600) : Math.min(innerWidth / 2960, innerHeight / 1600);
+    const q = (s) => document.querySelector(s);
+    const r = (s) => { const el = q(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const frame = r('#infoPanel .sp-frame');
+    const ti = r('#infoPanel .sp-title'), xb = r('#infoClose'), tb = r('#infoPanel .sp-titleband');
+    const icon = r('#infoIcon'), right = r('#infoPanel .info-right');
+    const rows = [...document.querySelectorAll('#infoPanel .info-meta .row')];
+    const bands = [...document.querySelectorAll('#infoPanel .info-band')];
+    const lines = [...document.querySelectorAll('#infoPanel #infoLines .line')];
+    const play = q('#infoPanel #infoLines .line .play');
+    const fs = (s) => { const el = q(s); return el ? parseFloat(getComputedStyle(el).fontSize) / u : 0; };
+    const cs = (s, p) => { const el = q(s); return el ? getComputedStyle(el)[p] : ''; };
+    const body = q('#infoBody');
+    return {
+      open: document.getElementById('infoPanel')?.classList.contains('open'),
+      w: frame ? frame.w / u : 0, h: frame ? frame.h / u : 0,
+      centeredX: frame ? Math.abs(frame.x + frame.w / 2 - innerWidth / 2) < 1.5 : false,
+      centeredY: frame ? Math.abs(frame.y + frame.h / 2 - innerHeight / 2) < 1.5 : false,
+      title: q('#infoPanel .sp-title')?.textContent?.trim(), titleFs: fs('#infoPanel .sp-title'),
+      titleY: (ti && frame) ? (ti.y + ti.h / 2 - frame.y) / u : 0, bandH: tb ? tb.h / u : 0,
+      xR: (xb && frame) ? (frame.x + frame.w - xb.x - xb.w / 2) / u : 0, xY: (xb && frame) ? (xb.y + xb.h / 2 - frame.y) / u : 0,
+      iconW: icon ? icon.w / u : 0, iconH: icon ? icon.h / u : 0,
+      nameFs: fs('#infoName'), name: document.getElementById('infoName')?.textContent || '',
+      bandN: bands.length, bandH2: bands.length ? bands[0].getBoundingClientRect().height / u : 0, bandBg: cs('#infoPanel .info-band', 'backgroundColor'),
+      rightW: right ? right.w / u : 0, rightBg: cs('#infoPanel .info-right', 'backgroundColor'),
+      metaN: rows.length, rowH: rows.length ? rows[0].getBoundingClientRect().height / u : 0,
+      lineN: lines.length, lineH: lines.length ? lines[0].getBoundingClientRect().height / u : 0,
+      lineBar: lines.length ? getComputedStyle(lines[0], '::before').width : '', playW: play ? play.getBoundingClientRect().width / u : 0,
+      scrollable: !!body && body.scrollHeight > body.clientHeight + 2,
+      hudRight: document.getElementById('hudBottom') ? getComputedStyle(document.getElementById('hudBottom')).right : '',
+      bg: !!q('#infoPanel .sp-bg'), deco: !!q('#infoPanel .sp-deco.top') && !!q('#infoPanel .sp-deco.bottom'),
+    };
+  })()`);
+  const nearI = (a, b, tol) => Math.abs(a - b) <= tol;
+  const infoOk = info.open && nearI(info.w, 2078, 2) && nearI(info.h, 1450, 2) && info.centeredX && info.centeredY
+    && info.title === '學生介紹' && nearI(info.titleFs, 70, 1) && nearI(info.titleY, 63, 1) && nearI(info.bandH, 130, 1)
+    && nearI(info.xR, 39.5, 2) && nearI(info.xY, 64.8, 1)
+    && nearI(info.iconW, 262, 2) && nearI(info.iconH, 293, 2) && nearI(info.nameFs, 86, 1) && !!info.name
+    && info.bandN === 2 && nearI(info.bandH2, 71, 1) && info.bandBg === 'rgb(45, 76, 114)'
+    && nearI(info.rightW, 795, 2) && info.rightBg === 'rgb(248, 252, 255)'
+    && info.metaN >= 4 && nearI(info.rowH, 91, 1)
+    && info.lineN >= 1 && info.lineH >= 100 - 1 && nearI(info.playW, 90, 2) && info.scrollable
+    && info.hudRight === '0px' && info.bg && info.deco;
+  console.log('[ui20] ui25d-info=' + JSON.stringify(info) + ' → ' + (infoOk ? 'PASS' : 'FAIL'));
+  // 互動：✕ 關、再開、點遮罩關、Esc 關（Esc 行為沿用原 toggleInfoPanel）
+  const infoIx = await js(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const open = () => document.getElementById('infoPanel')?.classList.contains('open');
+    const out = {};
+    document.getElementById('infoClose')?.click(); await sleep(250); out.xClose = !open();
+    document.getElementById('btnInfo')?.click(); await sleep(350); out.reopen = open();
+    document.getElementById('infoPanel').click(); await sleep(250); out.backdropClose = !open();
+    document.getElementById('btnInfo')?.click(); await sleep(350);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(250); out.escClose = !open();
+    return out;
+  })()`);
+  const infoIxOk = infoIx.xClose && infoIx.reopen && infoIx.backdropClose && infoIx.escClose;
+  console.log('[ui20] ui25d-info-ix=' + JSON.stringify(infoIx) + ' → ' + (infoIxOk ? 'PASS' : 'FAIL'));
+  await sleep(200);
 
   // 6) 確認對話框（設定→管理空間→刪全部大廳包：只開框、按取消，不刪）
   await js(`document.getElementById('btnCtlSettings')?.click()`);
@@ -528,7 +587,7 @@ app.whenReady().then(async () => {
   if (W === 1920 && H === 1040) {
     const r = spawnSync('python3', ['-I', path.join(__dirname, 'ui25_pixel_check.py'),
       '--picker', path.join(OUT, '05_sidebar' + OUT_TAG + '.png'), '--notify', path.join(OUT, '07b_notify' + OUT_TAG + '.png'),
-      '--export', path.join(OUT, '04_export' + OUT_TAG + '.png')], { encoding: 'utf8' });
+      '--export', path.join(OUT, '04_export' + OUT_TAG + '.png'), '--info', path.join(OUT, '06_info' + OUT_TAG + '.png')], { encoding: 'utf8' });
     const outLines = (r.stdout || '').trim().split('\n').filter(Boolean);
     outLines.forEach((l) => console.log(l));
     if (r.status === 3 || r.error) console.log('[ui20] ui25-pixel=SKIP（' + ((r.error && r.error.message) || outLines.slice(-1)[0]) + '）');
@@ -568,7 +627,7 @@ app.whenReady().then(async () => {
   const polishOk = polish.svgs && polish.noGlyph && polish.titleHidden
     && polish.navFont >= (desk ? 16 : 11)
     && polish.sbItem >= (desk ? 17 : 11) && polish.setLbl >= 16      // 卡名字級照遊戲單位縮放：1920 寬 23px、1600 寬 19px、窄窗下限 11px && polish.setTab >= (desk ? 20 : 16)
-    && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= 15.5 && polish.expLbl >= (desk ? 22 : 12) && polish.dlgTitle >= (desk ? 22 : 16)
+    && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= (desk ? 22 : 12) && polish.expLbl >= (desk ? 22 : 12) && polish.dlgTitle >= (desk ? 22 : 16)
     && /^url\(/.test(polish.selBg || '');
   console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
 
@@ -619,5 +678,5 @@ app.whenReady().then(async () => {
     && (desk ? (fog.floating >= 7 && fog.floatAbove >= 24 && fog.radius <= 14) : true);
   console.log('[ui20] ui22-fogbar=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && pixelOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && pixelOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

@@ -11453,6 +11453,7 @@ async function init() {
   // ---- 角色介紹面板（ⓘ）----
   btnInfo?.addEventListener('click', () => toggleInfoPanel());
   infoClose?.addEventListener('click', () => toggleInfoPanel(false));
+  infoPanel?.addEventListener('click', (e) => { if (e.target === infoPanel) toggleInfoPanel(false); });   // UI 2.5d：點背景遮罩＝關（GAME_UI_SPEC §3.3）
   document.getElementById('skipYes')?.addEventListener('click', () => { closeSkipConfirm(); memoryLobbySkip(); });
   document.getElementById('skipNo')?.addEventListener('click', closeSkipConfirm);
   // 應用內確認框按鈕＋Esc（原生 confirm 沒得選，這兩條是等價鍵盤操作）

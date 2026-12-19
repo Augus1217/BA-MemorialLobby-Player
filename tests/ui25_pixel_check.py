@@ -5,7 +5,7 @@
 # 期望值全部來自遊戲實玩截圖的實測（GAME_UI_SPEC.md §4、§7.1，1920×1040），寫死在這裡當常數，
 # 所以這支不需要任何遊戲素材即可重跑。
 #
-# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png>
+# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png> --info <06_info.png>
 #       （只在 1920×1040 成立；其他尺寸印 SKIP、exit 0）
 # exit：0 全過／1 有 FAIL／3 少 Pillow 或讀不到檔
 # 只讀截圖像素，不寫檔、不上傳。
@@ -61,6 +61,21 @@ EXPORT = [   # 匯出面板（UI 2.5c）；期望值＝遊戲「選項」視窗 
 ]
 
 
+INFO = [   # 角色資訊面板（UI 2.5d）；期望值＝遊戲「學生介紹」彈窗 S05 053 實測（1920×1040，1 單位＝0.64865px）
+    ('band_rgb', 'rgb', (1200, 80), (247, 250, 251), 3),      # 標題帶 #f7fafb（學生介紹實測）
+    ('body_rgb', 'rgb', (1500, 560), (247, 247, 246), 3),     # 本體 #f7f7f6
+    ('card_rgb', 'rgb', (1300, 300), (248, 252, 255), 3),     # 右白卡 #f8fcff（學生介紹右卡實測）
+    ('band_blue', 'rgb', (600, 400), (45, 76, 114), 5),       # 基本情報藍帶 #2d4c72
+    ('line_rgb', 'rgb', (700, 820), (255, 255, 255), 3),      # 台詞列白底
+    ('line_bar', 'rgb', (318, 830), (92, 210, 255), 10),      # 台詞列左藍條 #5cd3ff
+    ('title_ink', 'bbox', (820, 60, 1120, 125), (873, 92.5, 174, 43), 6),
+    ('yellow_line', 'bbox_top', (800, 115, 1120, 145), (864, 127, 191, 6), (6, 4, 8, 3)),
+    ('close_ink', 'bbox', (1560, 55, 1640, 125), (1588, 92.5, 39, 39), 4),
+    ('deco_br', 'blue_min', (1620, 700), 10, None),
+    ('deco_plain', 'blue_max', (1620, 300), 6, None),
+]
+
+
 def main():
     try:
         from PIL import Image
@@ -72,7 +87,7 @@ def main():
     def opt(name):
         i = args.index(name) if name in args else -1
         return args[i + 1] if i >= 0 and i + 1 < len(args) else None
-    jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify'), (opt('--export'), EXPORT, 'export')]
+    jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify'), (opt('--export'), EXPORT, 'export'), (opt('--info'), INFO, 'info')]
     jobs = [j for j in jobs if j[0]]
     if not jobs:
         print('[ui25px] SKIP：沒有給截圖')

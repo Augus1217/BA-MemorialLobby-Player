@@ -163,7 +163,7 @@
     "hud.caption": "紀念大廳",
     "nav.students": "學生",
     "info.close": "關閉",
-    "info.introTitle": "簡介",
+    "info.introTitle": "基本情報",
     "info.linesTitle": "紀念大廳台詞",
     "info.birthday": "生日",
     "info.age": "年齡",
@@ -272,7 +272,8 @@
     "dlg.notify": "通知",
     "set.audio": "音訊",
     "exp.bgmDesc": "目前大廳的背景音樂",
-    "exp.voiceCard": "語音"
+    "exp.voiceCard": "語音",
+    "info.title": "學生介紹"
   },
   "zh-CN": {
     "boot.checking": "检查更新中……",
@@ -438,7 +439,7 @@
     "hud.caption": "纪念大厅",
     "nav.students": "学生",
     "info.close": "关闭",
-    "info.introTitle": "简介",
+    "info.introTitle": "基本情报",
     "info.linesTitle": "纪念大厅台词",
     "info.birthday": "生日",
     "info.age": "年龄",
@@ -547,7 +548,8 @@
     "dlg.notify": "通知",
     "set.audio": "音频",
     "exp.bgmDesc": "当前大厅的背景音乐",
-    "exp.voiceCard": "语音"
+    "exp.voiceCard": "语音",
+    "info.title": "学生介绍"
   },
   "ja": {
     "boot.checking": "確認中です……",
@@ -713,7 +715,7 @@
     "hud.caption": "メモリアルロビー",
     "nav.students": "生徒",
     "info.close": "閉じる",
-    "info.introTitle": "プロフィール",
+    "info.introTitle": "基本情報",
     "info.linesTitle": "メモリアルロビー台詞",
     "info.birthday": "誕生日",
     "info.age": "年齢",
@@ -822,7 +824,8 @@
     "dlg.notify": "お知らせ",
     "set.audio": "オーディオ",
     "exp.bgmDesc": "現在のホールのBGM",
-    "exp.voiceCard": "ボイス"
+    "exp.voiceCard": "ボイス",
+    "info.title": "生徒紹介"
   },
   "en": {
     "boot.checking": "Checking for updates...",
@@ -988,7 +991,7 @@
     "hud.caption": "Memorial Lobby",
     "nav.students": "Students",
     "info.close": "Close",
-    "info.introTitle": "Profile",
+    "info.introTitle": "Basic info",
     "info.linesTitle": "Memorial Lobby Lines",
     "info.birthday": "Birthday",
     "info.age": "Age",
@@ -1097,7 +1100,8 @@
     "dlg.notify": "Notice",
     "set.audio": "Audio",
     "exp.bgmDesc": "Current lobby's background music",
-    "exp.voiceCard": "Voice"
+    "exp.voiceCard": "Voice",
+    "info.title": "Student profile"
   },
   "ko": {
     "boot.checking": "업데이트 확인 중...",
@@ -1263,7 +1267,7 @@
     "hud.caption": "기념 로비",
     "nav.students": "학생",
     "info.close": "닫기",
-    "info.introTitle": "프로필",
+    "info.introTitle": "기본 정보",
     "info.linesTitle": "메모리얼 로비 대사",
     "info.birthday": "생일",
     "info.age": "나이",
@@ -1372,6 +1376,7 @@
     "dlg.notify": "안내",
     "set.audio": "오디오",
     "exp.bgmDesc": "현재 홀의 배경 음악",
-    "exp.voiceCard": "보이스"
+    "exp.voiceCard": "보이스",
+    "info.title": "학생 소개"
   }
 }
