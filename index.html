@@ -2613,7 +2613,10 @@
     #exportPanel #expFpsN { width: calc(200 * var(--gu)); flex: none; }
     #exportPanel #expTalkSel { width: calc(900 * var(--gu)); }
     #exportPanel .exp-x { font-size: max(12px, calc(44 * var(--gu))); font-weight: 700; color: #456589; margin: 0 calc(24 * var(--gu)); }
-    /* 幀率滑桿：軌 12u #ccd3d6、兩端圓 49u、藍拇指 40u（radio_on 貼圖） */
+    /* 幀率滑桿：軌 12u #ccd3d6、兩端圓 54u、藍拇指＝radio_on 60u（藍點 41u＝26px）
+       2026-12-20 修（遊戲 025_017_tab_volume_png.png 實測）：Blink 把 -webkit-slider-thumb 貼齊 runnable-track 頂端
+       → 原本 40u thumb 中心比軌道高 7u（4.5px）；改 thumb 60u（藍點 26px，原 18px）＋margin-top -3u 置中（(54−60)/2）；
+       兩端圓 49u→54u（遊戲端蓋 35px）。 */
     :is(#exportPanel, #volPanel, #postPanel) .exp-slider { position: relative; flex: 1 1 auto; min-width: 0; height: calc(54 * var(--gu)); display: flex; align-items: center; margin-right: calc(40 * var(--gu)); }
     :is(#exportPanel, #volPanel, #postPanel) .exp-slider::before {
       content: ''; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
@@ -2622,8 +2625,8 @@
     :is(#exportPanel, #volPanel, #postPanel) .exp-slider::after {
       content: ''; position: absolute; inset: 0; pointer-events: none;
       background:
-        radial-gradient(circle calc(24.5 * var(--gu)) at calc(24.5 * var(--gu)) 50%, #ccd3d6 98%, transparent 100%),
-        radial-gradient(circle calc(24.5 * var(--gu)) at calc(100% - 24.5 * var(--gu)) 50%, #ccd3d6 98%, transparent 100%);
+        radial-gradient(circle calc(27 * var(--gu)) at calc(27 * var(--gu)) 50%, #ccd3d6 98%, transparent 100%),
+        radial-gradient(circle calc(27 * var(--gu)) at calc(100% - 27 * var(--gu)) 50%, #ccd3d6 98%, transparent 100%);
     }
     :is(#exportPanel, #volPanel, #postPanel) .exp-slider input[type="range"] {
       position: relative; z-index: 1; flex: 1 1 auto; width: 100%; height: calc(54 * var(--gu));
@@ -2632,7 +2635,7 @@
     }
     :is(#exportPanel, #volPanel, #postPanel) .exp-slider input[type="range"]::-webkit-slider-runnable-track { height: calc(54 * var(--gu)); background: transparent; }
     :is(#exportPanel, #volPanel, #postPanel) .exp-slider input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none; width: calc(40 * var(--gu)); height: calc(40 * var(--gu)); border-radius: 50%;
+      -webkit-appearance: none; width: calc(60 * var(--gu)); height: calc(60 * var(--gu)); margin-top: calc(-3 * var(--gu)); border-radius: 50%;
       background: var(--ba-tex-radioon) center / 100% 100% no-repeat; border: 0; box-shadow: none; cursor: pointer;
     }
     /* 勾選框（語音／對話框）：遊戲音量列方形框（100u、邊 3u #abacac）＋選中 icon_check */

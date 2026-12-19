@@ -58,6 +58,9 @@ EXPORT = [   # 匯出面板（UI 2.5c）；期望值＝遊戲「選項」視窗 
     ('close_ink', 'bbox', (1540, 50, 1630, 120), (1566, 82.5, 39, 39), 4),  # ✕（遊戲 (1568,180,39,39)）
     ('deco_br', 'blue_min', (1600, 900), 10, None),           # 右下幾何裝飾
     ('deco_plain', 'blue_max', (500, 845), 6, None),          # 兩鈕之間不該有裝飾
+    ('fps_thumb_dy', 'slider_dy', (860, 515, 940, 575), 0, 1.5),    # FPS 藍點中心 vs 軌道中心 y 差（2026-12-20 修：原本 −4.5px 偏上）
+    ('fps_thumb_wh', 'blue_wh', (860, 515, 940, 575), (26, 26), 4), # 藍點 40u（radio_on 60u 的 41/60；原本 18px）
+    ('fps_cap_h', 'cap_h', (1350, 510, 1415, 580), 35, 3),          # 右端蓋 54u＝35px（原本 49u＝31px）
 ]
 
 
@@ -214,6 +217,29 @@ def main():
                 got = max(cnt, key=cnt.get) if cnt else None
             elif kind == 'ink_min':
                 got = sum(1 for yy in range(box[1], box[3]) for xx in range(box[0], box[2]) if max(px[xx, yy]) > 24)
+            elif kind == 'slider_dy':      # 滑桿 thumb 中心 y − 軌道中心 y（負＝偏上；軌道取 thumb 左側 box[0]-80..-20 的灰列）
+                bxs = []; bys = []
+                for yy in range(box[1], box[3]):
+                    for xx in range(box[0], box[2]):
+                        q = px[xx, yy]
+                        if q[2] - q[0] > 50 and q[2] > 180: bxs.append(xx); bys.append(yy)
+                ty = [yy for yy in range(box[1], box[3])
+                      if sum(1 for xx in range(box[0] - 80, box[0] - 20)
+                             if abs(px[xx, yy][0] - 204) <= 12 and abs(px[xx, yy][1] - 211) <= 12 and abs(px[xx, yy][2] - 214) <= 12) >= 20]
+                got = round((min(bys) + max(bys)) / 2 - (min(ty) + max(ty)) / 2, 1) if bxs and ty else None
+            elif kind == 'blue_wh':        # 藍色（thumb）bbox 寬高
+                bxs = []; bys = []
+                for yy in range(box[1], box[3]):
+                    for xx in range(box[0], box[2]):
+                        q = px[xx, yy]
+                        if q[2] - q[0] > 50 and q[2] > 180: bxs.append(xx); bys.append(yy)
+                got = (max(bxs) - min(bxs) + 1, max(bys) - min(bys) + 1) if bxs else None
+            elif kind == 'cap_h':          # 端蓋直徑：區域內最長灰色垂直行程
+                got = 0
+                for xx in range(box[0], box[2]):
+                    ys_ = [yy for yy in range(box[1], box[3])
+                           if abs(px[xx, yy][0] - 205) <= 14 and abs(px[xx, yy][1] - 212) <= 14 and abs(px[xx, yy][2] - 216) <= 14]
+                    if ys_: got = max(got, max(ys_) - min(ys_) + 1)
             elif kind == 'span':
                 pred = blue if name == 'funnel_block' else cancel
                 xs = [x for x in range(box[0], box[2]) if pred(px[x, box[1]])]

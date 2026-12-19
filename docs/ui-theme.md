@@ -691,3 +691,18 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   `tests/ui25_pixel_check.py` 新增 `--nl` 11 項（card_edges／card_border／card_top/mid/bot_rgb／tip_label／tip_fill／tip_stroke／now_white／now_stroke／icon_ink）。
 - 驗證：1920×1040 exit=0（105 條 PASS、0 FAIL；像素層 80/80＝69＋11）、720×900 exit=0（24 條 PASS、0 FAIL；像素 SKIP）、
   console 零錯誤、Electron 歸零；gcl 99/99（重錨後 ±3 直接命中）；i18n／parity／lint／vite build OK；已親眼看 1920 與 720 的 `11_nowloading` 截圖。
+
+## UI 2.5o（2026-12-20）：滑桿藍點置中與尺寸修正（`.exp-slider` 共用：匯出幀率／音量／濾鏡）
+
+- **使用者回報**：「FPS 的藍點怪怪的，偏上面。遊戲真的這樣設計嗎？」→ 否。對遊戲音量分頁 `025_017_tab_volume_png.png` 像素重測：
+  thumb 藍點直徑 26px＝40u、**中心與軌道中心一致**（BGM 列 y 454.5 vs 454.5）、100% 時藍點中心對齊右端蓋中心（x 1254.5 vs 1253）；
+  端蓋直徑 35px＝54u。Player 舊版（1920×1040 實測）：thumb 中心 y 539.5 vs 軌道 544 → **高 4.5px＝7u**；藍點只有 18px；端蓋 31px（49u）。
+- **根因**：① Blink 把 `-webkit-slider-thumb` 貼齊 runnable-track 頂端（track 54u、thumb 40u → 高 (54−40)/2＝7u）；
+  ② thumb 盒誤設 40u（`radio_on.png` 的藍圓只佔 sprite 41/60 → 藍點 27u＝18px；遊戲是整個 60u sprite → 藍點 41u＝26px）；
+  ③ 端蓋半徑 24.5u（49u）比遊戲小 5u。
+- **修**：`::-webkit-slider-thumb` 改 60u＋`margin-top: calc(-3 * var(--gu))`（(54−60)/2 置中）；`::after` 兩端圓半徑 24.5u→27u。
+  三處彈窗（`#exportPanel`／`#volPanel`／`#postPanel`）共用同一組 `:is(...)` 選擇器，一次修全套。
+- **探針**：`tests/ui25_pixel_check.py` 的 `EXPORT` 新增 3 項（`fps_thumb_dy` 期望 0±1.5、`fps_thumb_wh` (26,26)±4、`fps_cap_h` 35±3；新增 kind `slider_dy`／`blue_wh`／`cap_h`），像素層 80→83 項。
+  修正前實測值：dy −4.5、wh 18×18、cap 31 → 三項皆會 FAIL。
+- 驗證：1920×1040 exit=0（108 條 PASS、0 FAIL；像素層 83/83）、720×900 exit=0（24 條 PASS、0 FAIL；像素 SKIP）、console 零錯誤、Electron 歸零；
+  gcl 99/99 ±3；lint／vite build OK；已親眼看 `04_export` 的 FPS 列與 `09_vol` 的滑桿（藍點置中、100% 時疊在右端蓋上）。
