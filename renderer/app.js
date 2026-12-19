@@ -41,12 +41,12 @@ const sbClose = document.getElementById('sbClose');
 const sbSort = document.getElementById('sbSort');
 let _sbSort = 'name';
 try { _sbSort = localStorage.getItem('ba_sbSort') === 'top' ? 'top' : 'name'; } catch {}
+// UI 2.5：排序按鈕＝遊戲「Lv 下拉」盒（漏斗＋目前排序名稱），點了開「顯示設定」彈窗；排序方向另一顆按鈕即時切換。
+let _sbDir = 'asc';
+try { _sbDir = localStorage.getItem('ba_sbDir') === 'desc' ? 'desc' : 'asc'; } catch {}
 function syncSbSort() {
-  if (!sbSort) return;
-  const top = _sbSort === 'top';
-  if (top) sbSort.innerHTML = ICO.flame;
-  else sbSort.innerHTML = ICO.sortName;
-  sbSort.title = t(top ? 'sidebar.sortTop' : 'sidebar.sortName');
+  const el = document.getElementById('spSortLabel');
+  if (el) el.textContent = t(_sbSort === 'top' ? 'picker.sortTop' : 'picker.sortName');
 }
 function groupBestRank(g) {
   let best = Infinity;
@@ -5754,6 +5754,7 @@ function setUiLanguage(mode) {
   applyDocLang();
   if (currentLobby) renderStudentName(currentLobby);
   if (sidePanel.classList.contains('open')) renderSidebar();
+  if (document.getElementById('spHelpPop')?.classList.contains('open')) renderSpHelp();
   if (infoPanel?.classList.contains('open')) renderInfoPanel();
   syncSettingsLangSegs();
   applyCtlI18n();
@@ -6538,7 +6539,7 @@ function toggleSettingsPanel(force) {
   }
   if (open) {
     exportPanel.classList.remove('open');
-    sidePanel.classList.remove('open');
+    toggleSidebar(false);
     syncSettingsLangSegs();
     syncVoiceLangSegs();
     syncSettingsEffectCks();
@@ -8097,13 +8098,37 @@ function groupHasKrVoice(core) {
   return _krVoiceCores.has(core.toLowerCase());
 }
 
+// ---- 值日生（UI 2.5）：遊戲「選擇值日生」彈窗的狀態 ----
+// 遊戲語意：點卡片＝勾選（不是立刻切換），按「確認」才寫回；取消／✕／返回鍵／點遮罩一律丟棄草稿。
+// ba_duty＝確認過的值日生（陣列，順序＝角標號碼）；ba_dutyRandom＝全部隨機；兩者決定左右緣箭頭在誰之間輪播。
+const DUTY_MAX = 10;                                   // 遊戲說明：「最多可選擇10名值日生」
+const DUTY_KEY = 'ba_duty', DUTY_RAND_KEY = 'ba_dutyRandom';
+function readDuty() {
+  try {
+    const a = JSON.parse(localStorage.getItem(DUTY_KEY) || '[]');
+    return Array.isArray(a) ? a.filter(k => typeof k === 'string') : [];
+  } catch { return []; }
+}
+function writeDuty(list) { try { localStorage.setItem(DUTY_KEY, JSON.stringify(list)); } catch {} }
+function dutyRandomOn() { try { return localStorage.getItem(DUTY_RAND_KEY) === '1'; } catch { return false; } }
+let _spDraft = null;            // 彈窗草稿（Set，插入順序＝角標號碼）；null＝彈窗沒開
+let _spDraftRandom = false;
+let _spSearchOpen = false;
+
 function renderSidebar() {
+  if (!sbList) return;
+  if (_spDraft === null) _spDraft = new Set(readDuty());        // 沒開彈窗時（釘選切換）以已儲存值繪
   const q = sbSearch.value.trim().toLowerCase();
   const showJpOnly = settingsPref('ba_jpOnly', true);
   const pinned = readPins();
+  const random = _spDraftRandom;
+  const keepScroll = sbList.scrollTop;
+  const order = [..._spDraft];
   sbList.innerHTML = '';
   let shown = 0;
 
+  // 卡片＝遊戲 Slot 244×337：頭像去飽和（未選）／選取框 #c9fd14＋號碼角標（已選）／姓名底板 #435266／
+  // 左上變體標籤（原側欄的 variant 文字與同名消歧義 key）／右下釘選（Player 才有的功能，借遊戲職位圖示的位置）
   const renderGroup = (g) => {
     const nameMatch = !q || g.display.toLowerCase().includes(q)
       || (g.rec && SIDEBAR_FIELDS.some(f => g.rec[f] && g.rec[f].toLowerCase().includes(q)));
@@ -8112,39 +8137,64 @@ function renderSidebar() {
       : g.children.filter(c => c.key.toLowerCase().includes(q) || variantText(g, c).toLowerCase().includes(q));
     for (const c of kids) {
       const b = document.createElement('button');
-      b.className = 'sb-item';
+      b.type = 'button';
+      b.className = 'sp-card';
       b.dataset.key = c.key;
+      b.setAttribute('role', 'option');
+      b.title = variantText(g, c);
+      const num = order.indexOf(c.key);
+      if (num >= 0) b.classList.add('sel');
+      if (random) b.classList.add('rand');
+      b.setAttribute('aria-selected', num >= 0 ? 'true' : 'false');
+      const body = document.createElement('span');
+      body.className = 'sp-body';
+      b.appendChild(body);
+      const face = document.createElement('span');
+      face.className = 'sp-face';
       const ico = STUDENT_ICONS[costumeIconKey(c.key) || c.info.core] || STUDENT_ICONS[c.info.core];
       if (ico) {
         const img = document.createElement('img');
-        img.className = 'sb-ico';
         img.src = assetUrl(`assets/students/${ico}`);
         img.alt = '';
-        b.appendChild(img);
+        img.loading = 'lazy';
+        img.draggable = false;
+        face.appendChild(img);
       }
-      const name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = variantText(g, c);
-      b.appendChild(name);
-      if (c.info.labels.length === 0 && (_dupCount[(g.display || '').toLowerCase()] || 0) > 1) {
-        const hint = document.createElement('span');
-        hint.className = 'sb-keyhint';
-        hint.textContent = c.key;
-        hint.title = c.key;
-        b.appendChild(hint);
-      }
+      b.appendChild(face);
+      // 左上標籤：變體（泳裝／新年…）；光桿列撞名時改顯示大廳 key 的前綴（如「Asuna」vs「CH0281」兩個一之瀨明日奈）
+      const tags = c.info.labels.slice();
+      if (c.info.labels.length === 0 && (_dupCount[(g.display || '').toLowerCase()] || 0) > 1) tags.push(c.key.replace(/(?:_home)?(?:_gl)?$/i, ''));
       const rk = statsRankOf(c.key);
-      if (rk && rk.rank <= 10 && _statsTop) {
-        const hot = document.createElement('span');
-        hot.className = 'sb-hot';
-        hot.innerHTML = ICO.flame + '<span>' + rk.rank + '</span>';
-        hot.title = t('sidebar.hotTitle', { days: _statsTop.days, rank: rk.rank, views: rk.views });
-        b.appendChild(hot);
+      const hot = rk && rk.rank <= 10 && _statsTop ? rk : null;
+      if (tags.length || hot) {
+        const tl = document.createElement('span');
+        tl.className = 'sp-topleft';
+        for (const tg of tags) {
+          const tag = document.createElement('span');
+          tag.className = 'sp-tag';
+          tag.textContent = tg;
+          tl.appendChild(tag);
+        }
+        if (hot) {
+          const h = document.createElement('span');
+          h.className = 'sb-hot sp-hot';
+          h.innerHTML = ICO.flame + '<span>' + hot.rank + '</span>';
+          h.title = t('sidebar.hotTitle', { days: _statsTop.days, rank: hot.rank, views: hot.views });
+          tl.appendChild(h);
+        }
+        b.appendChild(tl);
+      }
+      if (num >= 0) {
+        const n = document.createElement('span');
+        n.className = 'sp-num';
+        n.textContent = String(num + 1);
+        b.appendChild(n);
       }
       const isPin = pinned.has(g.core);
       const pin = document.createElement('span');
-      pin.className = 'sb-pin' + (isPin ? ' is-pin' : '');
+      pin.className = 'sp-pin' + (isPin ? ' is-pin' : '');
       pin.title = t('sidebar.pinned');
+      pin.setAttribute('role', 'button');
       pin.innerHTML = isPin ? PIN_SVG_FILLED : PIN_SVG_OUTLINE;
       pin.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -8152,6 +8202,14 @@ function renderSidebar() {
         togglePin(g.core);
       });
       b.appendChild(pin);
+      const plate = document.createElement('span');
+      plate.className = 'sp-plate';
+      const nameLen = [...(g.display || '')].length;
+      const name = document.createElement('span');
+      name.className = nameLen >= 9 ? 's3' : nameLen >= 7 ? 's2' : nameLen >= 5 ? 's1' : '';    // 長名字逐級縮字級，不要省略號
+      name.textContent = g.display;
+      plate.appendChild(name);
+      b.appendChild(plate);
       if (c.key === currentLobby) b.classList.add('cur');
       sbList.appendChild(b);
       shown++;
@@ -8180,17 +8238,18 @@ function renderSidebar() {
     pinnedGroups.sort(cmp);
     restGroups.sort(cmp);
   }
+  if (_sbDir === 'desc') { pinnedGroups.reverse(); restGroups.reverse(); }   // 排序方向鈕：即時切換、不開選單（S02 024/025）
 
   if (pinnedGroups.length) {
     const h = document.createElement('div');
-    h.className = 'sb-group-head pinned-head';
+    h.className = 'sp-grouphead';
     h.textContent = `${t('sidebar.pinned')} (${pinnedGroups.length})`;
     sbList.appendChild(h);
     for (const g of pinnedGroups) renderGroup(g);
   }
   if (pinnedGroups.length && restGroups.length) {
     const h = document.createElement('div');
-    h.className = 'sb-group-head';
+    h.className = 'sp-grouphead';
     h.textContent = t('sidebar.others');
     sbList.appendChild(h);
   }
@@ -8201,11 +8260,66 @@ function renderSidebar() {
     e.textContent = t('sidebar.noMatch');
     sbList.appendChild(e);
   }
+  sbList.scrollTop = keepScroll;          // 點卡片重繪時畫面不能跳回頂部
+  syncDutyUI();
+}
+
+// 工具列與底部按鈕跟著草稿同步：「選擇中 N/10」（隨機時改「隨機選擇中」）、開關 ON/OFF、
+// 搜尋鈕藍底、排序名稱、方向箭頭；沒選人也沒開隨機時「確認」停用（prefab Btn_Disable），
+// 但「把既有值日生清空」允許確認。
+function syncDutyUI() {
+  const wrap = document.getElementById('spCountWrap');
+  if (!wrap) return;
+  const n = _spDraft ? _spDraft.size : 0;
+  wrap.textContent = '';
+  if (_spDraftRandom) {
+    const s = document.createElement('span');
+    s.textContent = t('picker.randomSelecting');
+    wrap.appendChild(s);
+  } else {
+    wrap.appendChild(document.createTextNode(t('picker.selecting') + ' '));
+    const b = document.createElement('b');
+    b.id = 'spCount';
+    b.textContent = `${n}/${DUTY_MAX}`;
+    wrap.appendChild(b);
+  }
+  const rnd = document.getElementById('spRandom');
+  if (rnd) rnd.setAttribute('aria-pressed', String(_spDraftRandom));
+  const sw = document.getElementById('spSw');
+  if (sw) sw.textContent = _spDraftRandom ? 'ON' : 'OFF';
+  const sbtn = document.getElementById('spSearchBtn');
+  if (sbtn) sbtn.setAttribute('aria-pressed', String(_spSearchOpen));
+  if (sbtn) sbtn.classList.toggle('on', _spSearchOpen);
+  sidePanel.classList.toggle('search-open', _spSearchOpen);
+  syncSbSort();
+  const ord = document.getElementById('spOrder');
+  if (ord) {
+    ord.classList.toggle('desc', _sbDir === 'desc');
+    const s = t(_sbDir === 'desc' ? 'picker.orderDesc' : 'picker.orderAsc');
+    ord.title = s;
+    ord.setAttribute('aria-label', s);
+  }
+  const ok = document.getElementById('spOk');
+  if (ok) ok.disabled = !_spDraftRandom && n === 0 && readDuty().length === 0;
 }
 
 function toggleSidebar(force) {
-  const open = typeof force === 'boolean' ? force : !sidePanel.classList.contains('open');
+  const wasOpen = sidePanel.classList.contains('open');
+  const open = typeof force === 'boolean' ? force : !wasOpen;
+  if (open && !wasOpen) {
+    // 開啟＝從已儲存的值日生複製一份草稿；搜尋列收起、文字清空
+    _spDraft = new Set(readDuty());
+    _spDraftRandom = dutyRandomOn();
+    _spSearchOpen = false;
+    sbSearch.value = '';
+    closeSpSubs();
+    if (typeof settingsPanel !== 'undefined' && settingsPanel.classList.contains('open')) toggleSettingsPanel(false);
+    if (typeof exportPanel !== 'undefined' && exportPanel.classList.contains('open')) closeExportPanel();
+    if (typeof infoPanel !== 'undefined' && infoPanel?.classList.contains('open')) toggleInfoPanel(false);
+  }
+  if (!open && wasOpen) { _spDraft = null; closeSpSubs(); }      // 關閉＝丟棄草稿（取消語意）
   sidePanel.classList.toggle('open', open);
+  sidePanel.setAttribute('aria-hidden', String(!open));
   btnStudents.classList.toggle('is-open', open);
   // 圖示切換由 CSS 做（#btnStudents.is-open 顯示 .ico-close、隱藏 .ico-menu）
   // （原本的 --ico PNG mask 已移除）
@@ -8217,6 +8331,135 @@ function toggleSidebar(force) {
       if (ae && ae !== document.body && (sidePanel.contains(ae) || ae === btnStudents)) ae.blur();
     } catch {}
   }
+}
+
+// 只更新卡片的選取狀態（不重建整格：284 張卡重排會讓捲動位置、滑鼠懸停與圖片快取跳動）
+function syncCardSelection() {
+  if (!sbList) return;
+  const order = _spDraft ? [..._spDraft] : [];
+  for (const card of sbList.querySelectorAll('.sp-card')) {
+    const num = order.indexOf(card.dataset.key);
+    card.classList.toggle('sel', num >= 0);
+    card.classList.toggle('rand', _spDraftRandom);
+    card.setAttribute('aria-selected', num >= 0 ? 'true' : 'false');
+    let n = card.querySelector('.sp-num');
+    if (num >= 0) {
+      if (!n) { n = document.createElement('span'); n.className = 'sp-num'; card.appendChild(n); }
+      n.textContent = String(num + 1);
+    } else if (n) n.remove();
+  }
+  syncDutyUI();
+}
+
+// 點卡片：勾選／取消勾選（號碼依選取順序重編）；滿 10 名時不再加入；明確點選＝離開全部隨機
+function spToggleCard(key) {
+  if (_spDraft === null) return;
+  if (_spDraftRandom) _spDraftRandom = false;
+  if (_spDraft.has(key)) _spDraft.delete(key);
+  else if (_spDraft.size >= DUTY_MAX) { showToast(t('picker.maxReached')); return; }
+  else _spDraft.add(key);
+  syncCardSelection();
+}
+
+// 「確認」：草稿寫回。隨機開啟時換一位隨機值日生；有選取且目前大廳不在集合裡時切到第一位
+function spConfirm() {
+  const ok = document.getElementById('spOk');
+  if (!ok || ok.disabled) return;
+  const random = _spDraftRandom;
+  const list = _spDraft ? [..._spDraft].filter(k => ORDER.includes(k)) : [];
+  writeDuty(list);
+  try { localStorage.setItem(DUTY_RAND_KEY, random ? '1' : '0'); } catch {}
+  toggleSidebar(false);
+  syncLobbyArrows();
+  if (exporting || !ORDER.length) return;
+  const all = ORDER.filter(k => !lobbyGroupInfo(k).isDup);
+  let target = null;
+  if (random) {
+    const pool = all.filter(k => k !== currentLobby);
+    if (pool.length) target = pool[Math.floor(Math.random() * pool.length)];
+  } else if (list.length && !list.includes(currentLobby)) {
+    target = list[0];
+  }
+  if (target) fadeIn().then(() => loadLobby(target));
+}
+
+// 左右緣箭頭只在「有 2 位以上值日生」或「全部隨機」時出現
+function syncLobbyArrows() {
+  const el = document.getElementById('lobbyArrows');
+  if (el) el.hidden = !(dutyRandomOn() || readDuty().length >= 2);
+}
+
+// ── 附屬彈窗：「?」說明（多頁輪播）與「顯示設定」（排序／篩選）──
+// 第 1 頁兩句是遊戲說明原文（S02 026_026_help_open_png.png：「可點選學生使其成為出現在大廳的值日生」
+// 「最多可選擇10名值日生」）；其餘頁是 Player 自己的操作說明。
+const SP_HELP_KEYS = [['picker.help1a', 'picker.help1b'], ['picker.help2a'], ['picker.help3a'], ['picker.help4a']];
+let _spHelpPage = 0;
+function renderSpHelp() {
+  const pages = document.getElementById('spHelpPages'), dots = document.getElementById('spHelpDots');
+  if (!pages || !dots) return;
+  const i = Math.min(_spHelpPage, SP_HELP_KEYS.length - 1);
+  pages.textContent = '';
+  dots.textContent = '';
+  const page = document.createElement('div');
+  page.className = 'sp-helppage';
+  for (const k of SP_HELP_KEYS[i]) {
+    const p = document.createElement('p');
+    p.textContent = t(k);
+    page.appendChild(p);
+  }
+  pages.appendChild(page);
+  for (let j = 0; j < SP_HELP_KEYS.length; j++) {
+    const d = document.createElement('i');
+    if (j === i) d.className = 'on';
+    dots.appendChild(d);
+  }
+  const prev = document.getElementById('spHelpPrev'), next = document.getElementById('spHelpNext');
+  if (prev) prev.disabled = i === 0;
+  if (next) next.disabled = i === SP_HELP_KEYS.length - 1;
+}
+function setSpSub(id, open) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.toggle('open', open);
+  el.setAttribute('aria-hidden', String(!open));
+}
+function closeSpSubs() { setSpSub('spHelpPop', false); setSpSub('spFilterPop', false); }
+function anySpSubOpen() {
+  return document.getElementById('spHelpPop')?.classList.contains('open')
+    || document.getElementById('spFilterPop')?.classList.contains('open');
+}
+
+// 「顯示設定」也走草稿：左分頁（篩選／排序）＋右清單；確認才套用，全部重置只改草稿
+let _spFTab = 'filter';
+let _spFDraft = null;
+function syncSpFilterUI() {
+  if (!_spFDraft) return;
+  document.getElementById('spTabFilter')?.classList.toggle('on', _spFTab === 'filter');
+  document.getElementById('spTabSort')?.classList.toggle('on', _spFTab === 'sort');
+  document.getElementById('spSecFilter')?.classList.toggle('on', _spFTab === 'filter');
+  document.getElementById('spSecSort')?.classList.toggle('on', _spFTab === 'sort');
+  const jp = document.getElementById('spFJpOnly');
+  if (jp) jp.checked = _spFDraft.jpOnly;
+  for (const id of ['spSortName', 'spSortTop']) {
+    const el = document.getElementById(id);
+    if (el) el.checked = _spFDraft.sort === (id === 'spSortTop' ? 'top' : 'name');
+  }
+}
+function openSpFilter() {
+  _spFDraft = { sort: _sbSort, jpOnly: settingsPref('ba_jpOnly', true) };
+  syncSpFilterUI();
+  setSpSub('spFilterPop', true);
+}
+function spFilterConfirm() {
+  if (!_spFDraft) return;
+  _sbSort = _spFDraft.sort === 'top' ? 'top' : 'name';
+  try { localStorage.setItem('ba_sbSort', _sbSort); } catch {}
+  try { localStorage.setItem('ba_jpOnly', _spFDraft.jpOnly ? '1' : '0'); } catch {}
+  const ck = document.getElementById('setJpOnlyCk');
+  if (ck) ck.checked = _spFDraft.jpOnly;
+  _spFDraft = null;
+  setSpSub('spFilterPop', false);
+  if (sidePanel.classList.contains('open')) renderSidebar();
 }
 
 // ==================== BA 後製色調還原（各 lobby 的 Volume 資料復刻） ====================
@@ -9427,10 +9670,20 @@ function fadeOut() {
 
 function switchLobby(dir) {
   if (exporting || !ORDER.length || loadingEl.classList.contains('show')) return;
-  const order = ORDER.filter(k => !lobbyGroupInfo(k).isDup);   // skip resource copies
-  if (!order.length) return;
-  const i = Math.max(0, order.indexOf(currentLobby));
-  const next = order[(i + dir + order.length) % order.length];
+  const all = ORDER.filter(k => !lobbyGroupInfo(k).isDup);   // skip resource copies
+  if (!all.length) return;
+  let next = null;
+  // UI 2.5：在「確認過的值日生」之間輪播；全部隨機則每次抽一位（籤池＝沒設值日生時的全部大廳）
+  if (dutyRandomOn()) {
+    const pool = all.filter(k => k !== currentLobby);
+    if (!pool.length) return;
+    next = pool[Math.floor(Math.random() * pool.length)];
+  } else {
+    const duty = readDuty().filter(k => all.includes(k));
+    const order = duty.length ? duty : all;
+    const i = Math.max(0, order.indexOf(currentLobby));
+    next = order[(i + dir + order.length) % order.length];
+  }
   if (next === currentLobby) return;
   fadeIn().then(() => loadLobby(next));
 }
@@ -11413,16 +11666,60 @@ async function onSpaceVerify() {
     _rotateDismissed = true; syncRotateHint();
   });
 
+  // ── UI 2.5：「選擇值日生」彈窗事件（遊戲：取消／✕／返回鍵／點遮罩＝不存檔離開；確認才寫回） ──
+  const spBy = (id) => document.getElementById(id);
   btnStudents.addEventListener('click', () => toggleSidebar());
   sbClose.addEventListener('click', () => toggleSidebar(false));
-  if (sbSort) sbSort.addEventListener('click', () => {
-    _sbSort = _sbSort === 'top' ? 'name' : 'top';
-    try { localStorage.setItem('ba_sbSort', _sbSort); } catch {}
-    syncSbSort();
+  spBy('spCancel')?.addEventListener('click', () => toggleSidebar(false));
+  spBy('spOk')?.addEventListener('click', spConfirm);
+  sidePanel.addEventListener('click', (e) => { if (e.target === sidePanel) toggleSidebar(false); });   // 點遮罩＝取消
+  sbSort?.addEventListener('click', openSpFilter);                       // Lv 下拉 → 「顯示設定」彈窗
+  spBy('spOrder')?.addEventListener('click', () => {                     // 排序方向：即時切換、不開選單
+    _sbDir = _sbDir === 'desc' ? 'asc' : 'desc';
+    try { localStorage.setItem('ba_sbDir', _sbDir); } catch {}
     renderSidebar();
   });
+  spBy('spRandom')?.addEventListener('click', () => {                    // 全部隨機 ON／OFF（文字改「隨機選擇中」、選取框消失）
+    if (_spDraft === null) toggleSidebar(true);
+    _spDraftRandom = !_spDraftRandom;
+    syncCardSelection();
+  });
+  spBy('spSearchBtn')?.addEventListener('click', () => {                 // 搜尋鈕：展開／收起輸入列
+    if (_spDraft === null) toggleSidebar(true);
+    _spSearchOpen = !_spSearchOpen;
+    if (_spSearchOpen) { syncDutyUI(); setTimeout(() => sbSearch.focus(), 30); }
+    else { sbSearch.value = ''; renderSidebar(); }
+  });
+  spBy('spHelp')?.addEventListener('click', () => {                      // 「?」→ 說明輪播
+    if (_spDraft === null) toggleSidebar(true);
+    _spHelpPage = 0;
+    renderSpHelp();
+    setSpSub('spHelpPop', true);
+  });
+  spBy('spHelpClose')?.addEventListener('click', () => setSpSub('spHelpPop', false));
+  spBy('spHelpPop')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) setSpSub('spHelpPop', false); });
+  spBy('spHelpPrev')?.addEventListener('click', () => { _spHelpPage = Math.max(0, _spHelpPage - 1); renderSpHelp(); });
+  spBy('spHelpNext')?.addEventListener('click', () => { _spHelpPage = Math.min(SP_HELP_KEYS.length - 1, _spHelpPage + 1); renderSpHelp(); });
+  spBy('spFilterClose')?.addEventListener('click', () => { _spFDraft = null; setSpSub('spFilterPop', false); });
+  spBy('spFilterCancel')?.addEventListener('click', () => { _spFDraft = null; setSpSub('spFilterPop', false); });
+  spBy('spFilterOk')?.addEventListener('click', spFilterConfirm);
+  spBy('spFilterPop')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) { _spFDraft = null; setSpSub('spFilterPop', false); } });
+  spBy('spTabFilter')?.addEventListener('click', () => { _spFTab = 'filter'; syncSpFilterUI(); });
+  spBy('spTabSort')?.addEventListener('click', () => { _spFTab = 'sort'; syncSpFilterUI(); });
+  spBy('spReset')?.addEventListener('click', () => {                     // 全部重置：只改草稿，按確認才生效
+    if (!_spFDraft) return;
+    _spFDraft = { sort: 'name', jpOnly: true };
+    syncSpFilterUI();
+  });
+  spBy('spFJpOnly')?.addEventListener('change', (e) => { if (_spFDraft) _spFDraft.jpOnly = e.target.checked; });
+  for (const id of ['spSortName', 'spSortTop']) {
+    spBy(id)?.addEventListener('change', (e) => { if (_spFDraft && e.target.checked) _spFDraft.sort = e.target.value; });
+  }
+  spBy('lobbyPrev')?.addEventListener('click', () => switchLobby(-1));    // 左右緣箭頭：在值日生之間切換
+  spBy('lobbyNext')?.addEventListener('click', () => switchLobby(1));
   syncSbSort();
-  // 搜尋：debounce + IME 守衛。renderSidebar 會重建 ~284 列、約 2,000 個 DOM 節點，
+  syncLobbyArrows();
+  // 搜尋：debounce + IME 守衛。renderSidebar 會重建 ~284 張卡、約 2,000 個 DOM 節點，
   // 每鍵全量重建在 CJK 組字期間（composition 每鍵都觸發 input）會明顯卡頓。
   let sbSearchTimer = 0, sbComposing = false;
   sbSearch.addEventListener('compositionstart', () => { sbComposing = true; });
@@ -11433,11 +11730,13 @@ async function onSpaceVerify() {
     sbSearchTimer = setTimeout(renderSidebar, 150);
   });
   sbList.addEventListener('click', (e) => {
-    const item = e.target.closest('.sb-item');
-    if (item) selectLobby(item.dataset.key);
+    const card = e.target.closest('.sp-card');
+    if (card) spToggleCard(card.dataset.key);
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && sidePanel.classList.contains('open')) toggleSidebar(false);
+    if (e.key !== 'Escape') return;
+    if (anySpSubOpen()) { closeSpSubs(); return; }     // 先關附屬彈窗（說明／顯示設定），主彈窗留著
+    if (sidePanel.classList.contains('open')) toggleSidebar(false);
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && infoPanel?.classList.contains('open')) toggleInfoPanel(false);

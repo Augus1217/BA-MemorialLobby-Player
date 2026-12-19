@@ -197,10 +197,6 @@
       transform: translateX(-100%); transition: transform .3s ease;
     }
     #sidePanel.open { transform: translateX(0); }
-    #sidePanel .sb-head {
-      display: flex; gap: 8px; align-items: center; padding: 12px;
-      border-bottom: 1px solid rgba(255,255,255,.1);
-    }
     #sbSearch {
       flex: 1; background: rgba(255,255,255,.06); color: #e8ecff;
       border: 1px solid rgba(255,255,255,.14); border-radius: 6px;
@@ -240,12 +236,6 @@
     .ctl-row { display: flex; align-items: center; gap: 8px; }
     .ctl-row .lbl { font-size: 14px; color: #9aa4e0; letter-spacing: .08em; flex: 1; }
     #ctlVoiceSegs button { min-width: 54px; font-size: 14px; }
-    .sb-group-head {
-      color: #9aa4e0; font-size: 14px; letter-spacing: .08em; font-weight: 600;
-      padding: 12px 4px 4px; display: flex; align-items: baseline; gap: 8px;
-    }
-    .sb-group-head:first-child { padding-top: 6px; }
-    .sb-group-head .cnt { color: rgba(200,210,255,.65); font-size: 14px; font-weight: 400; }
     .sb-item {
       display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: transparent;
       border: none; color: #dfe4ff; font-size: 14px; padding: 6px 10px;
@@ -274,14 +264,6 @@
     .spaceMeta .svg-ico, .sb-hot .svg-ico { width: 12px; height: 12px; vertical-align: -1px; }
     #sbSort .svg-ico { width: 16px; height: 16px; vertical-align: middle; }
     .spaceLock .svg-ico { width: 12px; height: 12px; vertical-align: -1px; }
-    .sb-pin {
-      flex: none; width: 26px; height: 24px; margin: -4px -6px -4px 2px;
-      display: flex; align-items: center; justify-content: center;
-      color: #9aa4e0; border-radius: 6px; opacity: .72;
-    }
-    .sb-pin svg { width: 15px; height: 15px; }
-    .sb-pin:hover { background: rgba(90,105,200,.35); color: #fff; opacity: 1; }
-    .sb-pin.is-pin { color: #ffd76b; opacity: 1; }
 
     /* export panel (video export) */
     #exportPanel, #settingsPanel {
@@ -939,9 +921,7 @@
       background: color-mix(in srgb, var(--ba-ink) 95%, transparent);
       border-left: 1px solid color-mix(in srgb, var(--ba-surface) 22%, transparent);
     }
-    .sb-group-head { color: var(--ba-surface-3); }
     .sb-keyhint { color: color-mix(in srgb, var(--ba-surface-3) 70%, transparent); }
-    .sb-pin:hover { background: color-mix(in srgb, var(--ba-accent) 40%, transparent); color: var(--ba-white); }
 
     /* ── 載入畫面：深藍底 + 青色轉圈（原本是紫色系） ── */
     #loading { color: var(--ba-surface); background: color-mix(in srgb, var(--ba-ink) 72%, transparent); }
@@ -1122,10 +1102,6 @@
       box-shadow: 6px 0 30px rgba(10, 20, 50, .35), 1px 0 0 rgba(60,68,102,.14);
       color: var(--ba-panel-ink);
     }
-    #sidePanel .sb-head {
-      background: #f8f8f8;
-      border-bottom: 1px solid var(--ba-panel-line);
-    }
     #sbSearch {
       border-style: solid; border-color: transparent;
       border-image: var(--ba-tex-raius5) 5 fill / 5px stretch;
@@ -1151,10 +1127,6 @@
       box-shadow: inset 3px 0 0 var(--ba-accent-bar);
       clip-path: none;
     }
-    .sb-group-head { color: #6a7b8e; }
-    .sb-pin { color: #8fa1c4; }
-    .sb-pin:hover { background: rgba(92,211,255,.25); color: var(--ba-link); }
-    .sb-pin.is-pin { color: #e2a600; }
     #sbList::-webkit-scrollbar-thumb { background: #b6d6e5; }
     #sbList::-webkit-scrollbar-thumb:hover { background: #8fc0dd; }
 
@@ -1564,17 +1536,6 @@
       box-shadow: 8px 0 34px rgba(8, 34, 64, .32);
       color: var(--u20-ink);
     }
-    #sidePanel .sb-head {
-      display: block; padding: 14px 14px 12px;
-      background: #ffffff; border-bottom: 1.5px solid var(--u20-line);
-    }
-    .sb-titlebar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-    .sb-title {
-      font-size: 19px; font-weight: 800; color: var(--u20-ink); letter-spacing: .04em;
-      padding-left: 10px; border-left: 4px solid var(--u20-accent); line-height: 1.15;
-    }
-    #sbClose { width: 32px; height: 32px; border-radius: 10px; font-size: 17px; }
-    .sb-searchrow { display: flex; gap: 8px; align-items: center; }
     #sbSearch {
       flex: 1; min-width: 0;
       border: 1.5px solid var(--u20-line); border-image: none; border-radius: 10px;
@@ -1587,10 +1548,6 @@
     #sbList { padding: 8px 10px 20px; }
     #sbList::-webkit-scrollbar { width: 8px; }
     #sbList::-webkit-scrollbar-thumb { background: #b9dff2; border-radius: 4px; }
-    .sb-group-head {
-      color: var(--u20-ink2); font-size: 12px; letter-spacing: .1em; font-weight: 700;
-      padding: 10px 4px 5px;
-    }
     .sb-item {
       display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
       background: #ffffff; color: var(--u20-ink);
@@ -1613,9 +1570,6 @@
     }
     .sb-item.cur .sb-ico { border-color: var(--u20-accent); }
     .sb-keyhint { color: var(--u20-muted); font-size: 11px; }
-    .sb-pin { color: #93a9c0; }
-    .sb-pin:hover { background: rgba(109, 208, 253, .25); color: var(--u20-deep); }
-    .sb-pin.is-pin { color: #e2a600; }
     .sb-hot { color: #e08a00; }
     .sb-empty { color: var(--u20-muted); }
 
@@ -1910,24 +1864,12 @@
 
     /* ── 側欄（學生清單） ── */
     #sidePanel { width: min(440px, 94vw); }
-    #sidePanel .sb-head { padding: 16px 16px 14px; }
-    .sb-title { font-size: 25px; padding-left: 12px; border-left-width: 5px; }
     #sbClose { width: 38px; height: 38px; border-radius: 12px; flex: none; }
-    .sb-searchrow { gap: 10px; }
-    .sb-searchbox { position: relative; flex: 1; display: flex; min-width: 0; }
-    .sb-searchbox > svg {
-      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
-      width: 18px; height: 18px; color: var(--u20-muted); pointer-events: none;
-    }
-    .sb-searchbox #sbSearch { width: 100%; padding: 11px 12px 11px 40px; font-size: 17px; border-radius: 12px; }
     #sbSort { width: 42px; height: 42px; border-radius: 12px; flex: none; color: #3d93c9; }
     #sbList { padding: 10px 12px 24px; }
-    .sb-group-head { font-size: 15px; padding: 12px 4px 6px; }
     .sb-item { padding: 11px 10px; gap: 13px; border-radius: 16px; font-size: 19px; margin-bottom: 9px; }
     .sb-ico { width: 46px; height: 46px; border-radius: 13px; }
     .sb-keyhint { font-size: 14px; }
-    .sb-pin { width: 32px; height: 32px; }
-    .sb-pin svg { width: 18px; height: 18px; }
     .sb-hot { font-size: 14px; }
 
     /* ── 設定面板（BA 選項） ── */
@@ -2060,9 +2002,6 @@
     #exportPanel .panel-title { padding-bottom: 20px; }
     #setRankList .sg-act svg { width: 22px; height: 22px; }
     #setRankList .rankNo { font-size: 16px; font-weight: 700; }
-    @media (min-width: 1520px) {
-      #sidePanel.open ~ #hudBottom { left: min(440px, 94vw); --navIco: clamp(44px, 3.6vw, 60px); }
-    }
     @media (min-width: 1580px) {
       #infoPanel.open ~ #hudBottom { right: min(480px, 94vw); --navIco: clamp(44px, 3.6vw, 60px); }
     }
@@ -2133,6 +2072,431 @@
     #setAssetsStatus .ok { color: #1f7a45; }
     #setAssetsStatus .warn { color: #a46a00; }
     .sb-hot { color: #c97500; }
+
+    /* ════════════ UI 2.5（2026-12-19）：學遊戲「選擇值日生」彈窗（原左側欄改置中彈窗） ════════════
+       真值：八班實玩量測規格 GAME_UI_SPEC.md §3–§4（1920×1040）＋UICharacterSelectPopup prefab。
+       --gu：遊戲 UI 畫布 2960×1665 NGUI 單位＝1920×1080（可視 1040）⇒ 1 單位＝min(100vw/2960, 100vh/1600)。
+       面板 1657×1356（實測 px (424,80,1072,866)）；直向分帶：標題帶 80–165、工具列 166–249、
+       灰內容區 249–747、底部區 748–946；面板下緣 947–960 是 Common_Popup_Bg 自己的陰影（原生比例 9 宮格）。 */
+    :root { --gu: min(0.0337838vw, 0.0625vh); }
+
+    #sidePanel, #spHelpPop, #spFilterPop {
+      position: fixed; inset: 0; z-index: 60; display: none;
+      align-items: center; justify-content: center; font-family: inherit; -webkit-app-region: no-drag;
+    }
+    #sidePanel button, #spHelpPop button, #spFilterPop button, #lobbyArrows button { font-family: inherit; }
+    #sidePanel {
+      width: auto; min-width: 0; max-width: none; padding: 0; margin: 0;
+      background: none; border: 0; box-shadow: none; transform: none; color: var(--u20-ink);
+    }
+    #sidePanel.open { display: flex; transform: none; }
+    #sidePanel::before {  /* 背景遮罩：實測黑色 alpha≈0.55（同點 #b5d9ff→#516274，三通道比皆 0.45） */
+      content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .55);
+      animation: spFadeIn .12s ease-out both;
+    }
+    @keyframes spFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    /* 開啟：遮罩先壓暗 → 面板半透明略小浮現 → 放大提高不透明度 → 卡片補上，約 0.5 秒
+       （S02 001_open_popup.mp4 t=3.08..3.61，面板寬 1012→1068）。關閉（取消／✕／返回鍵／點遮罩）：一幀內消失。 */
+    @keyframes spFrameIn { from { opacity: 0; transform: scale(.947); } to { opacity: 1; transform: scale(1); } }
+    @keyframes spCardsIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes spSearchDrop { from { opacity: 0; transform: translateY(-14px); } to { opacity: 1; transform: none; } }
+
+    /* ── 外框：Common_Popup_Bg 原生比例 9 宮格（slice 48/48/34/34 ＝ 48 單位）；底部 23 單位是陰影帶 ── */
+    #sidePanel .sp-frame, #spHelpPop .sp-frame, #spFilterPop .sp-frame {
+      position: relative; width: calc(1657 * var(--gu)); height: calc(1379 * var(--gu));
+      --xr: calc(25 * var(--gu));
+      color: var(--u20-ink); animation: spFrameIn .5s cubic-bezier(.2, .85, .3, 1) both;
+    }
+    .sp-bg {
+      position: absolute; inset: 0; pointer-events: none;
+      border-style: solid; border-color: transparent; border-radius: calc(34 * var(--gu)); background: #ffffff;
+      border-image: var(--ba-tex-popup) 48 48 34 34 fill
+        / calc(48 * var(--gu)) calc(34 * var(--gu)) calc(34 * var(--gu)) calc(48 * var(--gu)) stretch;
+    }
+    .sp-inner {
+      --band: calc(133 * var(--gu)); --foot: 0px;
+      position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 23 * var(--gu));
+      overflow: hidden; border-radius: calc(34 * var(--gu));
+      display: flex; flex-direction: column;
+      /* 紙面色畫在這一層（標題帶 #f3f7fa／本體白／主彈窗底部區 #f7f7f6），各色帶本身透明 → 幾何裝飾透得上來 */
+      background: linear-gradient(180deg, #f3f7fa 0, #f3f7fa var(--band), #ffffff var(--band),
+        #ffffff calc(100% - var(--foot)), #f7f7f6 calc(100% - var(--foot)), #f7f7f6 100%);
+    }
+    #sidePanel .sp-inner { --foot: calc(324 * var(--gu)); }
+    #spFilterPop .sp-inner { --band: calc(140 * var(--gu)); }
+    .sp-deco { position: absolute; pointer-events: none; }
+    .sp-deco.top {
+      left: 0; top: 0; width: calc(570 * var(--gu)); height: calc(132 * var(--gu));
+      background: var(--ba-tex-angle) left top / 100% 100% no-repeat;
+    }
+    .sp-deco.bottom {
+      right: 0; bottom: calc(23 * var(--gu)); width: calc(1490 * var(--gu)); height: calc(692 * var(--gu));
+      background: var(--ba-tex-dots) right bottom / 100% 100% no-repeat; opacity: .9;
+    }
+
+    /* ── 標題帶：底色 #f3f7fa（實測 y=80–165）；標題 #2c4563 字級 74；標題下黃點線 #fdee60（y=158–165）；
+          「?」鈕緊接標題右側 (1058,100,52,50)；✕ 中心 (1449,126) ── */
+    #sidePanel .sp-titleband, #spHelpPop .sp-titleband, #spFilterPop .sp-titleband {
+      position: relative; z-index: 1; flex: none; height: calc(133 * var(--gu)); background: none; box-sizing: border-box;
+    }
+    #sidePanel .sp-titlewrap {
+      position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
+      display: flex; align-items: center; gap: calc(23 * var(--gu)); white-space: nowrap;
+    }
+    #sidePanel .sp-title, #spHelpPop .sp-title, #spFilterPop .sp-title {
+      position: relative; display: block; padding: 0; border: 0; white-space: nowrap;
+      font-size: max(18px, calc(74 * var(--gu))); font-weight: 900; line-height: 1;
+      letter-spacing: calc(-1 * var(--gu)); color: #2c4563;
+    }
+    #sidePanel .sp-title::after, #spHelpPop .sp-title::after, #spFilterPop .sp-title::after {
+      content: ''; position: absolute; left: 0; right: 0; bottom: calc(-24 * var(--gu));
+      height: calc(9 * var(--gu)); background: #fdee60; border-radius: calc(4 * var(--gu));
+    }
+    #spHelpPop .sp-title-solo, #spFilterPop .sp-title-solo {
+      position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
+    }
+    #sidePanel #spHelp {
+      flex: none; width: calc(80 * var(--gu)); height: calc(77 * var(--gu)); padding: 0; border: 0;
+      border-radius: calc(10 * var(--gu)); background: #2c4563; color: #f3f7fa;
+      font-size: max(14px, calc(56 * var(--gu))); font-weight: 900; line-height: 1;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    #sidePanel #spHelp:hover { background: #1f3a5c; filter: none; }
+    #sidePanel .sp-xbtn, #spHelpPop .sp-xbtn, #spFilterPop .sp-xbtn {
+      position: absolute; right: var(--xr, calc(25 * var(--gu))); top: calc(68 * var(--gu)); transform: translateY(-50%);
+      width: calc(110 * var(--gu)); height: calc(110 * var(--gu)); padding: 0; margin: 0;
+      display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 0;
+      color: #1f3a5c; cursor: pointer; box-shadow: none; filter: none;
+    }
+    #sidePanel .sp-xbtn svg, #spHelpPop .sp-xbtn svg, #spFilterPop .sp-xbtn svg { width: calc(58 * var(--gu)); height: calc(58 * var(--gu)); }
+    #sidePanel .sp-xbtn:hover, #spHelpPop .sp-xbtn:hover, #spFilterPop .sp-xbtn:hover { color: #005e87; }
+
+    /* ── 斜切盒（工具列四顆／全部重置）：平行四邊形 skewX(-9deg)，白底、細描邊、底部硬陰影（實測 y=235–242 #dbdbdb） ── */
+    #sidePanel .sp-skew, #spFilterPop .sp-skew {
+      position: relative; flex: none; height: calc(90 * var(--gu)); padding: 0; margin: 0; border: 0;
+      background: #fdfdfd; color: var(--u20-ink); overflow: hidden; transform: skewX(-9deg); cursor: pointer;
+      box-shadow: inset 0 0 0 calc(2 * var(--gu)) #c9ccce, 0 calc(9 * var(--gu)) 0 rgba(120, 124, 128, .55);
+    }
+    #sidePanel .sp-skew > .sp-in, #spFilterPop .sp-skew > .sp-in {
+      display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--gu));
+      width: 100%; height: 100%; transform: skewX(9deg);
+    }
+    #sidePanel .sp-skew:hover, #spFilterPop .sp-skew:hover { filter: brightness(1.03); }
+
+    /* ── 工具列：帶 166–249（#f7f7f6）；盒 y=176–234；「選擇中 3/10」x=455 起 ── */
+    #sidePanel .sp-toolbar {
+      position: relative; z-index: 1; flex: none; height: calc(129 * var(--gu)); background: #f7f7f6; box-sizing: border-box;
+      display: flex; align-items: flex-start; padding: calc(15 * var(--gu)) calc(23 * var(--gu)) 0 calc(45 * var(--gu));
+    }
+    #sidePanel .sp-count {
+      position: absolute; left: calc(45 * var(--gu)); top: calc(52 * var(--gu)); transform: translateY(-50%);
+      font-size: max(13px, calc(48 * var(--gu))); font-weight: 800; line-height: 1.2; color: #456589; white-space: nowrap;
+    }
+    #sidePanel .sp-count b { color: #153757; }
+    #sidePanel .sp-tools { display: flex; gap: calc(8 * var(--gu)); margin-left: auto; }
+    #sidePanel #spRandom { width: calc(294 * var(--gu)); }
+    #sidePanel .sp-random-txt { font-size: max(12px, calc(40 * var(--gu))); font-weight: 800; color: #484e52; white-space: nowrap; }
+    #sidePanel #spSw {
+      padding: 0 calc(12 * var(--gu)); border-radius: calc(8 * var(--gu)); background: #a9a9a9; color: #ffffff;
+      font-size: max(11px, calc(36 * var(--gu))); font-weight: 900; font-style: italic; line-height: calc(58 * var(--gu));
+    }
+    #sidePanel #spRandom[aria-pressed="true"] #spSw { background: #0780ff; }
+    #sidePanel #spSearchBtn { width: calc(120 * var(--gu)); color: #466398; }
+    #sidePanel #spSearchBtn.on {
+      background: #188cff; color: #ffffff;
+      box-shadow: inset 0 0 0 calc(2 * var(--gu)) #0f7be6, 0 calc(9 * var(--gu)) 0 rgba(60, 130, 220, .55);
+    }
+    #sidePanel .sp-ico { width: calc(62 * var(--gu)); height: calc(62 * var(--gu)); display: block; }
+    #sidePanel #sbSort { width: calc(439 * var(--gu)); }
+    #sidePanel .sp-funnel {
+      position: absolute; left: 0; top: 0; width: calc(100 * var(--gu)); height: 100%;
+      background: #0080ff; display: flex; align-items: center; justify-content: center;
+    }
+    #sidePanel .sp-funnel svg { width: calc(58 * var(--gu)); height: calc(58 * var(--gu)); color: #ffffff; }
+    #sidePanel #sbSort::before {  /* 頂部藍線 */
+      content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(4 * var(--gu)); background: #0080ff;
+    }
+    #sidePanel .sp-caret {  /* 右上角藍色三角（Common_Icon_Expend） */
+      position: absolute; right: 0; top: 0; width: calc(46 * var(--gu)); height: calc(46 * var(--gu));
+      background: #0080ff; clip-path: polygon(100% 0, 0 0, 100% 100%);
+    }
+    #sidePanel #spSortLabel { font-size: max(13px, calc(44 * var(--gu))); font-weight: 700; color: #1c3550; white-space: nowrap; }
+    #sidePanel #spOrder { width: calc(191 * var(--gu)); color: #3e444a; }
+    #sidePanel #spOrder .sp-ico { width: calc(118 * var(--gu)); height: calc(62 * var(--gu)); }
+    #sidePanel .sp-order-lines { stroke: currentColor; stroke-width: 2.6; fill: none; }
+    #sidePanel .sp-order-arrow { stroke: #456b8b; stroke-width: 2.6; fill: none; transform-origin: 12px 12px; }
+    #sidePanel #spOrder.desc .sp-order-arrow { transform: scaleY(-1); }
+
+    /* ── 灰色可捲區：(438,249,1046,499) #d3d4d1；捲軸底 #b9b9b7、滑塊 #989898（prefab） ── */
+    #sidePanel .sp-gridwrap {
+      position: relative; z-index: 1; flex: 1 1 auto; min-height: 0;
+      margin: 0 calc(23 * var(--gu)) 0 calc(20 * var(--gu));
+      background: #d3d4d1; border-radius: calc(14 * var(--gu));
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    #sidePanel .sp-searchrow {  /* 搜尋列 (597,265,736,67) #fefefd，展開時卡片下移 */
+      display: none; flex: none; align-items: center; gap: calc(16 * var(--gu));
+      margin: calc(16 * var(--gu)) auto calc(10 * var(--gu)); width: calc(1135 * var(--gu)); height: calc(103 * var(--gu));
+      padding: 0 calc(24 * var(--gu)); background: #fefefd; border-radius: calc(14 * var(--gu)); color: #466398;
+      box-shadow: inset 0 0 0 calc(2 * var(--gu)) #d6d9db; animation: spSearchDrop .1s ease-out both;
+    }
+    #sidePanel.search-open .sp-searchrow { display: flex; }
+    #sidePanel .sp-searchrow svg { flex: none; width: calc(60 * var(--gu)); height: calc(60 * var(--gu)); }
+    #sidePanel #sbSearch {
+      flex: 1 1 auto; min-width: 0; height: 100%; padding: 0; border: 0; border-image: none; border-radius: 0;
+      background: none; box-shadow: none; outline: none; color: #2d4664;
+      font-family: inherit; font-size: max(13px, calc(44 * var(--gu)));
+    }
+    #sidePanel #sbSearch::placeholder { color: #a9b4c0; }
+    #sidePanel #sbList {
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
+      display: grid; grid-template-columns: repeat(auto-fill, calc(262 * var(--gu))); grid-auto-rows: min-content;
+      justify-content: start; align-content: start;
+      padding: calc(13 * var(--gu)) calc(4 * var(--gu)) calc(13 * var(--gu)) calc(5 * var(--gu));
+      animation: spCardsIn .25s ease-out .25s both;
+    }
+    #sidePanel #sbList::-webkit-scrollbar { width: calc(18 * var(--gu)); }
+    #sidePanel #sbList::-webkit-scrollbar-track { background: #c2c3c0; border-radius: calc(9 * var(--gu)); }
+    #sidePanel #sbList::-webkit-scrollbar-thumb { background: #989898; border: calc(3 * var(--gu)) solid #c2c3c0; border-radius: calc(9 * var(--gu)); }
+    #sidePanel .sp-grouphead {
+      grid-column: 1 / -1; display: flex; align-items: center; gap: calc(10 * var(--gu));
+      height: calc(66 * var(--gu)); margin: calc(4 * var(--gu)) 0 0 calc(12 * var(--gu));
+      font-size: max(12px, calc(40 * var(--gu))); font-weight: 800; color: #2d4663;
+    }
+    #sidePanel .sp-grouphead::before { content: ''; width: calc(8 * var(--gu)); height: calc(40 * var(--gu)); background: #5cd3ff; }
+    #sidePanel .sb-empty { grid-column: 1 / -1; padding: calc(80 * var(--gu)) 0; text-align: center; color: #6f7f90; font-size: max(13px, calc(42 * var(--gu))); }
+
+    /* ── 卡片：欄距 262（實測卡左緣 442／612／782）、列距 350（prefab）；卡 244×337；
+          選取框 #c9fd14；號碼角標中心 (240,51) 直徑 58；姓名底板 #435266 210×78 @ (29,234) ── */
+    #sidePanel .sp-card {
+      position: relative; width: calc(244 * var(--gu)); height: calc(337 * var(--gu));
+      margin: calc(6 * var(--gu)) calc(9 * var(--gu)) calc(7 * var(--gu)); padding: 0; border: 0; border-radius: calc(22 * var(--gu));
+      background: none; box-shadow: none; filter: none; color: inherit; text-align: left; cursor: pointer;
+    }
+    #sidePanel .sp-card:hover .sp-body { box-shadow: 0 calc(3 * var(--gu)) 0 rgba(90, 100, 110, .35), 0 0 0 calc(3 * var(--gu)) #8fd8ff; }
+    #sidePanel .sp-card .sp-body {
+      position: absolute; left: calc(2 * var(--gu)); top: calc(3 * var(--gu)); width: calc(240 * var(--gu)); height: calc(330 * var(--gu));
+      border-radius: calc(22 * var(--gu)); background: #ffffff;
+      box-shadow: 0 calc(3 * var(--gu)) 0 rgba(90, 100, 110, .35), 0 0 0 calc(2 * var(--gu)) rgba(120, 130, 140, .35);
+    }
+    #sidePanel .sp-card.sel::before {  /* 選取框本體 */
+      content: ''; position: absolute; inset: 0; border-radius: calc(22 * var(--gu)); pointer-events: none;
+      box-shadow: inset 0 0 0 calc(6 * var(--gu)) #c9fd14;
+    }
+    #sidePanel .sp-card.sel::after {  /* 選取框四角加粗（Common_Line_Raius20px＋Deco 的樣子） */
+      content: ''; position: absolute; inset: 0; border-radius: calc(22 * var(--gu)); pointer-events: none;
+      background:
+        linear-gradient(#c9fd14, #c9fd14) left top / calc(46 * var(--gu)) calc(10 * var(--gu)) no-repeat,
+        linear-gradient(#c9fd14, #c9fd14) left top / calc(10 * var(--gu)) calc(46 * var(--gu)) no-repeat,
+        linear-gradient(#c9fd14, #c9fd14) right top / calc(46 * var(--gu)) calc(10 * var(--gu)) no-repeat,
+        linear-gradient(#c9fd14, #c9fd14) right top / calc(10 * var(--gu)) calc(46 * var(--gu)) no-repeat,
+        linear-gradient(#c9fd14, #c9fd14) left bottom / calc(46 * var(--gu)) calc(10 * var(--gu)) no-repeat,
+        linear-gradient(#c9fd14, #c9fd14) left bottom / calc(10 * var(--gu)) calc(46 * var(--gu)) no-repeat,
+        linear-gradient(#c9fd14, #c9fd14) right bottom / calc(46 * var(--gu)) calc(10 * var(--gu)) no-repeat,
+        linear-gradient(#c9fd14, #c9fd14) right bottom / calc(10 * var(--gu)) calc(46 * var(--gu)) no-repeat;
+    }
+    #sidePanel .sp-card.rand::before, #sidePanel .sp-card.rand::after { content: none; }   /* 全部隨機：選取框全部消失、號碼保留（S02 017） */
+    #sidePanel .sp-card .sp-face {
+      position: absolute; left: calc(20 * var(--gu)); top: calc(26 * var(--gu)); width: calc(220 * var(--gu)); height: calc(180 * var(--gu));
+      border-radius: calc(14 * var(--gu)); overflow: hidden;
+      background: linear-gradient(135deg, #e3f1fb 0%, #f4f9fd 60%, #d7e9f7 100%);
+      box-shadow: 0 0 0 calc(4 * var(--gu)) #39436f;
+    }
+    #sidePanel .sp-card .sp-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    #sidePanel .sp-card:not(.sel) .sp-face img { filter: grayscale(.92) brightness(1.04) opacity(.82); }  /* 未選取：去飽和（遊戲說明示意圖） */
+    #sidePanel .sp-card.rand:not(.sel) .sp-face img { filter: none; }    /* 全部隨機：保留彩色、只拿掉選取框 */
+    #sidePanel .sp-card .sp-topleft { position: absolute; left: calc(28 * var(--gu)); top: calc(30 * var(--gu)); display: flex; align-items: center; gap: calc(8 * var(--gu)); max-width: calc(196 * var(--gu)); }
+    #sidePanel .sp-card .sp-tag {   /* 遊戲「LV.1」的樣子：白斜體＋深藍外框字 */
+      max-width: calc(196 * var(--gu)); padding: 0 calc(6 * var(--gu)); white-space: nowrap; overflow: hidden;
+      color: #ffffff; font-size: max(10px, calc(34 * var(--gu))); font-weight: 900; font-style: italic; line-height: calc(48 * var(--gu));
+      -webkit-text-stroke: calc(7 * var(--gu)) #1d3550; paint-order: stroke fill;
+    }
+    #sidePanel .sp-card .sp-hot {
+      display: inline-flex; align-items: center; gap: calc(2 * var(--gu)); padding: 0 calc(8 * var(--gu)) 0 calc(4 * var(--gu));
+      border-radius: calc(23 * var(--gu)); background: rgba(255, 244, 214, .94); color: #c97500;
+      font-size: max(10px, calc(30 * var(--gu))); font-weight: 800; line-height: calc(46 * var(--gu));
+    }
+    #sidePanel .sp-card .sp-hot svg { width: calc(34 * var(--gu)); height: calc(34 * var(--gu)); }
+    #sidePanel .sp-card .sp-num {
+      position: absolute; right: calc(-23 * var(--gu)); top: calc(23 * var(--gu)); z-index: 3;
+      width: calc(58 * var(--gu)); height: calc(58 * var(--gu)); border-radius: 50%;
+      background: radial-gradient(circle at 38% 32%, #f6ffc2 0 30%, #cdfb3c 68%, #aee800 100%);
+      box-shadow: 0 0 0 calc(3 * var(--gu)) #3f7a1c, inset 0 calc(-5 * var(--gu)) 0 rgba(90, 150, 0, .35);
+      color: #1d3f6e; font-size: max(11px, calc(38 * var(--gu))); font-weight: 900; line-height: calc(58 * var(--gu)); text-align: center;
+    }
+    #sidePanel .sp-card.rand .sp-num {  /* 全部隨機：號碼保留、改成灰色（S02 017） */
+      background: #c9cdd2; box-shadow: 0 0 0 calc(3 * var(--gu)) #8a94a0; color: #5a6673;
+    }
+    #sidePanel .sp-card .sp-pin {
+      position: absolute; right: calc(12 * var(--gu)); bottom: calc(137 * var(--gu)); z-index: 3;
+      width: calc(58 * var(--gu)); height: calc(58 * var(--gu)); padding: 0; border-radius: calc(10 * var(--gu));
+      border: calc(3 * var(--gu)) solid #d5dde8; background: #ffffff; color: #b9c6d6;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    #sidePanel .sp-card .sp-pin.is-pin { border-color: #ff7ab8; color: #ff5fae; background: #fff3f9; }
+    #sidePanel .sp-card .sp-pin:hover { background: #e8f7ff; color: #005e87; filter: none; }
+    #sidePanel .sp-card .sp-pin.is-pin:hover { background: #ffe6f3; color: #e0458f; }
+    #sidePanel .sp-card .sp-pin svg { width: calc(34 * var(--gu)); height: calc(34 * var(--gu)); }
+    #sidePanel .sp-card .sp-plate {
+      position: absolute; left: calc(14 * var(--gu)); top: calc(234 * var(--gu)); width: calc(222 * var(--gu)); height: calc(78 * var(--gu));
+      display: flex; align-items: center; justify-content: center; padding: 0 calc(12 * var(--gu));
+      border-radius: calc(10 * var(--gu)); background: #435266; color: #ffffff; transform: skewX(-8deg); overflow: hidden;
+    }
+    #sidePanel .sp-card.cur .sp-plate { box-shadow: inset 0 0 0 calc(4 * var(--gu)) #6dd0fd; }
+    #sidePanel .sp-card .sp-plate > span {
+      transform: skewX(8deg); font-size: max(11px, calc(36 * var(--gu))); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    /* 名字 5 字以上逐級縮字級（不放省略號）；遊戲卡名字多為 2–4 字，用不到這幾條 */
+    #sidePanel .sp-card .sp-plate > span.s1 { font-size: max(11px, calc(30 * var(--gu))); }
+    #sidePanel .sp-card .sp-plate > span.s2 { font-size: max(10px, calc(26 * var(--gu))); letter-spacing: calc(-1 * var(--gu)); }
+    #sidePanel .sp-card .sp-plate > span.s3 { font-size: max(10px, calc(22 * var(--gu))); letter-spacing: calc(-1 * var(--gu)); }
+
+    /* ── 底部區 748–946（#f7f7f6）＋右下幾何裝飾；按鈕可見寬 512×176（prefab 520×180 扣透明邊；實測 604–936／984–1316）、
+          中心 (770,843)／(1148,843)、間距 74；
+          斜切 skewX(-10deg)；取消 #d3e8f0、確認 #77ddff＋Common_Btn_Normal_B_S_Pt 圖樣、停用 #d6d6d6 字 #828282（prefab） ── */
+    #sidePanel .sp-footer {
+      position: relative; z-index: 1; flex: none; height: calc(324 * var(--gu)); background: none; box-sizing: border-box;
+      display: flex; align-items: flex-start; justify-content: center; gap: calc(74 * var(--gu)); padding: calc(60 * var(--gu)) 0 0;
+    }
+    #sidePanel .sp-bigbtn, #spFilterPop .sp-bigbtn {
+      position: relative; flex: none; width: calc(512 * var(--gu)); height: calc(176 * var(--gu)); padding: 0; margin: 0; border: 0;
+      border-radius: calc(18 * var(--gu)); transform: skewX(-10deg); overflow: hidden;
+      font-size: max(15px, calc(72 * var(--gu))); font-weight: 900; color: #2d4664; letter-spacing: calc(2 * var(--gu)); cursor: pointer;
+    }
+    #sidePanel .sp-bigbtn > .sp-in, #spFilterPop .sp-bigbtn > .sp-in {
+      position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; transform: skewX(10deg);
+    }
+    #sidePanel .sp-bigbtn::before, #spFilterPop .sp-bigbtn::before {
+      content: ''; position: absolute; inset: 0; background: var(--ba-tex-btnpri) center / 100% 100% no-repeat;
+    }
+    #sidePanel .sp-bigbtn.cancel, #spFilterPop .sp-bigbtn.cancel {
+      background: #d3e8f0; box-shadow: inset 0 0 0 calc(2 * var(--gu)) #4f6a7c, 0 calc(8 * var(--gu)) 0 rgba(70, 82, 92, .5);
+    }
+    #sidePanel .sp-bigbtn.cancel::before, #spFilterPop .sp-bigbtn.cancel::before { opacity: .34; }
+    #sidePanel .sp-bigbtn.ok, #spFilterPop .sp-bigbtn.ok {
+      background: #77ddff; box-shadow: inset 0 0 0 calc(2 * var(--gu)) #3f86b4, 0 calc(8 * var(--gu)) 0 rgba(50, 112, 150, .5);
+    }
+    #sidePanel .sp-bigbtn.ok::before, #spFilterPop .sp-bigbtn.ok::before { opacity: .85; }
+    #sidePanel .sp-bigbtn:not(:disabled):hover, #spFilterPop .sp-bigbtn:not(:disabled):hover { filter: brightness(1.05); }
+    #sidePanel .sp-bigbtn:disabled, #spFilterPop .sp-bigbtn:disabled {
+      background: #d6d6d6; color: #828282; cursor: default; opacity: 1;
+      box-shadow: inset 0 0 0 calc(2 * var(--gu)) #b9b9b9, 0 calc(8 * var(--gu)) 0 rgba(90, 90, 90, .35);
+    }
+    #sidePanel .sp-bigbtn:disabled::before, #spFilterPop .sp-bigbtn:disabled::before { opacity: .16; }
+
+    /* ── 附屬彈窗共同：壓在主彈窗上、再加深一層遮罩 ── */
+    #spHelpPop.open, #spFilterPop.open { display: flex; }
+    #spHelpPop, #spFilterPop { z-index: 62; background: rgba(0, 0, 0, .25); }
+
+    /* ①「?」說明（遊戲「幫助」(344,137,1232,768)＝1900×1184；深色圖區 1804×907 @ (48,182)；頁點中心 y=1133） */
+    #spHelpPop { gap: calc(46 * var(--gu)); }
+    #spHelpPop .sp-frame { width: calc(1900 * var(--gu)); height: calc(1207 * var(--gu)); animation-duration: .3s; }
+    #spHelpPop .sp-helppages {
+      position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; margin: calc(49 * var(--gu)) calc(48 * var(--gu)) 0;
+      border-radius: calc(10 * var(--gu)); overflow: hidden;
+      background: linear-gradient(135deg, #22344b 0%, #1a2636 55%, #263a52 100%);
+    }
+    #spHelpPop .sp-helppage {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: calc(34 * var(--gu)); padding: calc(40 * var(--gu)); animation: spHelpSlide .45s ease-out both;
+    }
+    @keyframes spHelpSlide { from { opacity: 0; transform: translateX(6%); } to { opacity: 1; transform: none; } }
+    #spHelpPop .sp-helppage p {
+      margin: 0; font-size: max(15px, calc(52 * var(--gu))); font-weight: 900; line-height: 1.3; color: #ffffff; text-align: center;
+      text-shadow: 0 0 calc(8 * var(--gu)) #1f6fd0, 1px 0 #1f6fd0, -1px 0 #1f6fd0, 0 1px #1f6fd0, 0 -1px #1f6fd0,
+        1px 1px #1f6fd0, -1px -1px #1f6fd0, 1px -1px #1f6fd0, -1px 1px #1f6fd0;
+    }
+    #spHelpPop .sp-pagedots { position: relative; z-index: 1; flex: none; display: flex; justify-content: center; gap: calc(27 * var(--gu)); padding: calc(34 * var(--gu)) 0 0; }
+    #spHelpPop .sp-pagedots i { width: calc(19 * var(--gu)); height: calc(19 * var(--gu)); border-radius: 50%; background: #8e9bb0; }
+    #spHelpPop .sp-pagedots i.on { background: #2d4d72; }
+    #spHelpPop .sp-nav {
+      position: relative; z-index: 1; flex: none; width: calc(90 * var(--gu)); height: calc(150 * var(--gu)); padding: 0; border: 0; background: none;
+      color: #fbffff; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 0 calc(3 * var(--gu)) rgba(40, 60, 90, .8)) drop-shadow(0 calc(2 * var(--gu)) calc(2 * var(--gu)) rgba(0, 0, 0, .35));
+    }
+    #spHelpPop .sp-nav svg { width: calc(52 * var(--gu)); height: calc(62 * var(--gu)); }
+    #spHelpPop .sp-nav:disabled { opacity: .35; cursor: default; }
+
+    /* ②「顯示設定」（遊戲 (53,66,1814,892)＝2797×1375；左分頁欄 416 寬、分頁高 123；右側清單頭 #cfe9f8 高 100；
+          勾選框 #54ecff、單選藍點 #6fd1fb；底部雙鈕同主彈窗） */
+    #spFilterPop .sp-frame { width: calc(2797 * var(--gu)); height: calc(1398 * var(--gu)); --xr: calc(88 * var(--gu)); animation-duration: .3s; }
+    #spFilterPop .sp-titleband { height: calc(140 * var(--gu)); }
+    #spFilterPop .sp-filterbody {
+      position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; display: flex; gap: calc(20 * var(--gu)); box-sizing: border-box;
+      padding: calc(24 * var(--gu)) calc(70 * var(--gu)) calc(16 * var(--gu)) calc(45 * var(--gu)); background: none;
+    }
+    #spFilterPop .sp-ftabs { flex: none; width: calc(416 * var(--gu)); display: flex; flex-direction: column; background: #ffffff; }
+    #spFilterPop .sp-ftab {
+      height: calc(123 * var(--gu)); padding: 0; border: 0; background: #ffffff; color: #2d4663;
+      font-size: max(13px, calc(46 * var(--gu))); font-weight: 800; cursor: pointer;
+    }
+    #spFilterPop .sp-ftab.on { background: #c6e9ff; color: #2d6da3; box-shadow: inset calc(6 * var(--gu)) 0 0 #5cd3ff; }
+    #spFilterPop .sp-fmain { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; background: #ffffff; box-shadow: 0 0 0 calc(2 * var(--gu)) #d5dbe2; }
+    #spFilterPop .sp-fhead {
+      flex: none; height: calc(100 * var(--gu)); display: flex; align-items: center; justify-content: space-between;
+      padding: 0 calc(10 * var(--gu)) 0 calc(18 * var(--gu)); background: #cfe9f8;
+      color: #2d4663; font-size: max(13px, calc(44 * var(--gu))); font-weight: 800;
+    }
+    #spFilterPop #spReset { height: calc(88 * var(--gu)); width: calc(450 * var(--gu)); font-size: max(12px, calc(40 * var(--gu))); font-weight: 800; }
+    #spFilterPop #spReset svg { width: calc(44 * var(--gu)); height: calc(44 * var(--gu)); }
+    #spFilterPop .sp-fscroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: calc(6 * var(--gu)) calc(18 * var(--gu)); }
+    #spFilterPop .sp-fsec { display: none; }
+    #spFilterPop .sp-fsec.on { display: block; }
+    #spFilterPop .sp-fh {
+      display: flex; align-items: center; gap: calc(10 * var(--gu)); margin: calc(26 * var(--gu)) 0 calc(6 * var(--gu));
+      font-size: max(13px, calc(40 * var(--gu))); font-weight: 800; color: #2d4663;
+    }
+    #spFilterPop .sp-fh::before { content: ''; width: calc(8 * var(--gu)); height: calc(40 * var(--gu)); background: #5cd3ff; }
+    #spFilterPop .sp-row {
+      position: relative; display: flex; align-items: center; gap: calc(20 * var(--gu)); height: calc(140 * var(--gu));
+      padding: 0 calc(12 * var(--gu)); border-bottom: calc(2 * var(--gu)) dashed #d8dee6;
+      color: #2d4663; font-size: max(13px, calc(42 * var(--gu))); font-weight: 700; cursor: pointer;
+    }
+    #spFilterPop .sp-row:hover { background: #f3fbff; }
+    #spFilterPop .sp-row input { position: absolute; opacity: 0; pointer-events: none; }
+    #spFilterPop .sp-ckbox {
+      flex: none; width: calc(83 * var(--gu)); height: calc(83 * var(--gu)); border-radius: calc(10 * var(--gu)); background: #ffffff;
+      box-shadow: inset 0 0 0 calc(3 * var(--gu)) #b9c2cc, 0 calc(4 * var(--gu)) 0 rgba(120, 130, 140, .25);
+      display: flex; align-items: center; justify-content: center;
+    }
+    #spFilterPop .sp-ckbox svg { width: 68%; height: 68%; opacity: 0; }
+    #spFilterPop .sp-row input:checked + .sp-ckbox { background: #54ecff; box-shadow: inset 0 0 0 calc(3 * var(--gu)) #2fb8d8, 0 calc(4 * var(--gu)) 0 rgba(60, 170, 200, .35); }
+    #spFilterPop .sp-row input:checked + .sp-ckbox svg { opacity: 1; }
+    #spFilterPop .sp-rowicon {
+      flex: none; width: calc(64 * var(--gu)); height: calc(64 * var(--gu)); border-radius: calc(10 * var(--gu));
+      border: calc(3 * var(--gu)) solid #ff7ab8; background: #ffe1ef;
+    }
+    #spFilterPop .sp-radio { flex: none; width: calc(64 * var(--gu)); height: calc(64 * var(--gu)); border-radius: 50%; background: #ffffff; box-shadow: inset 0 0 0 calc(3 * var(--gu)) #b9c2cc; }
+    #spFilterPop .sp-row input:checked + .sp-radio { background: radial-gradient(circle, #6fd1fb 0 56%, #ffffff 58%); }
+    #spFilterPop .sp-footer {
+      position: relative; z-index: 1; flex: none; height: calc(209 * var(--gu)); background: none; box-sizing: border-box;
+      display: flex; align-items: flex-start; justify-content: center; gap: calc(60 * var(--gu)); padding: 0;
+    }
+
+    /* ── 左右緣輪播箭頭（遊戲 (17,495,34,54)／(1868,499,32,42)，白色帶灰描邊、無底色）；只在有值日生集合時顯示 ── */
+    #lobbyArrows[hidden] { display: none; }
+    #lobbyArrows { position: absolute; inset: 0; pointer-events: none; }
+    #lobbyArrows .la-btn {
+      position: absolute; top: 50%; transform: translateY(-50%); width: calc(110 * var(--gu)); height: calc(150 * var(--gu));
+      padding: 0; border: 0; background: none; color: #fbffff; opacity: .9; cursor: pointer; pointer-events: auto;
+      display: flex; align-items: center; justify-content: center;
+      filter: drop-shadow(0 0 calc(3 * var(--gu)) rgba(40, 60, 90, .8)) drop-shadow(0 calc(2 * var(--gu)) calc(2 * var(--gu)) rgba(0, 0, 0, .35));
+    }
+    #lobbyArrows .la-btn svg { width: calc(52 * var(--gu)); height: calc(83 * var(--gu)); }
+    #lobbyArrows #lobbyPrev { left: calc(-9 * var(--gu)); }
+    #lobbyArrows #lobbyNext { right: calc(7 * var(--gu)); }
+    #lobbyArrows .la-btn:hover { opacity: 1; }
+
+    /* 窄視窗（長寬比 ≤ 6:5；遊戲沒有這種比例）：照 2960 寬畫布換算會讓彈窗只佔 56% 寬、字小到名字被截斷，
+       改成主彈窗吃滿 94% 寬度（仍受高度上限 1600 單位約束）、說明彈窗 93%；顯示設定本來就是 94% 寬，不變。 */
+    @media (max-aspect-ratio: 6/5) {
+      #sidePanel .sp-frame { --gu: min(0.0005673vw, 0.0625vh); }
+      #spHelpPop .sp-frame { --gu: min(0.00049vw, 0.0625vh); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #sidePanel::before, #sidePanel .sp-frame, #sidePanel #sbList, #sidePanel .sp-searchrow,
+      #spHelpPop .sp-frame, #spHelpPop .sp-helppage, #spFilterPop .sp-frame { animation: none; }
+    }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -2178,6 +2542,12 @@
         <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><span class="btn-ico" id="icoSkip" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23SkipA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient></defs><path d="M11 14l20.5 18L11 50z" fill="url(#u23SkipA)" stroke="#2f7cc0" stroke-width="2" stroke-linejoin="round"/><path d="M33 14l20.5 18L33 50z" fill="url(#u23SkipA)" stroke="#2f7cc0" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 21l10.5 11-10.5 11z" fill="#43a7ee" stroke="#2f7cc0" stroke-width="1" stroke-linejoin="round"/><path d="M37.5 21L48 32 37.5 43z" fill="#43a7ee" stroke="#2f7cc0" stroke-width="1" stroke-linejoin="round"/></svg></span></button>
       </div>
     </div>
+    <!-- UI 2.5：畫面左右緣輪播箭頭（遊戲 (30,520)／(1880,520) 的白色箭頭；在值日生之間切換）。
+       放在 #hud 內：跟著 HUD 閒置淡出、錄影／專注／桌布模式一起隱藏。 -->
+    <div id="lobbyArrows" hidden>
+    <button id="lobbyPrev" class="la-btn" type="button" data-i18n-title="picker.prev" data-i18n-aria-label="picker.prev" title="上一位值日生" aria-label="上一位值日生"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5"/></svg></button>
+    <button id="lobbyNext" class="la-btn" type="button" data-i18n-title="picker.next" data-i18n-aria-label="picker.next" title="下一位值日生" aria-label="下一位值日生"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4.5 16 12l-7.5 7.5"/></svg></button>
+  </div>
   </div>
 
   <div id="infoPanel">
@@ -2198,18 +2568,96 @@
     </div>
   </div>
 
-  <div id="sidePanel">
-    <div class="sb-head">
-      <div class="sb-titlebar">
-        <div class="sb-title" data-i18n="hud.students">學生列表</div>
-        <button id="sbClose" class="btn" data-i18n-title="sidebar.close" title="收合"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/></svg></button>
-      </div>
-      <div class="sb-searchrow">
-        <div class="sb-searchbox"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.5 15.5 20 20"/></svg><input id="sbSearch" type="text" data-i18n-ph="sidebar.searchPh" data-i18n-aria-label="a11y.searchStudents" placeholder="搜尋學生 / 名稱 / ID…" /></div>
-        <button id="sbSort" class="btn" data-i18n-title="sidebar.sortName" title="名稱排序"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 4.5v15M7.5 19.5l-3-3M7.5 19.5l3-3"/><path d="M13 6.5h6.5M13 11.5h4.5M13 16.5h2.5"/></svg></button>
+  <!-- ════ UI 2.5（2026-12-19）：學遊戲「選擇值日生」彈窗 ════
+       原左側欄 #sidePanel 改成置中彈窗（遊戲 UICharacterSelectPopup）；ids 不變：sbSearch／sbSort／sbList／sbClose。
+       尺寸真值：實玩量測規格 GAME_UI_SPEC.md §3–§4（1920×1040，八班實玩）＋prefab（2960×1665 NGUI 單位）；
+       換算單位 --gu 定義在樣式表「UI 2.5」區塊。 -->
+  <div id="sidePanel" aria-hidden="true">
+    <div class="sp-frame" role="dialog" aria-modal="true" aria-labelledby="spTitle">
+      <i class="sp-bg" aria-hidden="true"></i>
+      <div class="sp-inner">
+        <i class="sp-deco top" aria-hidden="true"></i><i class="sp-deco bottom" aria-hidden="true"></i>
+        <div class="sp-titleband">
+          <div class="sp-titlewrap">
+            <span id="spTitle" class="sp-title" data-i18n="picker.title">選擇值日生</span>
+            <button id="spHelp" class="sp-help" type="button" data-i18n-title="picker.help" data-i18n-aria-label="picker.help" title="說明" aria-label="說明">?</button>
+          </div>
+          <button id="sbClose" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+        </div>
+        <div class="sp-toolbar">
+          <span id="spCountWrap" class="sp-count" aria-live="polite"></span>
+          <div class="sp-tools">
+            <button id="spRandom" class="sp-skew" type="button" aria-pressed="false"><span class="sp-in"><span class="sp-random-txt" data-i18n="picker.randomAll">全部隨機</span><span id="spSw" class="sp-sw">OFF</span></span></button>
+            <button id="spSearchBtn" class="sp-skew" type="button" aria-pressed="false" data-i18n-title="picker.search" data-i18n-aria-label="a11y.searchStudents" title="搜尋" aria-label="搜尋"><span class="sp-in"><svg class="sp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.2" cy="10.2" r="6.6"/><path d="M15.2 15.2 21 21"/></svg></span></button>
+            <button id="sbSort" class="sp-skew sp-sortbtn" type="button" data-i18n-title="picker.displayTitle" title="顯示設定"><span class="sp-funnel" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.5 3.5h19l-7.4 8.9v7.3l-4.2 2.4v-9.7z"/></svg></span><span class="sp-in"><span id="spSortLabel">名字</span></span><i class="sp-caret" aria-hidden="true"></i></button>
+            <button id="spOrder" class="sp-skew" type="button" data-i18n-title="picker.orderAsc" data-i18n-aria-label="picker.orderAsc" title="遞增" aria-label="遞增"><span class="sp-in"><svg class="sp-ico" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="sp-order-lines" d="M3.5 6h11M3.5 12h11M3.5 18h11"/><path class="sp-order-arrow" d="M19.6 5v14M16.2 15.6l3.4 3.5 3.4-3.5"/></svg></span></button>
+          </div>
+        </div>
+        <div class="sp-gridwrap">
+          <div id="spSearchRow" class="sp-searchrow">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.2" cy="10.2" r="6.6"/><path d="M15.2 15.2 21 21"/></svg>
+            <input id="sbSearch" type="text" data-i18n-ph="picker.searchPh" data-i18n-aria-label="a11y.searchStudents" placeholder="請輸入學生名稱" autocomplete="off" spellcheck="false" />
+          </div>
+          <div id="sbList" role="listbox"></div>
+        </div>
+        <div class="sp-footer">
+          <button id="spCancel" class="sp-bigbtn cancel" type="button"><span class="sp-in" data-i18n="picker.cancel">取消</span></button>
+          <button id="spOk" class="sp-bigbtn ok" type="button"><span class="sp-in" data-i18n="picker.ok">確認</span></button>
+        </div>
       </div>
     </div>
-    <div id="sbList"></div>
+  </div>
+
+  <!-- UI 2.5 附屬彈窗①：「?」說明（遊戲「幫助」：多頁輪播＋框外左右箭頭＋頁點） -->
+  <div id="spHelpPop" aria-hidden="true">
+    <button id="spHelpPrev" class="sp-nav" type="button" data-i18n-title="picker.prevPage" data-i18n-aria-label="picker.prevPage" title="上一頁" aria-label="上一頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></button>
+    <div class="sp-frame help" role="dialog" aria-modal="true" aria-labelledby="spHelpTitle">
+      <i class="sp-bg" aria-hidden="true"></i>
+      <div class="sp-inner">
+        <i class="sp-deco top" aria-hidden="true"></i><i class="sp-deco bottom" aria-hidden="true"></i>
+        <div class="sp-titleband"><span id="spHelpTitle" class="sp-title sp-title-solo" data-i18n="picker.help">說明</span><button id="spHelpClose" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button></div>
+        <div id="spHelpPages" class="sp-helppages"></div>
+        <div id="spHelpDots" class="sp-pagedots" aria-hidden="true"></div>
+      </div>
+    </div>
+    <button id="spHelpNext" class="sp-nav" type="button" data-i18n-title="picker.nextPage" data-i18n-aria-label="picker.nextPage" title="下一頁" aria-label="下一頁"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4.5 16.5 12 9 19.5"/></svg></button>
+  </div>
+
+  <!-- UI 2.5 附屬彈窗②：「顯示設定」（遊戲點 Lv 下拉開的排序／篩選彈窗：左分頁＋右清單＋全部重置） -->
+  <div id="spFilterPop" aria-hidden="true">
+    <div class="sp-frame filter" role="dialog" aria-modal="true" aria-labelledby="spFilterTitle">
+      <i class="sp-bg" aria-hidden="true"></i>
+      <div class="sp-inner">
+        <i class="sp-deco top" aria-hidden="true"></i><i class="sp-deco bottom" aria-hidden="true"></i>
+        <div class="sp-titleband"><span id="spFilterTitle" class="sp-title sp-title-solo" data-i18n="picker.displayTitle">顯示設定</span><button id="spFilterClose" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button></div>
+        <div class="sp-filterbody">
+          <div class="sp-ftabs" role="tablist">
+            <button id="spTabFilter" class="sp-ftab" type="button" role="tab" data-i18n="picker.filterTab">篩選</button>
+            <button id="spTabSort" class="sp-ftab" type="button" role="tab" data-i18n="picker.sortTab">排序</button>
+          </div>
+          <div class="sp-fmain">
+            <div class="sp-fhead"><span data-i18n="picker.list">清單</span>
+              <button id="spReset" class="sp-skew" type="button"><span class="sp-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4.5V9h-4.5"/></svg><span data-i18n="picker.resetAll">全部重置</span></span></button>
+            </div>
+            <div class="sp-fscroll">
+              <section id="spSecFilter" class="sp-fsec" role="tabpanel">
+                <h4 class="sp-fh" data-i18n="picker.sectionShow">顯示</h4>
+                <label class="sp-row"><input type="checkbox" id="spFJpOnly"><span class="sp-ckbox" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.6l4.3 4.3L19 6.8"/></svg></span><span class="sp-rowicon jp" aria-hidden="true"></span><span class="sp-rowtxt" data-i18n="set.jpOnly">顯示日服限定角色</span></label>
+              </section>
+              <section id="spSecSort" class="sp-fsec" role="tabpanel">
+                <h4 class="sp-fh" data-i18n="picker.sectionSort">排序</h4>
+                <label class="sp-row"><input type="radio" name="spSortKey" id="spSortName" value="name"><span class="sp-radio" aria-hidden="true"></span><span class="sp-rowtxt" data-i18n="picker.sortName">名字</span></label>
+                <label class="sp-row"><input type="radio" name="spSortKey" id="spSortTop" value="top"><span class="sp-radio" aria-hidden="true"></span><span class="sp-rowtxt" data-i18n="picker.sortTop">人氣排行</span></label>
+              </section>
+            </div>
+          </div>
+        </div>
+        <div class="sp-footer">
+          <button id="spFilterCancel" class="sp-bigbtn cancel" type="button"><span class="sp-in" data-i18n="picker.cancel">取消</span></button>
+          <button id="spFilterOk" class="sp-bigbtn ok" type="button"><span class="sp-in" data-i18n="picker.ok">確認</span></button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- UI 2.0：BA 大廳式底部導覽列（原 #sbCtrl 控制區整組搬進這裡，ids 不變） -->

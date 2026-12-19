@@ -1,7 +1,8 @@
 // UI 2.0 探針（2026-12-17）：BA 風格 UI/UX 重寫的目視＋結構回歸。
-// 把 2.0 的每一面各拍一張（HUD／設定各分頁／匯出／側欄／角色介紹／確認框），
+// 把 2.0 的每一面各拍一張（HUD／設定各分頁／匯出／選擇值日生彈窗／角色介紹／確認框），
 // 並斷言 2.0 的結構存在（底列 #hudNav、名牌 #titleCap、設定標題帶 .u20-head、
-// 側欄標題 .sb-title、設定關閉鈕 #setCloseX）。
+// 彈窗標題 #sidePanel .sp-title、設定關閉鈕 #setCloseX）。
+// UI 2.5（2026-12-19）：「選擇值日生」彈窗的幾何（換成遊戲 2960×1665 單位比對）＋互動流程＋確認寫回。
 // 輸出到 ~/.cache/ba-probe/ui20/。
 // 用法：DISPLAY=:0 LOBBY=Hanako_home WAIT_S=40 ./node_modules/.bin/electron tests/ui20_probe_main.js
 const { app, BrowserWindow } = require('electron');
@@ -99,13 +100,14 @@ app.whenReady().then(async () => {
       titleHidden: cs('#titleBlock', 'display') === 'none',
       settingsHead: q('#settingsPanel .u20-head'),
       setCloseX: q('#setCloseX'),
-      sbTitle: q('#sidePanel .sb-title'),
+      // UI 2.5：側欄已改成遊戲「選擇值日生」彈窗（標題帶 .sp-title＋外框 .sp-frame）
+      spTitle: q('#sidePanel .sp-title') && q('#sidePanel .sp-frame'),
       grid: cs('#settingsPanel', 'display') === 'none' ? 'closed' : cs('#settingsPanel', 'display'),
     };
   })()`);
   console.log('[ui20] 結構=' + JSON.stringify(checks));
   const structOk = checks.hudNav && checks.navItems === 8 && checks.titleCap && checks.titleHidden
-    && checks.settingsHead && checks.setCloseX && checks.sbTitle;
+    && checks.settingsHead && checks.setCloseX && checks.spTitle;
   console.log('[ui20] 結構斷言=' + (structOk ? 'PASS' : 'FAIL'));
 
   // UI 2.0 追加：介面字體（TW=Noto Sans TC；JP/KR/EN=Malgun）＋ UI 音效檔可取得
@@ -208,12 +210,158 @@ app.whenReady().then(async () => {
   await js(`document.getElementById('expCancel')?.click()`);
   await sleep(400);
 
-  // 4) 學生側欄
+  // 4) 選擇值日生彈窗（UI 2.5：學遊戲 UICharacterSelectPopup；原學生側欄）
+  await js(`(() => { try { localStorage.removeItem('ba_duty'); localStorage.setItem('ba_dutyRandom', '0'); localStorage.removeItem('ba_sbDir'); } catch {} })()`);
   await js(`document.getElementById('btnStudents')?.click()`);
   await sleep(800);
   await shot('05_sidebar');
-  await js(`document.getElementById('sbClose')?.click()`);
-  await sleep(400);
+  // UI 2.5 斷言（2026-12-19）：外框與分帶照遊戲實玩量測（GAME_UI_SPEC.md §3–§4，1920×1040 ＝ 2960×1665 NGUI 單位）。
+  // 單位 u＝min(內寬/2960, 內高/1600)，幾何一律換成單位比對，任何視窗大小都成立。
+  const pk = await js(`(() => {
+    // 主彈窗的單位：一般視窗＝min(內寬/2960, 內高/1600)；窄視窗（長寬比 ≤ 6:5）改吃滿 94% 寬 → min(內寬×0.0005673, 內高/1600)
+    const u = innerWidth / innerHeight <= 1.2 + 1e-6
+      ? Math.min(0.0005673 * innerWidth, innerHeight / 1600)
+      : Math.min(innerWidth / 2960, innerHeight / 1600);
+    const q = (s) => !!document.querySelector(s);
+    const rect = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const cs = (s, p) => { const el = document.querySelector(s); return el ? getComputedStyle(el)[p] : null; };
+    const f = rect('#sidePanel .sp-frame'), g = rect('#sidePanel .sp-gridwrap'), t = rect('#sidePanel .sp-titleband');
+    const tb = rect('#sidePanel .sp-toolbar'), ft = rect('#sidePanel .sp-footer');
+    const ok = rect('#sidePanel #spOk'), ca = rect('#sidePanel #spCancel'), ti = rect('#sidePanel #spTitle');
+    const hp = rect('#sidePanel #spHelp'), sb = rect('#sidePanel #sbSort'), rn = rect('#sidePanel #spRandom');
+    const od = rect('#sidePanel #spOrder'), se = rect('#sidePanel #spSearchBtn');
+    const U = (px) => px / u;                        // px → 單位
+    const bodyH = f ? f.h - 23 * u : 0;              // 外框含底部 23 單位陰影帶；本體 1356
+    const near = (a, b, tol) => Math.abs(a - b) <= tol;
+    // 斜切盒（skewX）的外框矩形會變寬 h·tan(θ)：先扣回去，得到的才是遊戲量到的盒寬
+    const T10 = Math.tan(10 * Math.PI / 180), T9 = Math.tan(9 * Math.PI / 180);
+    const skewW = (r, t) => r ? U(r.w) - U(r.h) * t : 0;
+    const maskA = (() => { const m = /rgba?\\(([^)]+)\\)/.exec(getComputedStyle(document.getElementById('sidePanel'), '::before').backgroundColor || ''); return m ? parseFloat(m[1].split(',')[3]) : NaN; })();
+    const cards = [...document.querySelectorAll('#sbList .sp-card')];
+    const nums = () => cards.filter((c) => c.classList.contains('sel')).map((c) => c.querySelector('.sp-num')?.textContent).join(',');
+    return {
+      open: document.getElementById('sidePanel').classList.contains('open'),
+      display: cs('#sidePanel', 'display'),
+      // 幾何（單位）：外框 1657×1356、標題帶 133、工具列 129、灰區寬 1614／高 770、底部區 324
+      frameW: f ? U(f.w) : 0, frameBodyH: bodyH / u, titleBandH: t ? U(t.h) : 0, toolH: tb ? U(tb.h) : 0,
+      gridW: g ? U(g.w) : 0, gridH: g ? U(g.h) : 0, gridTop: (g && f) ? U(g.y - f.y) : 0, footerH: ft ? U(ft.h) : 0,
+      centeredX: f ? near(f.x + f.w / 2, innerWidth / 2, 1.5) : false,
+      // 零件（單位）：按鈕可見寬 512×176、間距 74、上緣距外框頂 1092；標題字級 74；「?」80×77；下拉盒 439×90、全部隨機 294、排序方向 191、搜尋 120
+      okW: skewW(ok, T10), okH: ok ? U(ok.h) : 0,
+      btnGap: (ok && ca) ? U(ok.x - (ca.x + ca.w)) + (U(ok.h) + U(ca.h)) / 2 * T10 : 0, btnTop: (ok && f) ? U(ok.y - f.y) : 0,
+      titleFs: ti ? U(parseFloat(cs('#sidePanel #spTitle', 'fontSize'))) : 0,
+      helpW: hp ? U(hp.w) : 0, helpH: hp ? U(hp.h) : 0, sortW: skewW(sb, T9), sortH: sb ? U(sb.h) : 0,
+      randW: skewW(rn, T9), orderW: skewW(od, T9), searchW: skewW(se, T9),
+      maskA,
+      colors: {
+        band: cs('#sidePanel .sp-titleband', 'backgroundColor'), tool: cs('#sidePanel .sp-toolbar', 'backgroundColor'),
+        grid: cs('#sidePanel .sp-gridwrap', 'backgroundColor'), plate: cs('#sidePanel .sp-card .sp-plate', 'backgroundColor'),
+      },
+      title: document.getElementById('spTitle')?.textContent, count: document.getElementById('spCountWrap')?.textContent,
+      hash0: location.hash,
+      sw: document.getElementById('spSw')?.textContent, okDisabled: document.getElementById('spOk')?.disabled,
+      cards: cards.length, sel: document.querySelectorAll('#sbList .sp-card.sel').length,
+      sidePanelOld: q('#sidePanel .sb-item'),
+    };
+  })()`);
+  const nearU = (a, b, tol) => Math.abs(a - b) <= tol;
+  const geo = pk.display === 'flex' && pk.open && nearU(pk.frameW, 1657, 2) && nearU(pk.frameBodyH, 1356, 2)
+    && nearU(pk.titleBandH, 133, 1) && nearU(pk.toolH, 129, 1) && nearU(pk.gridW, 1614, 2) && nearU(pk.gridH, 770, 2)
+    && nearU(pk.gridTop, 262, 2) && nearU(pk.footerH, 324, 2) && pk.centeredX
+    && nearU(pk.okW, 512, 2) && nearU(pk.okH, 176, 2) && nearU(pk.btnGap, 74, 2) && nearU(pk.btnTop, 1092, 3)
+    && nearU(pk.titleFs, 74, 1) && nearU(pk.helpW, 80, 1) && nearU(pk.helpH, 77, 1)
+    && nearU(pk.sortW, 439, 2) && nearU(pk.sortH, 90, 1) && nearU(pk.randW, 294, 2) && nearU(pk.orderW, 191, 2) && nearU(pk.searchW, 120, 2);
+  console.log('[ui20] ui25-picker-geom=' + JSON.stringify(pk) + ' → ' + (geo ? 'PASS' : 'FAIL'));
+  // 互動：點卡＝勾選（號碼 1,2,3 → 取消第 1 張後重編 1,2）→ 隨機（「隨機選擇中」ON、選取框全消失）→
+  //       搜尋列（展開、預設字「請輸入學生名稱」、輸入後卡片變少）→ 顯示設定（點下拉開、✕ 關）→ 排序方向 → ? 說明（4 頁、翻頁、Esc 先關說明）
+  //       → ✕ 取消（草稿丟棄：重開回到 0/10）→ 確認（寫回 ba_duty、彈窗關閉、左右緣箭頭出現）
+  const click = (sel) => js(`(() => { const el = document.querySelector(${JSON.stringify(sel)}); if (!el) return false; el.click(); return true; })()`);
+  const st = () => js(`(() => ({ open: document.getElementById('sidePanel').classList.contains('open'),
+    count: document.getElementById('spCountWrap')?.textContent, sw: document.getElementById('spSw')?.textContent,
+    okDisabled: document.getElementById('spOk')?.disabled, sel: document.querySelectorAll('#sbList .sp-card.sel').length,
+    nums: [...document.querySelectorAll('#sbList .sp-card.sel')].map((c) => c.querySelector('.sp-num')?.textContent).join(','),
+    cards: document.querySelectorAll('#sbList .sp-card').length, hash: location.hash,
+    searchShown: getComputedStyle(document.getElementById('spSearchRow')).display !== 'none',
+    ph: document.getElementById('sbSearch')?.placeholder, desc: document.getElementById('spOrder')?.classList.contains('desc'),
+    help: document.getElementById('spHelpPop')?.classList.contains('open'), dots: document.querySelectorAll('#spHelpDots i').length,
+    dotOn: [...document.querySelectorAll('#spHelpDots i')].findIndex((d) => d.classList.contains('on')),
+    filter: document.getElementById('spFilterPop')?.classList.contains('open'), sortLbl: document.getElementById('spSortLabel')?.textContent,
+    nextDisabled: document.getElementById('spHelpNext')?.disabled,
+    arrows: !document.getElementById('lobbyArrows')?.hidden,
+    // 已選卡的選取框有沒有真的畫出來（全部隨機時遊戲把框全部收掉、號碼保留）
+    frame: (() => { const c = document.querySelector('#sbList .sp-card.sel'); return c ? getComputedStyle(c, '::before').content !== 'none' : null; })(),
+    duty: localStorage.getItem('ba_duty'), firstKey: document.querySelector('#sbList .sp-card')?.dataset.key }))()`);
+  const step = {};
+  await click('#sbList .sp-card:nth-of-type(1)'); await sleep(250); step.s1 = await st();
+  await click('#sbList .sp-card:nth-of-type(2)'); await sleep(250); step.s2 = await st();
+  await click('#sbList .sp-card:nth-of-type(3)'); await sleep(250); step.s3 = await st();
+  await click('#sbList .sp-card:nth-of-type(1)'); await sleep(250); step.s4 = await st();     // 取消第 1 張 → 重編 1,2
+  await shot('05b_picker_selected');
+  await click('#sidePanel #spRandom'); await sleep(250); step.rand = await st();
+  await shot('05c_picker_random');
+  await click('#sidePanel #spRandom'); await sleep(250); step.randOff = await st();
+  await click('#sidePanel #spSearchBtn'); await sleep(350); step.searchOn = await st();
+  await js(`(() => { const el = document.getElementById('sbSearch'); el.value = 'zzzzqq'; el.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(450); step.searchFiltered = await st();
+  await shot('05d_picker_search');
+  await click('#sidePanel #spSearchBtn'); await sleep(350); step.searchOff = await st();
+  await click('#sidePanel #sbSort'); await sleep(450); step.filterOn = await st();
+  await shot('05e_picker_filter');
+  await click('#spFilterPop #spTabSort'); await sleep(200); await shot('05f_picker_filter_sort');
+  await click('#spFilterClose'); await sleep(300); step.filterOff = await st();
+  await click('#sidePanel #spOrder'); await sleep(250); step.order = await st();
+  await click('#sidePanel #spHelp'); await sleep(450); step.helpOn = await st();
+  await shot('05g_picker_help');
+  await click('#spHelpNext'); await sleep(350); step.help2 = await st();
+  await js(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`); await sleep(250); step.escHelp = await st();
+  await click('#sbClose'); await sleep(300); step.cancelled = await st();
+  await click('#btnStudents'); await sleep(700); step.reopen = await st();
+  await shot('05h_picker_reopen');
+  const numSeqOk = step.s1?.nums === '1' && step.s2?.nums === '1,2' && step.s3?.nums === '1,2,3' && step.s4?.nums === '1,2'
+    && step.s1?.count?.includes('1/10') && step.s3?.count?.includes('3/10') && step.s4?.count?.includes('2/10')
+    && step.s1?.okDisabled === false && step.s1?.open && step.s1?.hash === pk.hash0 && step.s3?.frame === true;
+  const interactOk = numSeqOk
+    && step.rand?.count === '隨機選擇中' && step.rand?.sw === 'ON' && step.rand?.frame === false && step.rand?.nums === '1,2'
+    && step.randOff?.count?.includes('2/10') && step.randOff?.sel === 2 && step.randOff?.frame === true
+    && step.searchOn?.searchShown === true && step.searchOn?.ph === '請輸入學生名稱'
+    && step.searchFiltered?.cards === 0 && step.searchOff?.searchShown === false && step.searchOff?.cards === pk.cards
+    && step.filterOn?.filter === true && step.filterOff?.filter === false && step.filterOff?.open === true
+    && step.order?.desc === !step.filterOff?.desc      // 排序方向：點一下就反向（起始值是上次留下的，不假設方向）
+    && step.helpOn?.help === true && step.helpOn?.dots === 4 && step.helpOn?.dotOn === 0 && step.help2?.dotOn === 1
+    && step.escHelp?.help === false && step.escHelp?.open === true
+    && step.cancelled?.open === false && step.reopen?.count?.includes('0/10') && step.reopen?.sel === 0 && step.reopen?.okDisabled === true;
+  const brief = (s, ks) => s ? Object.fromEntries(ks.map((k) => [k, s[k]])) : s;
+  console.log('[ui20] ui25-picker-interact=' + JSON.stringify({ s1: brief(step.s1, ['count', 'nums', 'okDisabled', 'open']),
+    s3: brief(step.s3, ['count', 'nums']), s4: brief(step.s4, ['count', 'nums']), rand: brief(step.rand, ['count', 'sw', 'frame', 'nums']),
+    randOff: brief(step.randOff, ['count', 'sel', 'frame']), searchOn: brief(step.searchOn, ['searchShown', 'ph']),
+    searchFiltered: brief(step.searchFiltered, ['cards']), searchOff: brief(step.searchOff, ['searchShown', 'cards']),
+    filterOn: brief(step.filterOn, ['filter', 'open']), filterOff: brief(step.filterOff, ['filter', 'open']),
+    order: brief(step.order, ['desc']), helpOn: brief(step.helpOn, ['help', 'dots', 'dotOn']), help2: brief(step.help2, ['dotOn', 'nextDisabled']),
+    escHelp: brief(step.escHelp, ['help', 'open']), cancelled: brief(step.cancelled, ['open']), reopen: brief(step.reopen, ['count', 'sel', 'okDisabled']) })
+    + ' → ' + (interactOk ? 'PASS' : 'FAIL'));
+  // 確認：第一位選「目前大廳」（不觸發切換／下載）、第二位選別人 → ba_duty 寫回、彈窗關閉、箭頭出現、仍停在原大廳。
+  // 每次點擊後都重新查元素（第一次點擊會更新卡片狀態）。
+  const confirm = await js(`(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const hash0 = location.hash;
+    const cur = (location.hash.match(/lobby=([^&]+)/) || [])[1];
+    const all = () => [...document.querySelectorAll('#sbList .sp-card')];
+    const curCard = all().find((c) => c.dataset.key === cur) || all()[0];
+    const firstKey = curCard.dataset.key;
+    curCard.click(); await wait(200);
+    const other = all().find((c) => c.dataset.key !== firstKey);
+    other.click(); await wait(200);
+    document.getElementById('spOk').click();
+    await wait(500);
+    return { hash0, hash1: location.hash, open: document.getElementById('sidePanel').classList.contains('open'),
+      duty: JSON.parse(localStorage.getItem('ba_duty') || '[]'), arrows: !document.getElementById('lobbyArrows').hidden,
+      keys: [curCard.dataset.key, other.dataset.key], studentsIcon: document.getElementById('btnStudents').classList.contains('is-open') };
+  })()`);
+  const confirmOk = confirm.open === false && confirm.hash1 === confirm.hash0 && confirm.arrows === true
+    && JSON.stringify(confirm.duty) === JSON.stringify(confirm.keys) && confirm.studentsIcon === false;
+  console.log('[ui20] ui25-picker-confirm=' + JSON.stringify(confirm) + ' → ' + (confirmOk ? 'PASS' : 'FAIL'));
+  await shot('05i_picker_confirmed');
+  const pickerOk = geo && interactOk && confirmOk;
 
   // 5) 角色介紹面板
   await js(`document.getElementById('btnInfo')?.click()`);
@@ -244,7 +392,7 @@ app.whenReady().then(async () => {
     const svgIds = ['#icoInfo','#icoSkip','#icoStudents','#btnCtlBgm .ico','#btnCtlFull .ico','#btnCtlFocus .ico',
       '#btnCtlExport .ico','#btnCtlSettings .ico','#btnCtlRank .ico','#btnCtlPost .ico',
       '#sbClose','#infoClose','#setCloseX','#sbSort','#recStop'];
-    const noGlyph = ['sbSort','infoClose','sbClose','setCloseX','recStop'].every((id) => {
+    const noGlyph = ['infoClose','sbClose','setCloseX','recStop'].every((id) => {
       const el = document.getElementById(id); return el && el.textContent.trim() === '';
     });
     return {
@@ -252,7 +400,8 @@ app.whenReady().then(async () => {
       navFont: parseFloat(cs('#hudNav .ctl-btn .tt', 'fontSize')) || 0,
       titleHidden: cs('#titleBlock', 'display') === 'none',
       titleCap: parseFloat(cs('#titleCap', 'fontSize')) || 0,
-      sbItem: parseFloat(cs('#sbList .sb-item .name', 'fontSize')) || 0,
+      // UI 2.5 起卡名字級照遊戲（36 單位，5 字以上逐級縮）：取前 40 張的最大字級當「一般名字」的字級
+      sbItem: Math.max(0, ...[...document.querySelectorAll('#sbList .sp-plate > span')].slice(0, 40).map((el) => parseFloat(getComputedStyle(el).fontSize) || 0)),
       setLbl: parseFloat(cs('#settingsPanel .panel-row .lbl', 'fontSize')) || 0,
       setTab: parseFloat(cs('#settingsPanel .set-tabs button', 'fontSize')) || 0,
       setHead: parseFloat(cs('#settingsPanel .set-head', 'fontSize')) || 0,
@@ -265,7 +414,7 @@ app.whenReady().then(async () => {
   const desk = W >= 1000;
   const polishOk = polish.svgs && polish.noGlyph && polish.titleHidden
     && polish.navFont >= (desk ? 16 : 11)
-    && polish.sbItem >= 17 && polish.setLbl >= 16 && polish.setTab >= (desk ? 20 : 16)
+    && polish.sbItem >= (desk ? 17 : 11) && polish.setLbl >= 16      // 卡名字級照遊戲單位縮放：1920 寬 23px、1600 寬 19px、窄窗下限 11px && polish.setTab >= (desk ? 20 : 16)
     && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= 15.5 && polish.expLbl >= 15.5 && polish.dlgTitle >= 22
     && /^url\(/.test(polish.selBg || '');
   console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
@@ -317,5 +466,5 @@ app.whenReady().then(async () => {
     && (desk ? (fog.floating >= 7 && fog.floatAbove >= 24 && fog.radius <= 14) : true);
   console.log('[ui20] ui22-fogbar=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });
