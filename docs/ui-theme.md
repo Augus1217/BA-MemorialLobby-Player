@@ -647,3 +647,18 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   ✕ 79.5／61；4 滑桿 100；拉 BGM→40 → 標籤 40＋`ba_vol.bgm=0.4`；靜音核選↔`btnCtlBgm.off`；基本值還原 100 與 `ba_vol.bgm=1`；
   ✕／Esc 關）＋拍 `09_vol`。
 - 驗證：1920×1040 與 720×900 全 PASS（含像素層 69/69）、console 零錯誤、Electron 歸零；gcl 99/99（重錨後）；lint OK；vite build OK。
+
+## UI 2.5m（2026-12-19 晚）：濾鏡彈窗（P10）
+
+- **原型**：遊戲沒有濾鏡設定視窗 → 借用「選項」視窗文法（卡片列 156u＋滑桿沿用 2.5c 的 `.exp-*` 樣式、選擇器已加 `#postPanel`）；
+  ON/OFF 開關照遊戲「全部隨機」開關（S01 017 實測 72×36px＝111×55u，ON `#0780fd`／OFF `#f3f4f4`，白色圓滑塊）。
+  外框 2090×1289u（標題「濾鏡效果」、✕ 79.5／61）、5 張白卡（啟用濾鏡＋強度／色散／LGG／Panini）、底部「取消／套用」527×160。
+- **行為**：`#btnCtlPost` 改開彈窗（不再直接切換）；彈窗內滑桿 0–200%（100%＝遊戲原值）、開關＝`baPostOn`。
+  滑桿只改 **draft**，按「套用」才寫 `localStorage ba_post_user`（4 個倍率）＋`ba_post`（'1'/'0'）並 `applyPostGrade`／`syncFlashFilters`；
+  「取消」／✕／Esc／遮罩丟棄 draft（值不變）。倍率在 `effectivePostCfg()` 最後乘上：強度→`e/c/s/cf/hue`、LGG→`g/gm/l`、色散→`ch`、Panini→`p[0]`。
+- **如實記錄**：① 方案寫「左分頁 強度/色散/LGG/Panini＋右側 4 格預覽」，改採單欄 4 卡＋開關（與 P11 音量彈窗同一套選項視窗文法，沒有預覽格——
+  預覽格要另開 4 個小 renderer，成本與風險高）；② 倍率是乘在遊戲原值上（100% 還原），不是遊戲資料欄位；③ 開啟時只影響 `baPostOn` 為 true 的後製路徑。
+- **探針**：`ui20_probe_main.js` 新增 `ui25m-post`（點 `btnCtlPost` 開窗不切換；外框 2090×1289、標題「濾鏡效果」70／130、✕ 79.5／61；
+  開關 ON `rgb(7,128,253)`／OFF `rgb(243,244,244)`；4 滑桿 100；強度→50 套用 → `ba_post_user.strength=0.5`、`ba_post='1'`；
+  重開顯示 50、改 80 取消 → 仍 0.5；關開關套用 → `ba_post='0'`、底列鈕 off；還原 100/ON）＋拍 `10_post`。
+- 驗證：1920×1040 與 720×900 全 PASS（含像素層 69/69）、console 零錯誤、Electron 歸零；gcl 99/99（重錨後）；lint OK；vite build OK。

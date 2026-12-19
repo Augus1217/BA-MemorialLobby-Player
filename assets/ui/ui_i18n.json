@@ -281,7 +281,14 @@
     "vol.sfx": "音效",
     "vol.voice": "語音",
     "vol.mute": "靜音",
-    "vol.reset": "基本值"
+    "vol.reset": "基本值",
+    "post.title": "濾鏡效果",
+    "post.on": "啟用濾鏡",
+    "post.strength": "強度",
+    "post.chroma": "色散",
+    "post.lgg": "LGG",
+    "post.panini": "Panini",
+    "post.apply": "套用"
   },
   "zh-CN": {
     "boot.checking": "检查更新中……",
@@ -565,7 +572,14 @@
     "vol.sfx": "音效",
     "vol.voice": "语音",
     "vol.mute": "静音",
-    "vol.reset": "默认值"
+    "vol.reset": "默认值",
+    "post.title": "滤镜效果",
+    "post.on": "启用滤镜",
+    "post.strength": "强度",
+    "post.chroma": "色散",
+    "post.lgg": "LGG",
+    "post.panini": "Panini",
+    "post.apply": "应用"
   },
   "ja": {
     "boot.checking": "確認中です……",
@@ -849,7 +863,14 @@
     "vol.sfx": "効果音",
     "vol.voice": "ボイス",
     "vol.mute": "ミュート",
-    "vol.reset": "基本値"
+    "vol.reset": "基本値",
+    "post.title": "フィルター効果",
+    "post.on": "フィルターを有効にする",
+    "post.strength": "強度",
+    "post.chroma": "色収差",
+    "post.lgg": "LGG",
+    "post.panini": "Panini",
+    "post.apply": "適用"
   },
   "en": {
     "boot.checking": "Checking for updates...",
@@ -1133,7 +1154,14 @@
     "vol.sfx": "Sound effects",
     "vol.voice": "Voice",
     "vol.mute": "Mute",
-    "vol.reset": "Defaults"
+    "vol.reset": "Defaults",
+    "post.title": "Filter",
+    "post.on": "Enable filter",
+    "post.strength": "Strength",
+    "post.chroma": "Chromatic aberration",
+    "post.lgg": "LGG",
+    "post.panini": "Panini",
+    "post.apply": "Apply"
   },
   "ko": {
     "boot.checking": "업데이트 확인 중...",
@@ -1417,6 +1445,13 @@
     "vol.sfx": "효과음",
     "vol.voice": "보이스",
     "vol.mute": "음소거",
-    "vol.reset": "기본값"
+    "vol.reset": "기본값",
+    "post.title": "필터 효과",
+    "post.on": "필터 사용",
+    "post.strength": "강도",
+    "post.chroma": "색수차",
+    "post.lgg": "LGG",
+    "post.panini": "Panini",
+    "post.apply": "적용"
   }
 }

@@ -882,6 +882,76 @@ app.whenReady().then(async () => {
   await js(`document.getElementById('volCloseX')?.click()`);
   await sleep(200);
 
+  // UI 2.5m（P10）：濾鏡彈窗（4 滑桿＋ON/OFF 開關＋取消／套用；點底列開彈窗不再直接切換）
+  const post = await js(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const narrow = innerWidth / innerHeight <= 1.2 + 1e-6;
+    const u = narrow ? Math.min(innerWidth * 0.94 / 2090, innerHeight / 1600) : Math.min(innerWidth / 2960, innerHeight / 1600);
+    const q = (s) => document.querySelector(s);
+    const r = (s) => { const el = q(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const out = {};
+    try { localStorage.removeItem('ba_post_user'); } catch {}
+    const wasOn = !document.getElementById('btnCtlPost')?.classList.contains('off');
+    out.wasOn = wasOn;
+    document.getElementById('btnCtlPost')?.click(); await sleep(400);
+    const pp = document.getElementById('postPanel');
+    out.open = pp?.classList.contains('open');
+    out.stillOn = !document.getElementById('btnCtlPost')?.classList.contains('off');   // 點底列不再直接切換
+    const frame = r('#postPanel .sp-frame'), tb = r('#postPanel .sp-titleband'), xb = r('#postCloseX');
+    out.w = frame ? frame.w / u : 0; out.h = frame ? frame.h / u : 0;
+    out.title = q('#postPanel .sp-title')?.textContent?.trim();
+    out.titleFs = q('#postPanel .sp-title') ? parseFloat(getComputedStyle(q('#postPanel .sp-title')).fontSize) / u : 0;
+    out.bandH = tb ? tb.h / u : 0;
+    out.xR = (xb && frame) ? (frame.x + frame.w - xb.x - xb.w / 2) / u : 0;
+    out.xY = (xb && frame) ? (xb.y + xb.h / 2 - frame.y) / u : 0;
+    out.swOn = document.getElementById('postSw')?.classList.contains('on');
+    out.swBg = document.getElementById('postSw') ? getComputedStyle(document.getElementById('postSw')).backgroundColor : '';
+    out.sliders = [...document.querySelectorAll('#postPanel input[type=range]')].map((el) => el.value);
+    const s1 = document.getElementById('postStrength');
+    s1.value = '50'; s1.dispatchEvent(new Event('input', { bubbles: true })); await sleep(60);
+    document.getElementById('postApply')?.click(); await sleep(250);
+    out.appliedClosed = !pp.classList.contains('open');
+    out.saved1 = JSON.parse(localStorage.getItem('ba_post_user') || 'null');
+    out.baPost1 = localStorage.getItem('ba_post');
+    document.getElementById('btnCtlPost')?.click(); await sleep(350);
+    out.reopenStrength = document.getElementById('postStrength')?.value;
+    s1.value = '80'; s1.dispatchEvent(new Event('input', { bubbles: true })); await sleep(60);
+    document.getElementById('postCancel')?.click(); await sleep(250);
+    out.cancelClosed = !pp.classList.contains('open');
+    out.savedAfterCancel = JSON.parse(localStorage.getItem('ba_post_user') || 'null');
+    // 開關 OFF + 套用 → ba_post '0'、底列鈕 off；再還原
+    document.getElementById('btnCtlPost')?.click(); await sleep(350);
+    document.getElementById('postSw')?.click(); await sleep(250);   // 等 background .12s 過渡完
+    out.swOffClass = !document.getElementById('postSw')?.classList.contains('on');
+    out.swOffBg = getComputedStyle(document.getElementById('postSw')).backgroundColor;
+    document.getElementById('postApply')?.click(); await sleep(250);
+    out.baPostOff = localStorage.getItem('ba_post');
+    out.btnOff = document.getElementById('btnCtlPost')?.classList.contains('off');
+    document.getElementById('btnCtlPost')?.click(); await sleep(350);
+    document.getElementById('postSw')?.click(); await sleep(60);
+    const sl = [...document.querySelectorAll('#postPanel input[type=range]')];
+    for (const el of sl) { el.value = '100'; el.dispatchEvent(new Event('input', { bubbles: true })); }
+    document.getElementById('postApply')?.click(); await sleep(250);
+    out.restoredOn = !document.getElementById('btnCtlPost')?.classList.contains('off');
+    out.restoredVol = JSON.parse(localStorage.getItem('ba_post_user') || 'null');
+    return out;
+  })()`);
+  const nearP10 = (a, b, tol) => Math.abs(a - b) <= tol;
+  const postOk = post.wasOn && post.open && post.stillOn && nearP10(post.w, 2090, 2) && nearP10(post.h, 1289, 2)
+    && post.title === '濾鏡效果' && nearP10(post.titleFs, 70, 1) && nearP10(post.bandH, 130, 1) && nearP10(post.xR, 79.5, 2) && nearP10(post.xY, 61, 1)
+    && post.swOn === true && post.swBg === 'rgb(7, 128, 253)'
+    && JSON.stringify(post.sliders) === JSON.stringify(['100', '100', '100', '100'])
+    && post.appliedClosed && post.saved1 && nearP10(post.saved1.strength, 0.5, 0.01) && post.baPost1 === '1'
+    && post.reopenStrength === '50' && post.cancelClosed && post.savedAfterCancel && nearP10(post.savedAfterCancel.strength, 0.5, 0.01)
+    && post.swOffClass && post.swOffBg === 'rgb(243, 244, 244)' && post.baPostOff === '0' && post.btnOff
+    && post.restoredOn && post.restoredVol && nearP10(post.restoredVol.strength, 1, 0.001);
+  console.log('[ui20] ui25m-post=' + JSON.stringify(post) + ' → ' + (postOk ? 'PASS' : 'FAIL'));
+  await js(`document.getElementById('btnCtlPost')?.click()`);
+  await sleep(400);
+  await shot('10_post');
+  await js(`document.getElementById('postCancel')?.click()`);
+  await sleep(200);
+
   // UI 2.5i（P14）：按壓回饋——所有 :active 規則的 transform 必須是 none（遊戲按壓本體不變，放開才生效）
   const p14 = await js(`(() => {
     const bad = [];
@@ -981,5 +1051,5 @@ app.whenReady().then(async () => {
       if (r.stderr) console.log(r.stderr.trim()); }
   } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && volOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && volOk && postOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

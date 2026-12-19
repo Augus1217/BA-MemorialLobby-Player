@@ -8746,6 +8746,16 @@ function loadPostConfig() {
 }
 let baPostOn = true;   // 預設開：還原遊戲內建後製（光環色散等全 lobby 都有）
 try { if (localStorage.getItem('ba_post') === '0') baPostOn = false; } catch {}
+// UI 2.5m（P10）：濾鏡彈窗的使用者倍率（100%＝遊戲原值；localStorage ba_post_user）
+const POST_USER_DEF = { on: true, strength: 1, chroma: 1, lgg: 1, panini: 1 };
+let POST_USER = { ...POST_USER_DEF };
+try {
+  const raw = JSON.parse(localStorage.getItem('ba_post_user') || 'null');
+  if (raw && typeof raw === 'object') {
+    if (typeof raw.on === 'boolean') POST_USER.on = raw.on;
+    for (const k of ['strength', 'chroma', 'lgg', 'panini']) if (typeof raw[k] === 'number' && isFinite(raw[k])) POST_USER[k] = Math.min(2, Math.max(0, raw[k]));
+  }
+} catch {}
 // mild 模式跳過 exposure（官方 5.5EV 是補償遊戲內更暗的客製 shader；我們的
 // unlit 重現直接套會爆白）。panini/chroma/LGG 兩種模式都套。
 let POST_MODE = 'mild';
@@ -8998,6 +9008,25 @@ function effectivePostCfg(lobby, cfg) {
     }
     // hueShift（ch0325 −86°）：idle 值＝deg×w_static（URP _HueSatCon.x＝deg/360）
     if (c.hue != null) out.hue = c.hue * w;
+  }
+  // UI 2.5m（P10）：使用者倍率（100%＝原值；強度=分級、LGG=增益/伽瑪/提升、色散、Panini）
+  {
+    const U = POST_USER;
+    const k = U.strength, kl = U.lgg, kc = U.chroma, kp = U.panini;
+    if (k !== 1) {
+      if (out.e != null) out.e = Math.pow(out.e, k);
+      if (out.c != null) out.c = 1 + (out.c - 1) * k;
+      if (out.s != null) out.s = 1 + (out.s - 1) * k;
+      if (out.cf) out.cf = out.cf.map((v) => 1 + (v - 1) * k);
+      if (out.hue != null) out.hue = out.hue * k;
+    }
+    if (kl !== 1) {
+      if (out.g) out.g = out.g.map((v) => 1 + (v - 1) * kl);
+      if (out.gm) out.gm = out.gm.map((v) => 1 + (v - 1) * kl);
+      if (out.l) out.l = out.l.map((v) => v * kl);
+    }
+    if (kc !== 1 && out.ch != null) out.ch = out.ch * kc;
+    if (kp !== 1 && out.p) out.p = [out.p[0] * kp, out.p.length > 1 ? out.p[1] : 1];
   }
   return out;
 }
@@ -11605,22 +11634,65 @@ async function init() {
   });
 
   // ---- 後製濾鏡（Volume 色散/LGG/Panini）開關，持久化（預設開） ----
+  // ---- UI 2.5m（P10）：濾鏡彈窗（draft → 套用才寫 ba_post／ba_post_user；取消丟棄）----
+  let _postDraft = null;
+  const syncPostPanelUI = () => {
+    const d = _postDraft || POST_USER;
+    const sw = document.getElementById('postSw');
+    if (sw) { sw.classList.toggle('on', !!d.on); sw.setAttribute('aria-checked', d.on ? 'true' : 'false'); }
+    for (const [id, key] of [['postStrength', 'strength'], ['postChroma', 'chroma'], ['postLgg', 'lgg'], ['postPanini', 'panini']]) {
+      const el = document.getElementById(id); const lbl = document.getElementById(id + 'V');
+      if (el) el.value = String(Math.round(d[key] * 100));
+      if (lbl) lbl.textContent = String(Math.round(d[key] * 100));
+    }
+  };
+  const togglePostPanel = (force) => {
+    const pp = document.getElementById('postPanel');
+    if (!pp) return;
+    const on = typeof force === 'boolean' ? force : !pp.classList.contains('open');
+    if (on) {
+      _postDraft = { ...POST_USER, on: baPostOn };
+      syncPostPanelUI();
+      try { toggleSettingsPanel(false); } catch {}
+      try { exportPanel.classList.remove('open'); } catch {}
+    }
+    pp.classList.toggle('open', on);
+    if (!on) {
+      _postDraft = null;
+      try { const ae = document.activeElement; if (ae && ae !== document.body && pp.contains(ae)) ae.blur(); } catch {}
+    }
+  };
   const syncPostUI = () => {
     btnCtlPost?.classList.toggle('on', baPostOn);
     btnCtlPost?.classList.toggle('off', !baPostOn);
   };
-  btnCtlPost?.addEventListener('click', () => {
-    if (baPostOn) {
-      baPostOn = false;
-      try { localStorage.setItem('ba_post', '0'); } catch {}
-      syncFlashFilters();
-    } else {
-      baPostOn = true;
-      try { localStorage.setItem('ba_post', '1'); } catch {}
-      applyPostGrade(currentLobby);
-    }
-    syncPostUI();
+  btnCtlPost?.addEventListener('click', () => togglePostPanel());   // UI 2.5m（P10）：點底列開濾鏡彈窗（不再直接切換）
+  // 彈窗控制項：滑桿／開關只改 draft；套用才寫入並重繪；取消丟棄
+  document.getElementById('postSw')?.addEventListener('click', () => {
+    if (!_postDraft) return;
+    _postDraft.on = !_postDraft.on;
+    syncPostPanelUI();
   });
+  for (const [id, key] of [['postStrength', 'strength'], ['postChroma', 'chroma'], ['postLgg', 'lgg'], ['postPanini', 'panini']]) {
+    document.getElementById(id)?.addEventListener('input', (e) => {
+      if (!_postDraft) return;
+      _postDraft[key] = Math.min(2, Math.max(0, Number(e.target.value) / 100));
+      syncPostPanelUI();
+    });
+  }
+  document.getElementById('postApply')?.addEventListener('click', () => {
+    if (!_postDraft) return;
+    POST_USER = { ...POST_USER, strength: _postDraft.strength, chroma: _postDraft.chroma, lgg: _postDraft.lgg, panini: _postDraft.panini, on: _postDraft.on };
+    try { localStorage.setItem('ba_post_user', JSON.stringify({ strength: POST_USER.strength, chroma: POST_USER.chroma, lgg: POST_USER.lgg, panini: POST_USER.panini })); } catch {}
+    baPostOn = !!_postDraft.on;
+    try { localStorage.setItem('ba_post', baPostOn ? '1' : '0'); } catch {}
+    if (baPostOn) applyPostGrade(currentLobby); else syncFlashFilters();
+    syncPostUI();
+    togglePostPanel(false);
+  });
+  document.getElementById('postCancel')?.addEventListener('click', () => togglePostPanel(false));
+  document.getElementById('postCloseX')?.addEventListener('click', () => togglePostPanel(false));
+  document.getElementById('postPanel')?.addEventListener('click', (e) => { if (e.target === document.getElementById('postPanel')) togglePostPanel(false); });
   syncPostUI();
 
   // ---- settings panel ----
@@ -11871,6 +11943,7 @@ async function onSpaceVerify() {
     if (e.key === 'Escape' && settingsPanel.classList.contains('open')) toggleSettingsPanel(false);
     if (e.key === 'Escape' && document.getElementById('rankPanel')?.classList.contains('open')) toggleRankPanel(false);
     if (e.key === 'Escape' && document.getElementById('volPanel')?.classList.contains('open')) toggleVolPanel(false);
+    if (e.key === 'Escape' && document.getElementById('postPanel')?.classList.contains('open')) togglePostPanel(false);
   });
 
   // ---- video export UI ----
@@ -16995,7 +17068,7 @@ init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__p
 // ═══════════════════════════════════════════════════════════════════════════
 var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back' };
 var UI_SFX_GAIN = Math.pow(10, -2 / 20);   // 遊戲 DefaultMix：Fx UI 0 dB 疊 Fx Bus -2 dB
-var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, rotateX: 1, rotateOk: 1, volCloseX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
+var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, rotateX: 1, rotateOk: 1, volCloseX: 1, postCancel: 1, postCloseX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
 var UI_SFX_SILENT_IDS = { btnSkip: 1 };     // 遊戲 SkipButton：SoundUniqueId=""、PlaySound=0
 var uiSfxBuf = new Map();
 function uiSfxEnabled() { try { return localStorage.getItem('ba_uisound') !== '0'; } catch { return true; } }
