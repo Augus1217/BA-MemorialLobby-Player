@@ -2925,6 +2925,34 @@
       display: flex; justify-content: center; gap: calc(55 * var(--gu)); margin: 0;
     }
     #rotateHint #rotateBtns .sp-bigbtn { width: calc(527 * var(--gu)); height: calc(160 * var(--gu)); }
+
+    /* ════ UI 2.5k（P12）：提示氣泡與錯誤框（GAME_UI_SPEC §2.3／§7.4：通知氣泡 (1691,195,209,60) #426382 白字、左尖尾；
+       氣泡 t=0..5 穩定、5.33 起 0.5s 淡出）——#toast 改右上氣泡；#err 不再是底部紅卡（showErr 改開通知框，errEl 只當 fallback，
+       樣式也用同一氣泡色）。 */
+    #toast {
+      position: fixed; top: 18.8vh; right: 1.6vw; left: auto; bottom: auto; transform: none; z-index: 60;
+      min-width: 10.9vw; max-width: 46vw; min-height: 5.8vh; box-sizing: border-box;
+      display: flex; align-items: center; padding: 8px 22px;
+      background: #426382; color: #ffffff; border: 0; border-radius: 10px;
+      box-shadow: 0 6px 18px rgba(10, 24, 40, .35);
+      font-size: 17px; font-weight: 700; letter-spacing: 0; line-height: 1.35;
+      opacity: 0; pointer-events: none; transition: opacity .5s ease;
+    }
+    #toast.show { opacity: 1; }
+    #toast::before {
+      content: ''; position: absolute; left: -9px; top: 50%; transform: translateY(-50%);
+      width: 0; height: 0; border-top: 9px solid transparent;
+      border-bottom: 9px solid transparent; border-right: 10px solid #426382;
+    }
+    #err {
+      position: fixed; top: 18.8vh; left: 50%; transform: translateX(-50%); right: auto; bottom: auto; z-index: 61;
+      max-width: 60vw; box-sizing: border-box; padding: 8px 22px;
+      background: #426382; color: #ffffff; border: 0; border-radius: 10px;
+      box-shadow: 0 6px 18px rgba(10, 24, 40, .35);
+      font-size: 17px; font-weight: 700; white-space: pre-wrap;
+    }
+    #err.ok { background: #426382; color: #ffffff; border: 0; }
+    #appConfirmBtns.single #appConfirmNo { display: none; }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).

@@ -612,3 +612,20 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
 - **探針**：`ui20_probe_main.js` 新增 `ui25j-rotate`（手動加 `.open`：外框 1066×543、置中、標題「通知」、確認鈕、✕、遮罩；
   點確認後關閉）＋拍 `08_rotate`。
 - 驗證：1920×1040 PASS、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
+
+## UI 2.5k（2026-12-19 晚）：提示氣泡與錯誤框（P12）
+
+- **#toast → 遊戲通知氣泡**（`GAME_UI_SPEC §2.3` 通知氣泡 (1691,195,209,60) `#426382` 白字；§2.6 氣泡 t=0..5s 穩定、5.33 起 0.5s 淡出）：
+  `position: fixed; top: 18.8vh; right: 1.6vw; min-width: 10.9vw; min-height: 5.8vh`、`#426382` 白字、`::before` 左尖尾（10px 三角、
+  同色）、`transition: opacity .5s`；`showToast` 的計時 2800ms → **5000ms**。
+- **#err 不再是底部紅卡**：`showErr(msg)` 改開遊戲「通知」框（`showConfirm({ msg, ok: 確認, single: true })`，新增 `single`
+  參數＝隱藏取消鈕、`#appConfirmBtns.single`）＋ `console.error`；`hideErr()` 若開著的就是這張錯誤通知框就關掉。
+  `errEl` 只當沒有 `#appConfirm` 時的 fallback，樣式也改成同氣泡色（不再是 `#8f2f2f` 紅底）。
+- **如實記錄**：① 氣泡是固定 px（17px 字、8×22 padding、9/10px 尖尾），不跟 `--gu` 縮——用 `--gu` 在窄視窗尖尾只剩 2px；
+  ② 氣泡沒有「指向事件源的尖尾」座標追蹤（固定右側、尖尾朝左）；遊戲氣泡在 (1691,195) 是右上常駐位置，照該位置放；
+  ③ 錯誤改彈窗後，原本會顯示在底部的錯誤列文字改由通知框本文承載（`showConfirm` 的本文 `white-space: pre-line`）。
+- **探針**：`ui20_probe_main.js` 新增 `ui25k-p12`（透過 `ba_debug.ui` 觸發：toast 底色 `rgb(66,99,130)`／白字／top 18.8±1／right 1.6±0.5／
+  min-height 5.8vh／min-width 10.9vw／尖尾同色且 ≥5px／transition 0.5s；`ui.err` → `#appConfirm.show`、本文＝測試錯誤、
+  `#appConfirmNo` 隱藏、確認鈕「確認」、點確認關閉）。`ba_debug.ui = { toast, err }` 是為探針加的 debug 入口。
+- 驗證：1920×1040 與 720×900 全 PASS（含像素層 69/69）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
+  （一次 1920 執行因 Electron GPU 程序異常 `就緒=false` 導致全盤位移，重跑即恢復正常——非程式缺陷。）

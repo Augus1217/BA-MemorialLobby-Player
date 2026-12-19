@@ -796,6 +796,37 @@ app.whenReady().then(async () => {
     && rot.title === '通知' && rot.okTxt === '確認' && rot.hasX && rot.hasBg && rot.closed && !!rot.msg;
   console.log('[ui20] ui25j-rotate=' + JSON.stringify(rot) + ' → ' + (rotOk ? 'PASS' : 'FAIL'));
 
+  // UI 2.5k（P12）：提示氣泡＝遊戲通知氣泡（右上、#426382 白字、左尖尾、0.5s 淡出）；錯誤改開通知框（單顆確認）
+  const p12 = await js(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = {};
+    window.ba_debug.ui.toast('測試提示');
+    await sleep(150);
+    const el = document.getElementById('toast');
+    const cs = getComputedStyle(el), pb = getComputedStyle(el, '::before');
+    const b = el.getBoundingClientRect();
+    out.bg = cs.backgroundColor; out.color = cs.color; out.top = +(b.top / innerHeight * 100).toFixed(1);
+    out.right = +((innerWidth - b.right) / innerWidth * 100).toFixed(1); out.h = +(b.height / innerHeight * 100).toFixed(1);
+    out.w = +(b.width / innerWidth * 100).toFixed(1); out.tail = pb.borderRightColor; out.tailW = +(parseFloat(pb.borderRightWidth) || 0).toFixed(1);
+    out.trans = cs.transitionDuration; out.shown = el.classList.contains('show');
+    const _ce = console.error; console.error = () => {};   // 測試用的 showErr 會 console.error，這裡靜音免得觸發探針的 console 錯誤閘
+    window.ba_debug.ui.err('測試錯誤');
+    await sleep(150);
+    console.error = _ce;
+    out.errOpen = document.getElementById('appConfirm')?.classList.contains('show');
+    out.errMsg = document.getElementById('appConfirmMsg')?.textContent;
+    out.errNoHidden = getComputedStyle(document.getElementById('appConfirmNo')).display === 'none';
+    out.errYes = document.getElementById('appConfirmYes')?.textContent;
+    document.getElementById('appConfirmYes')?.click(); await sleep(150);
+    out.errClosed = !document.getElementById('appConfirm')?.classList.contains('show');
+    el.classList.remove('show');
+    return out;
+  })()`);
+  const p12Ok = p12.bg === 'rgb(66, 99, 130)' && p12.color === 'rgb(255, 255, 255)' && Math.abs(p12.top - 18.8) <= 1 && Math.abs(p12.right - 1.6) <= 0.5
+    && p12.h >= 5.5 && p12.w >= 10.5 && p12.tail === 'rgb(66, 99, 130)' && p12.tailW >= 5 && p12.trans === '0.5s' && p12.shown
+    && p12.errOpen && p12.errMsg === '測試錯誤' && p12.errNoHidden && p12.errYes === '確認' && p12.errClosed;
+  console.log('[ui20] ui25k-p12=' + JSON.stringify(p12) + ' → ' + (p12Ok ? 'PASS' : 'FAIL'));
+
   // UI 2.5i（P14）：按壓回饋——所有 :active 規則的 transform 必須是 none（遊戲按壓本體不變，放開才生效）
   const p14 = await js(`(() => {
     const bad = [];
@@ -895,5 +926,5 @@ app.whenReady().then(async () => {
       if (r.stderr) console.log(r.stderr.trim()); }
   } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

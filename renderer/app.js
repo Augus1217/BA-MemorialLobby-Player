@@ -707,17 +707,24 @@ function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+  toastTimer = setTimeout(() => toastEl.classList.remove('show'), 5000);   // UI 2.5k（P12）：遊戲氣泡 t=0..5s 穩定、5.33 起 0.5s 淡出
 }
 
 function showErr(msg) {
+  console.error('[renderer]', msg?.stack || msg);
+  // UI 2.5k（P12）：會中斷的錯誤改開遊戲「通知」框（單顆確認）；errEl 只當沒有確認框時的 fallback
+  if (typeof showConfirm === 'function' && document.getElementById('appConfirm')) {
+    showConfirm({ msg: String(msg), ok: t('dlg.ok'), single: true });
+    return;
+  }
   errEl.style.display = 'block';
   errEl.textContent = String(msg);
-  console.error('[renderer]', msg?.stack || msg);
 }
 function hideErr() {
   errEl.style.display = 'none';
   errEl.textContent = '';
+  const box = document.getElementById('appConfirm');
+  if (box?.classList.contains('show') && box.classList.contains('err-notice')) closeConfirm(false);
 }
 const log = (s) => console.log('[lobby]', s);
 
@@ -5630,6 +5637,7 @@ window.ba_debug = {
     cameraTargetY,
   }),
   dbgExport: () => ({ exporting, animActive, animAbort, exportingDlg: !!exportBalloonActive }),
+  ui: { toast: showToast, err: showErr },
   hudHide: () => ({ idle: hud.classList.contains('idle'), manual: hudManualHidden, ms: HUD_IDLE_MS }),
   anim: {
     start: () => startAnimExport(),
@@ -5684,7 +5692,7 @@ function exportClipType() { return segVal('expClip') || 'idle'; }
 // 原生 confirm 的按鈕文字由 OS/瀏覽器語言決定（app 語言常不同），且會凍結
 // 動畫執行緒。這裡走 app 自己的對話框，文字全部可翻譯。
 let _confirmResolve = null;
-function showConfirm({ title = '', msg = '', ok = null, cancel = null, danger = false } = {}) {
+function showConfirm({ title = '', msg = '', ok = null, cancel = null, danger = false, single = false } = {}) {
   const box = document.getElementById('appConfirm');
   if (!box) return Promise.resolve(false);
   // UI 2.5b：遊戲的確認框標題一律是「通知」，呼叫端給的標題併進本文第一行
@@ -5694,6 +5702,8 @@ function showConfirm({ title = '', msg = '', ok = null, cancel = null, danger = 
   yes.textContent = ok || t('dlg.ok');
   yes.classList.toggle('danger', !!danger);
   document.getElementById('appConfirmNo').textContent = cancel || t('dlg.cancel');
+  document.getElementById('appConfirmBtns')?.classList.toggle('single', !!single);   // UI 2.5k：通知框單顆確認
+  box.classList.toggle('err-notice', !!single);
   box.classList.add('show');
   box.setAttribute('aria-hidden', 'false');
   try { yes.focus(); } catch {}
