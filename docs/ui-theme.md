@@ -571,3 +571,23 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   `tests/ui25_pixel_check.py` 新增 `--settings` 10 項（帶色、分頁欄、選中白底、pane、白卡、標題墨框、黃線、✕、右下裝飾、乾淨區）→ 共 64 項。
   polish 門檻：`setLbl`／`setTab`／`setHead` 改跟單位縮放（desk 22／窄窗 12）。
 - 驗證：1920×1040 與 720×900 全 PASS（含像素層 64/64）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
+
+## UI 2.5h（2026-12-19 晚）：排行榜＝獨立彈窗（P09）
+
+- **原型**：遊戲「顯示設定」視窗（S02 021 實測：外框 1790×893px＝2760×1377 單位、標題帶 `#f0f3f4` 130u、標題 70u、
+  黃底線 190px（`--line-x` 9u）、✕ 中心距右 37.8u／距頂 60.9u——比選項視窗的 ✕ 更靠右）。`#rankPanel` 用同一副
+  `.sp-frame`/`.sp-bg`/`.sp-inner` 骨架（2760×1400u 含陰影 23），內容 `#eeeeed` 面板（邊 `#c2ced9`）內放原 `#setTabRank`。
+- **做法**：新增 `#rankPanel`（`#rankPanelBody`＋底部單顆「關閉」`.sp-bigbtn cancel`）；JS 在 init 時把原 `#setTabRank` 節點
+  **搬進** `#rankPanelBody`（`#setRankSegs`／`#setRankRefresh`／`#setRankSummary`／`#setRankList`／`#setRankJoin` 全不變），
+  並移除設定分頁鈕 `#setTabBtnRank`（不再重複）。`#btnCtlRank` 改呼叫 `toggleRankPanel()`（不再開設定）；
+  ✕／關閉鈕／點遮罩／Esc 關；「去開啟」= 關排行＋開設定主頁。`switchSettingsTab` 的迴圈仍有 `setTabRank`（節點還在）不會炸。
+- **補回的字色**：`#setTabRank` 搬出 `#settingsPanel` 後，原本 scoped 在 `#settingsPanel` 下的 `.spaceName`／`.spaceKey`／`.sg-num`／
+  `.rankNo`／`#setRankSummary` 字色字級失效（列名變淡）→ 在 `#rankPanel` 下補回（名字 34u `--u20-ink`、其他 30u `--u20-ink2`）。
+- **如實記錄**：① 遊戲顯示設定底部是「取消／確認」雙鈕，排行榜沒有可確認的動作 → 只放一顆置中「關閉」（`.sp-bigbtn cancel`）；
+  ② 顯示設定左邊有「篩選／排序」分頁欄與藍色「清單」標頭帶，排行榜沒有分頁 → 不搬分頁欄與標頭帶；
+  ③ 排行榜列（`#setRankList`）沿用既有緊湊列樣式，只換外框與字級。
+- **探針**：`ui20_probe_main.js` 新增 `ui25h-rank`（外框 2760×1400、標題 人氣排行 70／62、✕ 37.8／61、body 寬 2688、
+  `#setTabRank` 在 `#rankPanel` 內且不在 `#settingsPanel`、`#setTabBtnRank` 不存在、segs/list/refresh/close 都在）與
+  `ui25h-rank-ix`（✕／Esc／關閉鈕都關、可重開），拍 `03b_rank`；`tests/ui25_pixel_check.py` 新增 `--rank` 5 項 → 共 69 項；
+  設定分頁數門檻 `nTabs >= 5` → `>= 4`（拿掉 Rank 分頁）。窄視窗 `--gu: min(0.03406vw, 0.0625vh)`（2760 寬 94%）。
+- 驗證：1920×1040 與 720×900 全 PASS（含像素層 69/69）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。

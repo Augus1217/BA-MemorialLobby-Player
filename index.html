@@ -2088,24 +2088,24 @@
 
     /* ── 標題帶：底色 #f3f7fa（實測 y=80–165）；標題 #2c4563 字級 74；標題下黃點線 #fdee60（y=158–165）；
           「?」鈕緊接標題右側 (1058,100,52,50)；✕ 中心 (1449,126) ── */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-titleband {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-titleband {
       position: relative; z-index: 1; flex: none; height: calc(133 * var(--gu)); background: none; box-sizing: border-box;
     }
     #sidePanel .sp-titlewrap {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
       display: flex; align-items: center; gap: calc(23 * var(--gu)); white-space: nowrap;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-title {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-title {
       position: relative; display: block; padding: 0; border: 0; white-space: nowrap;
       font-size: max(18px, calc(74 * var(--gu))); font-weight: 900; line-height: 1;
       letter-spacing: calc(-1 * var(--gu)); color: #2c4563;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-title::after {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-title::after {
       /* 上緣＝標題盒中心往下 --line（實測換算：值日生 120 單位、通知 119.5）；寬＝標題盒寬再各往外 --line-x */
       content: ''; position: absolute; left: calc(-1 * var(--line-x, 0px)); right: calc(-1 * var(--line-x, 0px));
       top: calc(50% + var(--line, calc(52 * var(--gu)))); height: calc(9 * var(--gu)); background: #fdee60; border-radius: calc(4 * var(--gu));
     }
-    :is(#spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-title-solo {
+    :is(#spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-title-solo {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
     }
     #sidePanel #spHelp {
@@ -2115,14 +2115,14 @@
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
     #sidePanel #spHelp:hover { background: #1f3a5c; filter: none; }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-xbtn {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-xbtn {
       position: absolute; right: var(--xr, calc(25 * var(--gu))); top: calc(68 * var(--gu)); transform: translateY(-50%);
       width: calc(110 * var(--gu)); height: calc(110 * var(--gu)); padding: 0; margin: 0;
       display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 0;
       color: #1f3a5c; cursor: pointer; box-shadow: none; filter: none;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-xbtn svg { width: calc(92 * var(--gu)); height: calc(92 * var(--gu)); }   /* 墨框實測 38px＝58 單位；path 只佔 14/24 → 盒 92、描邊 1.7 */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-xbtn:hover { color: #005e87; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-xbtn svg { width: calc(92 * var(--gu)); height: calc(92 * var(--gu)); }   /* 墨框實測 38px＝58 單位；path 只佔 14/24 → 盒 92、描邊 1.7 */
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-xbtn:hover { color: #005e87; }
 
     /* ── 斜切盒（工具列四顆／全部重置）：平行四邊形 skewX(-9deg)，白底、細描邊、底部硬陰影（實測 y=235–242 #dbdbdb） ── */
     #sidePanel .sp-skew, #spFilterPop .sp-skew {
@@ -2316,7 +2316,7 @@
     /* 大按鈕：底與圖樣畫在 ::before（skewX(-10deg) 斜切、描邊、底部硬陰影），文字本身不斜；
        JS 直接寫 button.textContent 也不會壞掉結構。確認 #77ddff＋Common_Btn_Normal_B_S_Pt（85%）、取消 #d3e8f0（圖樣 34%）、
        停用 #d6d6d6 字 #828282（prefab Btn_Disable）；danger 借遊戲黃色行動鈕 #f5e94b（領取／使用那一型） */
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn {
       position: relative; isolation: isolate; flex: none; width: calc(512 * var(--gu)); height: calc(160 * var(--gu));
       padding: 0; margin: 0; border: 0; border-radius: calc(18 * var(--gu)); background: none; box-shadow: none;
       overflow: visible; transform: none; filter: none; opacity: 1;
@@ -2324,29 +2324,29 @@
       font-family: inherit; font-size: max(15px, calc(68 * var(--gu))); font-weight: 900; color: #2d4664;
       letter-spacing: calc(2 * var(--gu)); cursor: pointer;
     }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn > .sp-in { transform: none; }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn > .sp-in { transform: none; }
     /* 值日生彈窗的按鈕文字比盒中心高約 3px（實測「取消」墨心 836.5、按鈕本體中心 839.5）；通知框則在中心，不偏 */
     #sidePanel .sp-bigbtn, #spFilterPop .sp-bigbtn { padding-bottom: calc(8 * var(--gu)); }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn::before {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn::before {
       content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-12deg); border-radius: calc(18 * var(--gu));
       background-color: #77ddff;
       background-image: linear-gradient(rgba(119, 221, 255, .15), rgba(119, 221, 255, .15)), var(--ba-tex-btnpri);
       background-size: 100% 100%, 100% 100%; background-position: center;
       box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #4fb5dd, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(60, 72, 84, .38);
     }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn.cancel::before {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn.cancel::before {
       background-color: #d3e8f0;
       background-image: linear-gradient(rgba(211, 232, 240, .78), rgba(211, 232, 240, .78)), var(--ba-tex-btnpri);
       box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #b9d0da, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(60, 72, 84, .38);
     }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn.danger { color: #5a3a00; }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn.danger::before {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn.danger { color: #5a3a00; }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn.danger::before {
       background-color: #f5e94b; background-image: none;
       box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #d9b93a, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(120, 100, 30, .38);
     }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn:not(:disabled):hover::before { filter: brightness(1.05); }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn:disabled { color: #828282; cursor: default; }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn:disabled::before {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn:not(:disabled):hover::before { filter: brightness(1.05); }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn:disabled { color: #828282; cursor: default; }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn:disabled::before {
       background-color: #d6d6d6;
       background-image: linear-gradient(rgba(214, 214, 214, .84), rgba(214, 214, 214, .84)), var(--ba-tex-btnpri);
       box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #bcbcbc, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(60, 72, 84, .3);
@@ -2465,6 +2465,7 @@
       #exportPanel .sp-frame { --gu: min(0.045vw, 0.0625vh); }
       #infoPanel .sp-frame { --gu: min(0.0452vw, 0.0625vh); }
       #settingsPanel .sp-frame { --gu: min(0.045vw, 0.0625vh); }
+      #rankPanel .sp-frame { --gu: min(0.03406vw, 0.0625vh); }
     }
     /* ════ UI 2.5b：確認框＝遊戲「通知」框（GAME_UI_SPEC §7.1；實測 px (540,184,838,666)＝1292×1027 單位＋底部陰影 23）══════
        結束確認（是否結束？）、關卡鎖定通知、貼紙簿新貼紙通知都是同一型：標題「通知」（墨框 (915,205,86,42)）＋黃底線 (908,260,100,7)、
@@ -2500,18 +2501,18 @@
     }
     /* 鍵盤焦點：遊戲沒有這種狀態，沿用全 app 的淺藍焦點環（.btn:focus-visible 那組的顏色），單位化。
        大按鈕的形狀畫在 ::before（斜切），焦點環也畫在 ::before 上才會貼著斜切形狀，而不是沒變形的外框矩形。 */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) button:focus-visible {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) button:focus-visible {
       outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-bigbtn:focus-visible { outline: none; }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-bigbtn:focus-visible::before {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-bigbtn:focus-visible { outline: none; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-bigbtn:focus-visible::before {
       outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
     }
     @media (prefers-reduced-motion: reduce) {
       #sidePanel::before, #sidePanel .sp-frame, #sidePanel #sbList, #sidePanel .sp-searchrow,
       #spHelpPop .sp-frame, #spHelpPop .sp-helppage, #spFilterPop .sp-frame,
       #skipConfirmBox, #appConfirmBox, #exportPanel, #exportPanel .sp-frame,
-      #infoPanel, #infoPanel .sp-frame, #settingsPanel .sp-frame { animation: none; }
+      #infoPanel, #infoPanel .sp-frame, #settingsPanel .sp-frame, #rankPanel, #rankPanel .sp-frame { animation: none; }
     }
 
     /* ════ UI 2.5c：匯出面板＝遊戲「選項」視窗文法（GAME_UI_SPEC §8；S07 006/024/025 實測，1920×1040，1 單位＝0.64865px）══════
@@ -2858,6 +2859,41 @@
     }
     #settingsPanel .panel-btns { display: none; }   /* 遊戲選項視窗底部無關閉鈕（✕ 關） */
     #settingsBackdrop { background: rgba(0, 0, 0, .55); }
+
+    /* ════ UI 2.5h（P09）：排行榜＝獨立彈窗（遊戲「顯示設定」視窗 S02 021 實測：外框 1790×893px＝2760×1377u、標題帶 #f0f3f4 130u、
+       標題 70u、黃底線 --line 56u／--line-x 9u、✕ 中心距右 37.8u／距頂 60.9u）。內容＝#eeeeed 面板內原 #setTabRank 內容；
+       底部單顆「關閉」（遊戲顯示設定是取消/確認；排行榜沒有可確認的動作）。 */
+    #rankPanel {
+      position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, .55); padding: 0; margin: 0; border: 0; border-radius: 0; box-shadow: none;
+    }
+    #rankPanel.open { display: flex; animation: spFadeIn .12s ease-out both; }
+    #rankPanel .sp-frame {
+      position: relative; width: calc(2760 * var(--gu)); height: calc(1400 * var(--gu));
+      max-width: calc(100vw - 16px); --xr: calc(-17.2 * var(--gu));
+      color: var(--u20-ink); animation: spFrameIn .5s cubic-bezier(.2, .85, .3, 1) both;
+    }
+    #rankPanel .sp-inner.rank { --band: calc(130 * var(--gu)); --foot: 0px; --bandbg: #f0f3f4; --bodybg: #f0f0ef; }
+    #rankPanel .sp-titleband { height: calc(130 * var(--gu)); box-shadow: inset 0 calc(-5 * var(--gu)) 0 #dcdddd; }
+    #rankPanel .sp-title-solo { top: calc(62 * var(--gu)); }
+    #rankPanel .sp-title { font-size: max(18px, calc(70 * var(--gu))); --line: calc(56 * var(--gu)); --line-x: calc(9 * var(--gu)); }
+    #rankPanel .sp-xbtn { top: calc(61 * var(--gu)); }
+    #rankPanel .rank-body {
+      position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; box-sizing: border-box;
+      margin: calc(34 * var(--gu)) calc(36 * var(--gu)) 0; padding: calc(14 * var(--gu));
+      background: #eeeeed; border: calc(2 * var(--gu)) solid #c2ced9; border-radius: calc(10 * var(--gu));
+      overflow: hidden auto; display: flex; flex-direction: column;
+    }
+    #rankPanel #setTabRank { display: flex !important; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    #rankPanel #setRankList { flex: 1 1 auto; min-height: 0; overflow-y: auto; color: var(--u20-ink); }
+    /* #setTabRank 搬出 #settingsPanel 後，原本 scoped 在 #settingsPanel 下的列字色/字級要補回來 */
+    #rankPanel .spaceName { color: var(--u20-ink); font-size: max(14px, calc(34 * var(--gu))); font-weight: 700; }
+    #rankPanel .spaceKey, #rankPanel .spaceMeta, #rankPanel .sg-num, #rankPanel .rankNo { color: var(--u20-ink2); font-size: max(14px, calc(30 * var(--gu))); }
+    #rankPanel #setRankList .spaceName { font-size: max(14px, calc(34 * var(--gu))); font-weight: 700; }
+    #rankPanel #setRankList .rankNo { font-size: max(14px, calc(34 * var(--gu))); font-weight: 700; }
+    #rankPanel #setRankSummary { font-size: max(14px, calc(34 * var(--gu))); color: var(--u20-ink2); }
+    #rankPanel #rankBtns { flex: none; display: flex; justify-content: center; margin: calc(26 * var(--gu)) 0 calc(40 * var(--gu)); }
+    #rankPanel #rankBtns .sp-bigbtn { width: calc(527 * var(--gu)); height: calc(160 * var(--gu)); }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -3398,6 +3434,26 @@
 
         <div class="panel-btns">
           <button id="setClose" class="btnTxt primary" data-i18n="set.close">關閉</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- UI 2.5h（P09）：排行榜＝獨立彈窗（遊戲「顯示設定」視窗文法 S02 021：外框 1790×893px＝2760×1377u、標題帶 #f0f3f4 130u、
+       標題 70u、黃底線、✕ 距右 37.8u／距頂 60.9u）；原設定分頁 #setTabRank 由 JS 搬進 #rankPanelBody（ids 不變）。 -->
+  <div id="rankPanel" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="sp-frame">
+      <i class="sp-bg" aria-hidden="true"></i>
+      <div class="sp-inner rank">
+        <i class="sp-deco top" aria-hidden="true"></i>
+        <i class="sp-deco bottom" aria-hidden="true"></i>
+        <div class="sp-titleband">
+          <span class="sp-title sp-title-solo" data-i18n="set.rankTitle">人氣排行</span>
+          <button id="rankCloseX" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+        </div>
+        <div id="rankPanelBody" class="rank-body"></div>
+        <div id="rankBtns" class="dlg-btns">
+          <button id="rankClose" class="sp-bigbtn cancel" type="button" data-i18n="set.close">關閉</button>
         </div>
       </div>
     </div>

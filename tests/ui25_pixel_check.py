@@ -5,7 +5,7 @@
 # 期望值全部來自遊戲實玩截圖的實測（GAME_UI_SPEC.md §4、§7.1，1920×1040），寫死在這裡當常數，
 # 所以這支不需要任何遊戲素材即可重跑。
 #
-# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png> --info <06_info.png> --hud <01_hud.png> --hud-hidden <01b_hud_manual.png> --settings <02_settings_main.png>
+# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png> --info <06_info.png> --hud <01_hud.png> --hud-hidden <01b_hud_manual.png> --settings <02_settings_main.png> --rank <03b_rank.png>
 #       （只在 1920×1040 成立；其他尺寸印 SKIP、exit 0）
 # exit：0 全過／1 有 FAIL／3 少 Pillow 或讀不到檔
 # 只讀截圖像素，不寫檔、不上傳。
@@ -100,6 +100,15 @@ SETTINGS = [   # 設定面板（UI 2.5g）；期望值＝遊戲「選項」視�
 ]
 
 
+RANK = [   # 排行榜彈窗（UI 2.5h）；期望值＝遊戲「顯示設定」視窗 S02 021 實測（1920×1040）
+    ('band_rgb', 'rgb', (1200, 100), (240, 243, 244), 3),
+    ('body_rgb', 'rgb', (300, 500), (238, 238, 237), 3),
+    ('title_ink', 'bbox', (800, 70, 1120, 150), (872, 107.5, 176, 43), 6),
+    ('yellow_line', 'bbox_top', (800, 130, 1120, 170), (865, 142, 190, 6), (6, 4, 8, 3)),
+    ('deco_plain', 'blue_max', (1800, 500), 6, None),
+]
+
+
 def main():
     try:
         from PIL import Image
@@ -112,7 +121,8 @@ def main():
         i = args.index(name) if name in args else -1
         return args[i + 1] if i >= 0 and i + 1 < len(args) else None
     jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify'), (opt('--export'), EXPORT, 'export'), (opt('--info'), INFO, 'info'),
-            (opt('--hud'), P15_HUD, 'hud'), (opt('--hud-hidden'), P15_RESTORE, 'hud-hidden'), (opt('--settings'), SETTINGS, 'settings')]
+            (opt('--hud'), P15_HUD, 'hud'), (opt('--hud-hidden'), P15_RESTORE, 'hud-hidden'), (opt('--settings'), SETTINGS, 'settings'),
+            (opt('--rank'), RANK, 'rank')]
     jobs = [j for j in jobs if j[0]]
     if not jobs:
         print('[ui25px] SKIP：沒有給截圖')

@@ -6573,6 +6573,26 @@ function syncRotateHint() {
   } catch {}
   el.classList.toggle('open', !!(portrait && narrow && !_rotateDismissed));
 }
+// ---- UI 2.5h（P09）：排行榜獨立彈窗（原設定分頁 #setTabRank 搬進 #rankPanelBody）----
+function toggleRankPanel(force) {
+  const rp = document.getElementById('rankPanel');
+  if (!rp) return;
+  const on = typeof force === 'boolean' ? force : !rp.classList.contains('open');
+  if (on) {
+    const tab = document.getElementById('setTabRank');
+    if (tab) tab.style.display = '';
+    toggleSettingsPanel(false);
+    renderRankList();
+  }
+  rp.classList.toggle('open', on);
+  if (!on) {
+    try {
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && rp.contains(ae)) ae.blur();
+    } catch {}
+  }
+}
+
 // ---- 設定／關於／管理空間分頁（共用視窗）----
 function switchSettingsTab(tab) {
   for (const k of ['Main', 'Wall', 'Space', 'Rank', 'Exp', 'About']) {
@@ -11532,12 +11552,18 @@ async function init() {
 
   // ---- settings panel ----
   btnCtlSettings.addEventListener('click', toggleSettingsPanel);
-  if (btnCtlRank) btnCtlRank.addEventListener('click', () => {
-    toggleSettingsPanel(true);
-    switchSettingsTab('rank');
-  });
+  if (btnCtlRank) btnCtlRank.addEventListener('click', () => toggleRankPanel());   // UI 2.5h（P09）：獨立彈窗
   setClose.addEventListener('click', () => toggleSettingsPanel(false));
   document.getElementById('setCloseX')?.addEventListener('click', () => toggleSettingsPanel(false)); settingsBackdrop?.addEventListener('click', () => toggleSettingsPanel(false));
+  // UI 2.5h（P09）：排行榜獨立彈窗——把原設定分頁 #setTabRank 搬進 #rankPanelBody、移除設定分頁鈕（ids 不變）
+  (() => {
+    const rp = document.getElementById('rankPanel'), body = document.getElementById('rankPanelBody'), tab = document.getElementById('setTabRank');
+    if (rp && body && tab) body.appendChild(tab);
+    document.getElementById('setTabBtnRank')?.remove();
+    document.getElementById('rankCloseX')?.addEventListener('click', () => toggleRankPanel(false));
+    document.getElementById('rankClose')?.addEventListener('click', () => toggleRankPanel(false));
+    rp?.addEventListener('click', (e) => { if (e.target === rp) toggleRankPanel(false); });
+  })();
   document.getElementById('setTabBtnMain')?.addEventListener('click', () => switchSettingsTab('main'));
   document.getElementById('setTabBtnSpace')?.addEventListener('click', () => switchSettingsTab('space'));
   document.getElementById('setTabBtnRank')?.addEventListener('click', () => switchSettingsTab('rank'));
@@ -11549,7 +11575,7 @@ async function init() {
     renderRankList();
   });
   document.getElementById('setRankRefresh')?.addEventListener('click', () => renderRankList(true));
-  document.getElementById('setRankJoin')?.addEventListener('click', () => switchSettingsTab('main'));
+  document.getElementById('setRankJoin')?.addEventListener('click', () => { toggleRankPanel(false); toggleSettingsPanel(true); switchSettingsTab('main'); });
   document.getElementById('setTabBtnAbout')?.addEventListener('click', () => switchSettingsTab('about'));
   // ---- 桌布設定分頁（W3）：僅 Electron 顯示；控制 wallpaper.js host ----
   if (!window.ba?.__electron) {
@@ -11770,6 +11796,7 @@ async function onSpaceVerify() {
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && settingsPanel.classList.contains('open')) toggleSettingsPanel(false);
+    if (e.key === 'Escape' && document.getElementById('rankPanel')?.classList.contains('open')) toggleRankPanel(false);
   });
 
   // ---- video export UI ----
@@ -16894,7 +16921,7 @@ init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__p
 // ═══════════════════════════════════════════════════════════════════════════
 var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back' };
 var UI_SFX_GAIN = Math.pow(10, -2 / 20);   // 遊戲 DefaultMix：Fx UI 0 dB 疊 Fx Bus -2 dB
-var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
+var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
 var UI_SFX_SILENT_IDS = { btnSkip: 1 };     // 遊戲 SkipButton：SoundUniqueId=""、PlaySound=0
 var uiSfxBuf = new Map();
 function uiSfxEnabled() { try { return localStorage.getItem('ba_uisound') !== '0'; } catch { return true; } }

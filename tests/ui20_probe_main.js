@@ -224,7 +224,7 @@ app.whenReady().then(async () => {
     && nearS(stg.tabH, 133, 2) && nearS(stg.tabFs, 46, 1)
     && stg.onBg === 'rgb(255, 255, 255)' && stg.onColor === 'rgb(44, 69, 99)' && stg.offColor === 'rgb(0, 94, 134)'
     && nearS(stg.paneW, 1577, 3) && nearS(stg.paneH, 881, 3) && stg.paneBg === 'rgb(238, 238, 237)'
-    && stg.closeHidden && stg.nTabs >= 5 && stg.bg && stg.deco;
+    && stg.closeHidden && stg.nTabs >= 4 && stg.bg && stg.deco;
   console.log('[ui20] ui25g-settings=' + JSON.stringify(stg) + ' → ' + (stgOk ? 'PASS' : 'FAIL'));
   // 六分頁逐一可切、分頁文字不裁
   const stgTabs = await js(`(() => {
@@ -258,6 +258,56 @@ app.whenReady().then(async () => {
   await sleep(500);
   const closed = await js(`getComputedStyle(document.getElementById('settingsPanel')).display`);
   console.log('[ui20] #setCloseX 關閉=' + (closed === 'none' ? 'PASS' : 'FAIL(' + closed + ')'));
+  // UI 2.5h（P09）：排行榜獨立彈窗（遊戲「顯示設定」視窗 S02 021：外框 2760×1377u、標題帶 #f0f3f4 130u、✕ 37.8/60.9）
+  await js(`document.getElementById('btnCtlRank')?.click()`);
+  await sleep(700);
+  await shot('03b_rank');
+  const rank = await js(`(() => {
+    const narrow = innerWidth / innerHeight <= 1.2 + 1e-6;
+    const u = narrow ? Math.min(innerWidth * 0.94 / 2760, innerHeight / 1600) : Math.min(innerWidth / 2960, innerHeight / 1600);
+    const q = (s) => document.querySelector(s);
+    const r = (s) => { const el = q(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const frame = r('#rankPanel .sp-frame'), ti = r('#rankPanel .sp-title'), xb = r('#rankCloseX'), tb = r('#rankPanel .sp-titleband');
+    const body = r('#rankPanel .rank-body');
+    const fs = (s) => { const el = q(s); return el ? parseFloat(getComputedStyle(el).fontSize) / u : 0; };
+    return {
+      open: document.getElementById('rankPanel')?.classList.contains('open'),
+      settingsClosed: !document.getElementById('settingsPanel')?.classList.contains('open'),
+      w: frame ? frame.w / u : 0, h: frame ? frame.h / u : 0,
+      centeredX: frame ? Math.abs(frame.x + frame.w / 2 - innerWidth / 2) < 1.5 : false,
+      centeredY: frame ? Math.abs(frame.y + frame.h / 2 - innerHeight / 2) < 1.5 : false,
+      title: q('#rankPanel .sp-title')?.textContent?.trim(), titleFs: fs('#rankPanel .sp-title'),
+      titleY: (ti && frame) ? (ti.y + ti.h / 2 - frame.y) / u : 0, bandH: tb ? tb.h / u : 0,
+      xR: (xb && frame) ? (frame.x + frame.w - xb.x - xb.w / 2) / u : 0, xY: (xb && frame) ? (xb.y + xb.h / 2 - frame.y) / u : 0,
+      bodyW: body ? body.w / u : 0, bodyH: body ? body.h / u : 0,
+      tabInPanel: !!q('#rankPanel #setTabRank') && !q('#settingsPanel #setTabRank'),
+      noRankTabBtn: !q('#setTabBtnRank'),
+      rankSegs: !!q('#rankPanel #setRankSegs') && !!q('#rankPanel #setRankList') && !!q('#rankPanel #setRankRefresh'),
+      closeBtn: !!q('#rankPanel #rankClose'), bg: !!q('#rankPanel .sp-bg'),
+    };
+  })()`);
+  const nearR = (a, b, tol) => Math.abs(a - b) <= tol;
+  const uNR = (W / H <= 1.2 + 1e-6) ? Math.min(W * 0.94 / 2760, H / 1600) : Math.min(W / 2960, H / 1600);
+  const expRankTitleFs = Math.max(70, 18 / uNR);   // 窄視窗會頂到 18px 下限
+  const rankOk = rank.open && rank.settingsClosed && nearR(rank.w, 2760, 2) && nearR(rank.h, 1400, 2) && rank.centeredX && rank.centeredY
+    && rank.title === '人氣排行' && nearR(rank.titleFs, expRankTitleFs, 1) && nearR(rank.titleY, 62, 1) && nearR(rank.bandH, 130, 1)
+    && nearR(rank.xR, 38, 2) && nearR(rank.xY, 61, 1)
+    && nearR(rank.bodyW, 2688, 3) && rank.tabInPanel && rank.noRankTabBtn && rank.rankSegs && rank.closeBtn && rank.bg;
+  console.log('[ui20] ui25h-rank=' + JSON.stringify(rank) + ' → ' + (rankOk ? 'PASS' : 'FAIL'));
+  const rankIx = await js(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const open = () => document.getElementById('rankPanel')?.classList.contains('open');
+    const out = {};
+    document.getElementById('rankCloseX')?.click(); await sleep(250); out.xClose = !open();
+    document.getElementById('btnCtlRank')?.click(); await sleep(350); out.reopen = open();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(250); out.escClose = !open();
+    document.getElementById('btnCtlRank')?.click(); await sleep(350);
+    document.getElementById('rankClose')?.click(); await sleep(250); out.btnClose = !open();
+    return out;
+  })()`);
+  const rankIxOk = rankIx.xClose && rankIx.reopen && rankIx.escClose && rankIx.btnClose;
+  console.log('[ui20] ui25h-rank-ix=' + JSON.stringify(rankIx) + ' → ' + (rankIxOk ? 'PASS' : 'FAIL'));
+  await sleep(200);
 
   // 3) 匯出面板（UI 2.5c：遊戲「選項」視窗文法＋顯示設定底部雙鈕；S07 006/024/025 實測）
   await js(`document.getElementById('btnCtlExport')?.click()`);
@@ -799,7 +849,7 @@ app.whenReady().then(async () => {
       '--picker', path.join(OUT, '05_sidebar' + OUT_TAG + '.png'), '--notify', path.join(OUT, '07b_notify' + OUT_TAG + '.png'),
       '--export', path.join(OUT, '04_export' + OUT_TAG + '.png'), '--info', path.join(OUT, '06_info' + OUT_TAG + '.png'),
       '--hud', path.join(OUT, '01_hud' + OUT_TAG + '.png'), '--hud-hidden', path.join(OUT, '01b_hud_manual' + OUT_TAG + '.png'),
-      '--settings', path.join(OUT, '02_settings_main' + OUT_TAG + '.png')], { encoding: 'utf8' });
+      '--settings', path.join(OUT, '02_settings_main' + OUT_TAG + '.png'), '--rank', path.join(OUT, '03b_rank' + OUT_TAG + '.png')], { encoding: 'utf8' });
     const outLines = (r.stdout || '').trim().split('\n').filter(Boolean);
     outLines.forEach((l) => console.log(l));
     if (r.status === 3 || r.error) console.log('[ui20] ui25-pixel=SKIP（' + ((r.error && r.error.message) || outLines.slice(-1)[0]) + '）');
@@ -807,5 +857,5 @@ app.whenReady().then(async () => {
       if (r.stderr) console.log(r.stderr.trim()); }
   } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });
