@@ -3018,6 +3018,41 @@
     }
     #postPanel .sp-sw.on { background: #0780fd; box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #0780fd; }
     #postPanel .sp-sw.on::after { left: calc(100% - 4 * var(--gu) - 47 * var(--gu)); }
+
+    /* ════ UI 2.5n（P13）：換頁黑場＝遊戲 Now Loading（GAME_UI_SPEC §7.3 ＋ 2026-12-19 對 S06 011_013_back_to_lobby.png 像素重測，1920×1040：
+       全黑 #000000；Tip 卡亮框外緣 (374,219)-(1545,814)＝1172×596＝left 19.48vw／top 21.06vh／61.04vw×57.31vh（規格寫的 476 高只量到卡的藍上半，重測更正）；
+       框 3px #b2ddec＋框內 2px #a7bbca 深帶＋框外深藍柔光、圓角 12px；卡底漸層 #bfe5f4→#c9e5f8→#d9e6f1→#eceaef→#eae7ed；
+       Tip! 字樣在卡上緣上方（非黑墨框 (341,165)-(497,212)，相對卡框 dx −33／dy −54）：奶白 #fbfced 填色＋天藍 #3ca9f6 描邊＋深藏青 #0b2a40 陰影；
+       右下 Now Loading…：白 #fcfcfb 填色＋3px #06539b 描邊、粗斜體，白框 (1390,936)-(1741,979)＝352×44、N 字高 34；
+       淡出 0.05s／淡入 0.4s（§9 學生頁⇄大廳黑場）。黑場期間 body.fade-on 隱藏舊 #loading 半透明層（否則會疊在 Tip 卡上）。 */
+    #fade { background: #000000; transition: opacity .4s ease; }
+    #fade.on { transition-duration: .05s; }
+    #fade > * { opacity: 0; transition: opacity .3s ease .15s; }
+    #fade.on > * { opacity: 1; }
+    #nlCard {
+      position: absolute; left: 19.48vw; top: 21.06vh; width: 61.04vw; height: 57.31vh; box-sizing: border-box;
+      background: linear-gradient(180deg, #bfe5f4 0%, #c9e5f8 20%, #d0e7f4 33%, #d9e6f1 50%, #dfe8f3 65%, #e4e8f1 80%, #eceaef 93%, #eae7ed 100%);
+      border: 3px solid #b2ddec; border-radius: 12px;
+      box-shadow: inset 0 0 0 2px rgba(167, 187, 202, .8), 0 0 12px 2px rgba(70, 100, 135, .45);
+      display: flex; align-items: center; justify-content: center; padding: 4vh 5vw;
+    }
+    #nlTipLabel {
+      position: absolute; left: -2.45vw; top: -6.26vh; font-size: 4.3vw; line-height: 1; font-weight: 900; font-style: italic;
+      color: #fbfced; letter-spacing: .01em;
+      -webkit-text-stroke: 5px #3ca9f6; paint-order: stroke fill;
+      text-shadow: 3px 4px 0 #0b2a40;
+    }
+    #nlTipText {
+      font-size: max(14px, 1.7vw); font-weight: 700; color: #1b5eae; text-align: center; line-height: 1.7;
+      text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 1px 0 #fff, 1px 0 0 #fff, 0 -1px 0 #fff, -1px 0 0 #fff;
+    }
+    #nlNow {
+      position: absolute; right: 4.53vw; bottom: 5.19vh; display: flex; align-items: center; gap: 1.2vw;
+      color: #fcfcfb; font-size: max(18px, 2.6vw); font-weight: 900; font-style: italic; letter-spacing: .01em; line-height: 1;
+      -webkit-text-stroke: 6px #06539b; paint-order: stroke fill;
+    }
+    #nlNow img { width: 3.4vw; height: 3.4vw; min-width: 30px; min-height: 30px; animation: spin 3s linear infinite; }
+    body.fade-on #loading { display: none !important; }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -3218,7 +3253,14 @@
 
   <div id="loading" role="status" aria-live="polite"><div class="spin"></div><span id="loadingText" data-i18n="loading.loading">載入中</span></div>
   <div id="whiteflash"></div>
-  <div id="fade"></div>
+  <!-- UI 2.5n（P13）：換頁黑場＝遊戲 Now Loading（全黑＋Tip 卡 19.48vw/21.06vh/61.04vw×57.31vh＋右下 Now Loading…；幾何＝2026-12-19 像素重測） -->
+  <div id="fade">
+    <div id="nlCard">
+      <div id="nlTipLabel" aria-hidden="true">Tip!</div>
+      <div id="nlTipText"></div>
+    </div>
+    <div id="nlNow"><span>Now Loading...</span><img id="nlSpin" alt="" src="assets/loading/spinner.png" /></div>
+  </div>
   <!-- 螢幕閱讀器：錯誤用 alert 立即播報；toast/載入用 polite 不打斷 -->
   <div id="err" role="alert" aria-live="assertive"></div>
   <div id="toast" role="status" aria-live="polite"></div>

@@ -5,7 +5,7 @@
 # 期望值全部來自遊戲實玩截圖的實測（GAME_UI_SPEC.md §4、§7.1，1920×1040），寫死在這裡當常數，
 # 所以這支不需要任何遊戲素材即可重跑。
 #
-# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png> --info <06_info.png> --hud <01_hud.png> --hud-hidden <01b_hud_manual.png> --settings <02_settings_main.png> --rank <03b_rank.png>
+# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png> --info <06_info.png> --hud <01_hud.png> --hud-hidden <01b_hud_manual.png> --settings <02_settings_main.png> --rank <03b_rank.png> --nl <11_nowloading.png>
 #       （只在 1920×1040 成立；其他尺寸印 SKIP、exit 0）
 # exit：0 全過／1 有 FAIL／3 少 Pillow 或讀不到檔
 # 只讀截圖像素，不寫檔、不上傳。
@@ -109,6 +109,21 @@ RANK = [   # 排行榜彈窗（UI 2.5h）；期望值＝遊戲「顯示設定」
 ]
 
 
+NL = [   # Now Loading 換頁黑場（UI 2.5n／P13）；期望值＝遊戲 S06 011_013_back_to_lobby.png 像素重測（1920×1040，2026-12-19）
+    ('card_edges', 'card_edges', (200, 120, 1700, 950), (374, 219, 1172, 596), 6),   # 亮框外緣（y=560 列／x=1269 欄 min>150 掃描）
+    ('card_border', 'rgb', (375, 556), (175, 215, 231), 14),                          # 亮框 #afd7e7
+    ('card_top_rgb', 'rgb', (1465, 235), (191, 229, 244), 8),                         # 卡頂 #bfe5f4
+    ('card_mid_rgb', 'rgb', (1465, 517), (217, 230, 241), 8),                         # 卡中 #d9e6f1
+    ('card_bot_rgb', 'rgb', (1465, 773), (236, 234, 239), 8),                         # 卡底 #eceaef（不是純白）
+    ('tip_label', 'bbox_top', (300, 120, 560, 212), (341, 165, 157, 47), 8),          # Tip! 在卡上緣上方（卡 y0=219）
+    ('tip_fill', 'nl_tip_fill', (300, 120, 560, 212), (251, 252, 237), 14),           # 奶白 #fbfced
+    ('tip_stroke', 'nl_tip_stroke', (300, 120, 560, 212), (60, 169, 246), 28),        # 天藍描邊 #3ca9f6
+    ('now_white', 'nl_white_bbox', (1340, 870, 1760, 1010), (1390, 936, 352, 44), 10),  # 白填色框
+    ('now_stroke', 'nl_stroke_rgb', (1340, 870, 1760, 1010), (6, 83, 155), 22),        # 描邊 #06539b
+    ('icon_ink', 'ink_min', (1756, 870, 1870, 1010), 300, None),                       # 右側圖示（遊戲白兔 66×89；Player 用 spinner）
+]
+
+
 def main():
     try:
         from PIL import Image
@@ -122,7 +137,7 @@ def main():
         return args[i + 1] if i >= 0 and i + 1 < len(args) else None
     jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify'), (opt('--export'), EXPORT, 'export'), (opt('--info'), INFO, 'info'),
             (opt('--hud'), P15_HUD, 'hud'), (opt('--hud-hidden'), P15_RESTORE, 'hud-hidden'), (opt('--settings'), SETTINGS, 'settings'),
-            (opt('--rank'), RANK, 'rank')]
+            (opt('--rank'), RANK, 'rank'), (opt('--nl'), NL, 'nl')]
     jobs = [j for j in jobs if j[0]]
     if not jobs:
         print('[ui25px] SKIP：沒有給截圖')
@@ -181,6 +196,24 @@ def main():
                 got = px[box[0], box[1]][2] - px[box[0], box[1]][0]
             elif kind == 'rgb':
                 got = px[box[0], box[1]]
+            elif kind == 'card_edges':        # 亮卡外框：中線列／欄掃 min 通道 >150 的最外側
+                xs_ = [x for x in range(box[0], box[2]) if min(px[x, 560]) > 150]
+                ys_ = [y for y in range(box[1], box[3]) if min(px[1269, y]) > 150]
+                got = (xs_[0], ys_[0], xs_[-1] - xs_[0] + 1, ys_[-1] - ys_[0] + 1) if xs_ and ys_ else None
+            elif kind == 'nl_white_bbox':
+                got = bbox(box, lambda q: min(q) > 225)
+            elif kind in ('nl_stroke_rgb', 'nl_tip_fill', 'nl_tip_stroke'):
+                if kind == 'nl_tip_fill': pred = lambda q: min(q) > 225
+                elif kind == 'nl_stroke_rgb': pred = lambda q: q[2] - q[0] > 80 and max(q) < 200
+                else: pred = lambda q: q[2] - q[0] > 80 and min(q) < 215 and max(q) > 200
+                cnt = {}
+                for yy in range(box[1], box[3]):
+                    for xx in range(box[0], box[2]):
+                        q = px[xx, yy]
+                        if pred(q): cnt[q] = cnt.get(q, 0) + 1
+                got = max(cnt, key=cnt.get) if cnt else None
+            elif kind == 'ink_min':
+                got = sum(1 for yy in range(box[1], box[3]) for xx in range(box[0], box[2]) if max(px[xx, yy]) > 24)
             elif kind == 'span':
                 pred = blue if name == 'funnel_block' else cancel
                 xs = [x for x in range(box[0], box[2]) if pred(px[x, box[1]])]
@@ -188,6 +221,7 @@ def main():
             else:
                 pred = {'title_ink': ink, 'close_ink': ink, 'help_btn': ink, 'yellow_line': yellow, 'count_label': label,
                         'body_ink': body, 'cancel_btn': cancel, 'ok_btn': okbtn,
+                        'tip_label': lambda q: max(q) > 24,
                         'hide_btn': lambda q: abs(q[0] - 230) <= 6 and abs(q[1] - 232) <= 6 and abs(q[2] - 231) <= 6,
                         'restore_btn': lambda q: abs(q[0] - 243) <= 4 and abs(q[1] - 244) <= 4 and abs(q[2] - 244) <= 4}[name]
                 b = bbox(box, pred)
@@ -201,9 +235,9 @@ def main():
             ran += 1
             if got is None:
                 ok = False; detail = '期望 %s  Player 量不到' % (want,)
-            elif tol is None:                                                 # 單界限：藍色程度／最亮通道
-                ok = (got >= want) if kind == 'blue_min' else (got < want if kind != 'blue_max' else got <= want)
-                detail = '%s %d  Player %d' % ('≥' if kind == 'blue_min' else ('≤' if kind == 'blue_max' else '<'), want, got)
+            elif tol is None:                                                 # 單界限：藍色程度／最亮通道／墨量
+                ok = (got >= want) if kind in ('blue_min', 'ink_min') else (got < want if kind != 'blue_max' else got <= want)
+                detail = '%s %d  Player %d' % ('≥' if kind in ('blue_min', 'ink_min') else ('≤' if kind == 'blue_max' else '<'), want, got)
             elif not isinstance(want, tuple):                                 # 單一數值
                 ok = abs(got - want) <= tol; detail = '遊戲 %s  Player %s' % (want, got)
             else:

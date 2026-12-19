@@ -5680,7 +5680,7 @@ window.ba_debug = {
     cameraTargetY,
   }),
   dbgExport: () => ({ exporting, animActive, animAbort, exportingDlg: !!exportBalloonActive }),
-  ui: { toast: showToast, err: showErr },
+  ui: { toast: showToast, err: showErr, fadeIn, fadeOut },
   hudHide: () => ({ idle: hud.classList.contains('idle'), manual: hudManualHidden, ms: HUD_IDLE_MS }),
   anim: {
     start: () => startAnimExport(),
@@ -9507,6 +9507,8 @@ setTimeout(() => {
 let loadGen = 0;   // loadLobby 世代計數（見 loadLobby 內 alive 守衛）
 async function loadLobby(name) {
   if (exporting) return;
+  // UI 2.5n（P13）：沒有經過 fadeIn 的入口（開機首載／桌布重試／webglcontext 重載）也要走 Now Loading
+  if (!fadeEl.classList.contains('on')) showNowLoading();
   hideErr();   // 新載入嘗試清除舊錯誤列（桌布重試成功後不殘留）
   // 逐廳渲染模式（十/十一輪裁定，十二輪起為預設）：T3（無光層）或有 LGG 覆寫 →
   // plain（gamma 合成＝viewer 語義）；其餘（T1/T2 無 LGG）→ v2（線性合成）。
@@ -9695,6 +9697,7 @@ async function loadLobby(name) {
   } catch (e) {
     showErr(t('msg.loadFail', { name, err: friendlyErr(e) }));
     loadingEl.classList.remove('show');
+    fadeOut();   // UI 2.5n（P13）：載入失敗不可把黑場永遠留在畫面上（#err z-index 50 > #fade 30，錯誤列看得到）
     return;
   }
 
@@ -9761,15 +9764,25 @@ async function loadLobby(name) {
 }
 
 let fadeTimer = null;
-function fadeIn() {
+// UI 2.5n（P13）：換頁黑場＝Now Loading（淡出 0.05s；Tip 文字輪替）。body.fade-on 讓 CSS 隱藏舊 #loading 半透明層。
+const NL_TIPS = ['about.h1', 'about.h2', 'about.h3'];
+let _nlTipIdx = 0;
+function showNowLoading() {
+  const tip = document.getElementById('nlTipText');
+  if (tip) { try { tip.textContent = t(NL_TIPS[_nlTipIdx++ % NL_TIPS.length]); } catch {} }
   fadeEl.classList.add('on');
+  document.body.classList.add('fade-on');
+}
+function fadeIn() {
+  showNowLoading();
   return new Promise((res) => {
     clearTimeout(fadeTimer);
-    fadeTimer = setTimeout(res, 720);
+    fadeTimer = setTimeout(res, 70);   // 黑場淡出 0.05s（原 720ms）
   });
 }
 function fadeOut() {
   fadeEl.classList.remove('on');
+  document.body.classList.remove('fade-on');
 }
 
 function switchLobby(dir) {

@@ -952,6 +952,51 @@ app.whenReady().then(async () => {
   await js(`document.getElementById('postCancel')?.click()`);
   await sleep(200);
 
+  // UI 2.5n（P13）：換頁黑場＝Now Loading（2026-12-19 像素重測：卡亮框 (374,219,1172,596)、框 3px #b2ddec、漸層 #bfe5f4→#eae7ed、
+  // Tip! 在卡上緣上方奶白＋天藍描邊、Now Loading 白字 3px #06539b 描邊斜體；body.fade-on 期間 #loading 必須隱藏）
+  await js(`window.ba_debug.ui.fadeIn()`);
+  await sleep(500);
+  await shot('11_nowloading');
+  const nl = await js(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const fade = document.getElementById('fade');
+    const out = {};
+    const card = document.getElementById('nlCard')?.getBoundingClientRect();
+    out.card = card ? { x: Math.round(card.left), y: Math.round(card.top), w: Math.round(card.width), h: Math.round(card.height) } : null;
+    const cs = getComputedStyle(document.getElementById('nlCard'));
+    out.border = cs.borderTopWidth + ' ' + cs.borderTopColor; out.radius = cs.borderTopLeftRadius;
+    out.bgImg = cs.backgroundImage.includes('rgb(191, 229, 244)') && cs.backgroundImage.includes('rgb(234, 231, 237)');
+    const tl = getComputedStyle(document.getElementById('nlTipLabel'));
+    out.tip = { fs: parseFloat(tl.fontSize), color: tl.color, stroke: tl.getPropertyValue('-webkit-text-stroke-color').trim(), italic: tl.fontStyle };
+    const nw = getComputedStyle(document.getElementById('nlNow'));
+    out.now = { fs: parseFloat(nw.fontSize), color: nw.color, stroke: nw.getPropertyValue('-webkit-text-stroke-color').trim(), italic: nw.fontStyle };
+    out.bg = getComputedStyle(fade).backgroundColor;
+    out.transOn = getComputedStyle(fade).transitionDuration;
+    out.nowText = document.getElementById('nlNow')?.textContent?.trim();
+    out.tipText = document.getElementById('nlTipText')?.textContent?.trim();
+    out.tipLabel = document.getElementById('nlTipLabel')?.textContent?.trim();
+    out.fadeOn = document.body.classList.contains('fade-on');
+    const ld = document.getElementById('loading');
+    ld.classList.add('show'); out.loadingHidden = getComputedStyle(ld).display === 'none'; ld.classList.remove('show');
+    fade.classList.remove('on'); await sleep(60);
+    out.transOff = getComputedStyle(fade).transitionDuration;
+    await sleep(500);
+    window.ba_debug.ui.fadeOut();
+    out.fadeOnAfter = document.body.classList.contains('fade-on');
+    return out;
+  })()`);
+  const nearN = (a, b, tol) => Math.abs(a - b) <= tol;
+  // 幾何期望＝遊戲 1920×1040 實測的視口比例（19.48vw／21.06vh／61.04vw×57.31vh），窄視窗等比縮放
+  const nlExp = { x: Math.round(W * 0.1948), y: Math.round(H * 0.2106), w: Math.round(W * 0.6104), h: Math.round(H * 0.5731) };
+  const nlOk = !!nl.card && nearN(nl.card.x, nlExp.x, 2) && nearN(nl.card.y, nlExp.y, 2) && nearN(nl.card.w, nlExp.w, 2) && nearN(nl.card.h, nlExp.h, 2)
+    && nl.border === '3px rgb(178, 221, 236)' && nl.radius === '12px' && nl.bgImg
+    && nl.tip.color === 'rgb(251, 252, 237)' && nl.tip.stroke === 'rgb(60, 169, 246)' && nl.tip.italic === 'italic'
+    && nl.now.color === 'rgb(252, 252, 251)' && nl.now.stroke === 'rgb(6, 83, 155)' && nl.now.italic === 'italic'
+    && nl.bg === 'rgb(0, 0, 0)' && nl.transOn === '0.05s' && nl.transOff === '0.4s'
+    && nl.nowText === 'Now Loading...' && nl.tipLabel === 'Tip!' && !!nl.tipText
+    && nl.fadeOn && nl.loadingHidden && nl.fadeOnAfter === false;
+  console.log('[ui20] ui25n-nowloading=' + JSON.stringify(nl) + ' → ' + (nlOk ? 'PASS' : 'FAIL'));
+
   // UI 2.5i（P14）：按壓回饋——所有 :active 規則的 transform 必須是 none（遊戲按壓本體不變，放開才生效）
   const p14 = await js(`(() => {
     const bad = [];
@@ -1043,7 +1088,8 @@ app.whenReady().then(async () => {
       '--picker', path.join(OUT, '05_sidebar' + OUT_TAG + '.png'), '--notify', path.join(OUT, '07b_notify' + OUT_TAG + '.png'),
       '--export', path.join(OUT, '04_export' + OUT_TAG + '.png'), '--info', path.join(OUT, '06_info' + OUT_TAG + '.png'),
       '--hud', path.join(OUT, '01_hud' + OUT_TAG + '.png'), '--hud-hidden', path.join(OUT, '01b_hud_manual' + OUT_TAG + '.png'),
-      '--settings', path.join(OUT, '02_settings_main' + OUT_TAG + '.png'), '--rank', path.join(OUT, '03b_rank' + OUT_TAG + '.png')], { encoding: 'utf8' });
+      '--settings', path.join(OUT, '02_settings_main' + OUT_TAG + '.png'), '--rank', path.join(OUT, '03b_rank' + OUT_TAG + '.png'),
+      '--nl', path.join(OUT, '11_nowloading' + OUT_TAG + '.png')], { encoding: 'utf8' });
     const outLines = (r.stdout || '').trim().split('\n').filter(Boolean);
     outLines.forEach((l) => console.log(l));
     if (r.status === 3 || r.error) console.log('[ui20] ui25-pixel=SKIP（' + ((r.error && r.error.message) || outLines.slice(-1)[0]) + '）');
@@ -1051,5 +1097,5 @@ app.whenReady().then(async () => {
       if (r.stderr) console.log(r.stderr.trim()); }
   } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && volOk && postOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && volOk && postOk && nlOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

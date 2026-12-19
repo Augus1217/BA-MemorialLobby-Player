@@ -662,3 +662,32 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   開關 ON `rgb(7,128,253)`／OFF `rgb(243,244,244)`；4 滑桿 100；強度→50 套用 → `ba_post_user.strength=0.5`、`ba_post='1'`；
   重開顯示 50、改 80 取消 → 仍 0.5；關開關套用 → `ba_post='0'`、底列鈕 off；還原 100/ON）＋拍 `10_post`。
 - 驗證：1920×1040 與 720×900 全 PASS（含像素層 69/69）、console 零錯誤、Electron 歸零；gcl 99/99（重錨後）；lint OK；vite build OK。
+
+## UI 2.5n（2026-12-19 深夜）：換頁黑場＝遊戲 Now Loading（P13）
+
+- **原型**：遊戲進出頁面的 Now Loading（`GAME_UI_SPEC.md` §7.3；S06 `011_013_back_to_lobby.png`，1920×1040 像素重測）。
+  全黑 `#000000`、中上方淺藍 Tip 卡＋左上「Tip!」字樣、右下「Now Loading...」白字藍描邊＋圖示。
+- **版面（實測）**：Tip 卡**亮框外緣** (374,219)-(1545,814)＝1172×596 ⇒ `left 19.48vw／top 21.06vh／61.04vw×57.31vh`；
+  框 3px `#b2ddec`、框內 2px `#a7bbca` 深帶（inset shadow）、框外深藍柔光、圓角 12px；
+  卡底漸層 `#bfe5f4 → #c9e5f8(20%) → #d0e7f4(33%) → #d9e6f1(50%) → #dfe8f3(65%) → #e4e8f1(80%) → #eceaef(93%) → #eae7ed`（不是純白）。
+  「Tip!」在卡上緣**上方**（非黑墨框 (341,165)-(497,212) 157×47；相對卡框 dx −33／dy −54；`p` 尾垂進卡內）：奶白 `#fbfced` 填色＋天藍 `#3ca9f6` 描邊（`-webkit-text-stroke`＋`paint-order: stroke fill`）＋深藏青 `#0b2a40` 陰影。
+  「Now Loading...」：白 `#fcfcfb` 填色＋3px `#06539b` 描邊、粗斜體（白框 (1390,936)-(1741,979)＝352×44、N 字高 34）；右側圖示（遊戲白兔 66×89，Player 用 `spinner.png`）。
+  時序：淡出 0.05s／淡入 0.4s（§9 學生頁⇄大廳黑場）；內容延遲 0.15s 淡入。
+- **接線**：`fadeIn()` → `showNowLoading()`（輪替 `about.h1/h2/h3` Tip 文字、加 `#fade.on` 與 `body.fade-on`）＋ 70ms 後 resolve；
+  `loadLobby()` 入口若尚未黑場（開機首載／桌布重試／webglcontext 重載）也呼叫 `showNowLoading()`；
+  `body.fade-on` 期間 CSS 隱藏舊 `#loading` 半透明層（否則會疊在 Tip 卡上）；`loadLobby` catch 分支補 `fadeOut()`
+  （修舊 bug：載入失敗時黑場永遠留在畫面上；`#err` z-index 50 > `#fade` 30，錯誤列仍看得到）。`ba_debug.ui` 加 `fadeOut`。
+  `#whiteflash` 不動——那是 intro 動畫本身的資料驅動白閃，不是換頁轉場。
+- **如實記錄**：① `GAME_UI_SPEC §7.3` 寫 Tip 卡 `(380,224,1160,476)`——像素重測發現**高度錯了 122px**（規格只量到卡的藍色上半；真正亮框到 y=814）；
+  先前探針「PASS」只是對上了錯的期望值，本輪以重測值更正（DOM 探針改視口比例、像素探針新增 `--nl` 11 項）。
+  ② 遊戲 Tip 卡內還有插圖＋白色標題條＋藍字黃強調的說明行；Player 只放置中的藍字 Tip（`#1b5eae`＋白描邊），沒有插圖與關鍵字標記。
+  ③ 白兔 sprite 不在已出貨的 `manual/ui`（core pack）裡 → 沿用既有 `spinner.png` 轉圈（規格也允許用 `#loadingSpinner`）。
+  ④ 遊戲「Tip!」是 logo 字（p 尾拖到基準線下）；Player 用 `--uiFont` 900 斜體＋描邊近似（Noto Sans KR 無斜體，瀏覽器合成 oblique）。
+  ⑤ 「Now Loading...」用同字體近似，白填色量到 355×53（遊戲 352×44，高 +9 來自字體 descender）。
+  ⑥ 咖啡廳的中央 Q 版角色載入畫面與白字變體不做（無對應素材）；Player 全部用回大廳的藍字版。
+  ⑦ 開機首載的 `#loadingScreen`（z 200 標題畫面）淡出 0.8s 期間 `loadLobby` 已在後面掛好 Now Loading。
+- **探針**：`ui20_probe_main.js` 新增 `ui25n-nowloading`（卡幾何＝視口比例 19.48vw/21.06vh/61.04vw×57.31vh（1920×1040 與 720×900 皆驗）、
+  border 3px `rgb(178,221,236)`、radius 12px、漸層端點、Tip!/Now Loading 的色／描邊／斜體、`fade-on` 時 `#loading` 隱藏、`fadeOut` 後 `fade-on` 移除、transition 0.05s/0.4s）＋拍 `11_nowloading`；
+  `tests/ui25_pixel_check.py` 新增 `--nl` 11 項（card_edges／card_border／card_top/mid/bot_rgb／tip_label／tip_fill／tip_stroke／now_white／now_stroke／icon_ink）。
+- 驗證：1920×1040 exit=0（105 條 PASS、0 FAIL；像素層 80/80＝69＋11）、720×900 exit=0（24 條 PASS、0 FAIL；像素 SKIP）、
+  console 零錯誤、Electron 歸零；gcl 99/99（重錨後 ±3 直接命中）；i18n／parity／lint／vite build OK；已親眼看 1920 與 720 的 `11_nowloading` 截圖。
