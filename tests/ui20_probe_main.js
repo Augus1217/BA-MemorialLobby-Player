@@ -772,6 +772,44 @@ app.whenReady().then(async () => {
     && (desk ? (fog.floating >= 7 && fog.floatAbove >= 24 && fog.radius <= 14) : true);
   console.log('[ui20] ui22-fogbar=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
 
+  // UI 2.5j（P16）：旋轉提示＝遊戲「通知」框縮小版（1066×520u＋陰影 23；標題「通知」＋✕＋本文＋單顆「確認」）
+  await js(`document.getElementById('rotateHint')?.classList.add('open')`);
+  await sleep(400);
+  await shot('08_rotate');
+  const rot = await js(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const el = document.getElementById('rotateHint');
+    const u = Math.min(innerWidth * 0.00088, innerHeight * 0.000625);
+    const r = (s) => { const q = el.querySelector(s); if (!q) return null; const b = q.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const frame = r('.sp-frame');
+    const out = {
+      w: frame ? frame.w / u : 0, h: frame ? frame.h / u : 0,
+      centered: frame ? Math.abs(frame.x + frame.w / 2 - innerWidth / 2) < 1.5 && Math.abs(frame.y + frame.h / 2 - innerHeight / 2) < 1.5 : false,
+      title: el.querySelector('.sp-title')?.textContent?.trim(), msg: el.querySelector('#rotateMsg')?.textContent?.trim(),
+      okTxt: el.querySelector('#rotateOk')?.textContent?.trim(), hasX: !!el.querySelector('#rotateX'), hasBg: !!el.querySelector('.sp-bg'),
+    };
+    el.querySelector('#rotateOk')?.click(); await sleep(200);
+    out.closed = !el.classList.contains('open');
+    return out;
+  })()`);
+  const rotOk = rot.w > 0 && Math.abs(rot.w - 1066) <= 2 && Math.abs(rot.h - 543) <= 2 && rot.centered
+    && rot.title === '通知' && rot.okTxt === '確認' && rot.hasX && rot.hasBg && rot.closed && !!rot.msg;
+  console.log('[ui20] ui25j-rotate=' + JSON.stringify(rot) + ' → ' + (rotOk ? 'PASS' : 'FAIL'));
+
+  // UI 2.5i（P14）：按壓回饋——所有 :active 規則的 transform 必須是 none（遊戲按壓本體不變，放開才生效）
+  const p14 = await js(`(() => {
+    const bad = [];
+    for (const sheet of document.styleSheets) {
+      let rules; try { rules = sheet.cssRules; } catch { continue; }
+      for (const r of rules) {
+        if (r.selectorText && /:active/.test(r.selectorText) && r.style && r.style.transform && r.style.transform !== 'none') bad.push(r.selectorText + ' → ' + r.style.transform);
+      }
+    }
+    return { bad, n: bad.length };
+  })()`);
+  const p14Ok = p14.n === 0;
+  console.log('[ui20] ui25i-press=' + JSON.stringify(p14) + ' → ' + (p14Ok ? 'PASS' : 'FAIL'));
+
   // UI 2.5f（P01／P02）：HUD 頂部按鈕直徑 clamp(42, 2.6vw, 56)、間距 clamp(8, 0.6vw, 14)、右 1.7vw／上 0.4vh、圓形；底列 5.7vh 條高
   const hudTop = await js(`(() => {
     const b = document.getElementById('btnInfo').getBoundingClientRect(), s = document.getElementById('btnSkip').getBoundingClientRect();
@@ -857,5 +895,5 @@ app.whenReady().then(async () => {
       if (r.stderr) console.log(r.stderr.trim()); }
   } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

@@ -1031,7 +1031,7 @@
       transition: filter .15s;
     }
     .btnTxt:hover { filter: brightness(1.06); }
-    .btnTxt:active { transform: translateY(1px); }
+    .btnTxt:active { transform: none; }   /* UI 2.5i（P14）：遊戲按壓本體不變（不縮不位移），放開即生效 */
     .btnTxt.primary {
       border: 0; border-image: none;
       background-image: var(--ba-tex-btnpri);
@@ -1377,7 +1377,7 @@
       color: var(--u20-deep);
       box-shadow: 0 0 0 3px rgba(109, 208, 253, .5), 0 3px 12px rgba(12, 44, 76, .28);
     }
-    .btn:active { transform: scale(.93); }
+    .btn:active { transform: none; }   /* UI 2.5i（P14）：同上（原 scale(.93)） */
     .btn, .btnTxt, .segs button, .set-tabs button, .u20-x { font-family: inherit; }
     .btn-ico { background-color: var(--u20-ink); }
     .btn:hover .btn-ico { background-color: var(--u20-deep); }
@@ -1434,7 +1434,7 @@
     .ctl-btn .tt { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; text-shadow: 0 1px 0 rgba(255, 255, 255, .85); }
     .ctl-btn:hover { background: rgba(190, 230, 255, .36); color: var(--u20-deep); }
     .ctl-btn:hover .ico { transform: translateX(-50%) translateY(-2px) scale(1.04); }
-    .ctl-btn:active { transform: scale(.97); }
+    .ctl-btn:active { transform: none; }   /* UI 2.5i（P14）：同上（原 scale(.97)） */
     .ctl-btn.on, #btnStudents.is-open {
       background: linear-gradient(180deg, #3a608c 0%, #27486e 60%, #1f3d5f 100%);
       color: #ffffff;
@@ -1478,7 +1478,7 @@
       transition: background .12s, border-color .12s, transform .1s;
     }
     .btnTxt:hover { background: #e8f7ff; border-color: #8fd8ff; color: var(--u20-deep); filter: none; }
-    .btnTxt:active { transform: translateY(1px); }
+    .btnTxt:active { transform: none; }   /* UI 2.5i（P14）：遊戲按壓本體不變（不縮不位移），放開即生效 */
     .btnTxt.primary {
       border: 0; border-image: none;
       background: linear-gradient(180deg, #8fe4ff 0%, #5ecdfb 100%);
@@ -2088,24 +2088,24 @@
 
     /* ── 標題帶：底色 #f3f7fa（實測 y=80–165）；標題 #2c4563 字級 74；標題下黃點線 #fdee60（y=158–165）；
           「?」鈕緊接標題右側 (1058,100,52,50)；✕ 中心 (1449,126) ── */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-titleband {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) .sp-titleband {
       position: relative; z-index: 1; flex: none; height: calc(133 * var(--gu)); background: none; box-sizing: border-box;
     }
     #sidePanel .sp-titlewrap {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
       display: flex; align-items: center; gap: calc(23 * var(--gu)); white-space: nowrap;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-title {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) .sp-title {
       position: relative; display: block; padding: 0; border: 0; white-space: nowrap;
       font-size: max(18px, calc(74 * var(--gu))); font-weight: 900; line-height: 1;
       letter-spacing: calc(-1 * var(--gu)); color: #2c4563;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-title::after {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) .sp-title::after {
       /* 上緣＝標題盒中心往下 --line（實測換算：值日生 120 單位、通知 119.5）；寬＝標題盒寬再各往外 --line-x */
       content: ''; position: absolute; left: calc(-1 * var(--line-x, 0px)); right: calc(-1 * var(--line-x, 0px));
       top: calc(50% + var(--line, calc(52 * var(--gu)))); height: calc(9 * var(--gu)); background: #fdee60; border-radius: calc(4 * var(--gu));
     }
-    :is(#spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-title-solo {
+    :is(#spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) .sp-title-solo {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
     }
     #sidePanel #spHelp {
@@ -2115,14 +2115,14 @@
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
     #sidePanel #spHelp:hover { background: #1f3a5c; filter: none; }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-xbtn {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) .sp-xbtn {
       position: absolute; right: var(--xr, calc(25 * var(--gu))); top: calc(68 * var(--gu)); transform: translateY(-50%);
       width: calc(110 * var(--gu)); height: calc(110 * var(--gu)); padding: 0; margin: 0;
       display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 0;
       color: #1f3a5c; cursor: pointer; box-shadow: none; filter: none;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-xbtn svg { width: calc(92 * var(--gu)); height: calc(92 * var(--gu)); }   /* 墨框實測 38px＝58 單位；path 只佔 14/24 → 盒 92、描邊 1.7 */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-xbtn:hover { color: #005e87; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) .sp-xbtn svg { width: calc(92 * var(--gu)); height: calc(92 * var(--gu)); }   /* 墨框實測 38px＝58 單位；path 只佔 14/24 → 盒 92、描邊 1.7 */
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) .sp-xbtn:hover { color: #005e87; }
 
     /* ── 斜切盒（工具列四顆／全部重置）：平行四邊形 skewX(-9deg)，白底、細描邊、底部硬陰影（實測 y=235–242 #dbdbdb） ── */
     #sidePanel .sp-skew, #spFilterPop .sp-skew {
@@ -2316,7 +2316,7 @@
     /* 大按鈕：底與圖樣畫在 ::before（skewX(-10deg) 斜切、描邊、底部硬陰影），文字本身不斜；
        JS 直接寫 button.textContent 也不會壞掉結構。確認 #77ddff＋Common_Btn_Normal_B_S_Pt（85%）、取消 #d3e8f0（圖樣 34%）、
        停用 #d6d6d6 字 #828282（prefab Btn_Disable）；danger 借遊戲黃色行動鈕 #f5e94b（領取／使用那一型） */
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel, #rotateHint) .sp-bigbtn {
       position: relative; isolation: isolate; flex: none; width: calc(512 * var(--gu)); height: calc(160 * var(--gu));
       padding: 0; margin: 0; border: 0; border-radius: calc(18 * var(--gu)); background: none; box-shadow: none;
       overflow: visible; transform: none; filter: none; opacity: 1;
@@ -2324,29 +2324,29 @@
       font-family: inherit; font-size: max(15px, calc(68 * var(--gu))); font-weight: 900; color: #2d4664;
       letter-spacing: calc(2 * var(--gu)); cursor: pointer;
     }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn > .sp-in { transform: none; }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel, #rotateHint) .sp-bigbtn > .sp-in { transform: none; }
     /* 值日生彈窗的按鈕文字比盒中心高約 3px（實測「取消」墨心 836.5、按鈕本體中心 839.5）；通知框則在中心，不偏 */
     #sidePanel .sp-bigbtn, #spFilterPop .sp-bigbtn { padding-bottom: calc(8 * var(--gu)); }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn::before {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel, #rotateHint) .sp-bigbtn::before {
       content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-12deg); border-radius: calc(18 * var(--gu));
       background-color: #77ddff;
       background-image: linear-gradient(rgba(119, 221, 255, .15), rgba(119, 221, 255, .15)), var(--ba-tex-btnpri);
       background-size: 100% 100%, 100% 100%; background-position: center;
       box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #4fb5dd, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(60, 72, 84, .38);
     }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn.cancel::before {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel, #rotateHint) .sp-bigbtn.cancel::before {
       background-color: #d3e8f0;
       background-image: linear-gradient(rgba(211, 232, 240, .78), rgba(211, 232, 240, .78)), var(--ba-tex-btnpri);
       box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #b9d0da, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(60, 72, 84, .38);
     }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn.danger { color: #5a3a00; }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn.danger::before {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel, #rotateHint) .sp-bigbtn.danger { color: #5a3a00; }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel, #rotateHint) .sp-bigbtn.danger::before {
       background-color: #f5e94b; background-image: none;
       box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #d9b93a, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(120, 100, 30, .38);
     }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn:not(:disabled):hover::before { filter: brightness(1.05); }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn:disabled { color: #828282; cursor: default; }
-    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel) .sp-bigbtn:disabled::before {
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel, #rotateHint) .sp-bigbtn:not(:disabled):hover::before { filter: brightness(1.05); }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel, #rotateHint) .sp-bigbtn:disabled { color: #828282; cursor: default; }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel, #rankPanel, #rotateHint) .sp-bigbtn:disabled::before {
       background-color: #d6d6d6;
       background-image: linear-gradient(rgba(214, 214, 214, .84), rgba(214, 214, 214, .84)), var(--ba-tex-btnpri);
       box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #bcbcbc, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(60, 72, 84, .3);
@@ -2501,11 +2501,11 @@
     }
     /* 鍵盤焦點：遊戲沒有這種狀態，沿用全 app 的淺藍焦點環（.btn:focus-visible 那組的顏色），單位化。
        大按鈕的形狀畫在 ::before（斜切），焦點環也畫在 ::before 上才會貼著斜切形狀，而不是沒變形的外框矩形。 */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) button:focus-visible {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) button:focus-visible {
       outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-bigbtn:focus-visible { outline: none; }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel) .sp-bigbtn:focus-visible::before {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) .sp-bigbtn:focus-visible { outline: none; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint) .sp-bigbtn:focus-visible::before {
       outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
     }
     @media (prefers-reduced-motion: reduce) {
@@ -2894,6 +2894,37 @@
     #rankPanel #setRankSummary { font-size: max(14px, calc(34 * var(--gu))); color: var(--u20-ink2); }
     #rankPanel #rankBtns { flex: none; display: flex; justify-content: center; margin: calc(26 * var(--gu)) 0 calc(40 * var(--gu)); }
     #rankPanel #rankBtns .sp-bigbtn { width: calc(527 * var(--gu)); height: calc(160 * var(--gu)); }
+
+    /* ════ UI 2.5j（P16）：旋轉提示＝遊戲「通知」框縮小版（通知框 1292×1027u 的縮版：外框 1066×520u＋陰影 23；標題帶 #f0f3f4 130u、
+       標題 70u、黃底線、✕ 距右 24.5+55、本文置中 50u、底部單顆「確認」527×160）。只在直向窄視窗（寬 ≤640px）出現。 */
+    #rotateHint {
+      position: fixed; inset: 0; z-index: 70; left: 0; top: 0; right: 0; bottom: 0; transform: none;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(0, 0, 0, .55); padding: 0; margin: 0; border: 0; border-radius: 0;
+      max-width: none; text-align: left; letter-spacing: 0; font-size: 15px;
+      box-shadow: none; color: var(--u20-ink);
+    }
+    #rotateHint.open { display: flex; animation: spFadeIn .12s ease-out both; }
+    #rotateHint .sp-frame {
+      position: relative; width: calc(1066 * var(--gu)); height: calc(543 * var(--gu));
+      max-width: calc(100vw - 16px); --xr: calc(24.5 * var(--gu));
+      color: var(--u20-ink); animation: spFrameIn .5s cubic-bezier(.2, .85, .3, 1) both;
+      --gu: min(0.088vw, 0.0625vh);
+    }
+    #rotateHint .sp-titleband { height: calc(130 * var(--gu)); box-shadow: inset 0 calc(-5 * var(--gu)) 0 #dcdddd; }
+    #rotateHint .sp-title-solo { top: calc(63 * var(--gu)); }
+    #rotateHint .sp-title { font-size: max(18px, calc(70 * var(--gu))); --line: calc(56 * var(--gu)); --line-x: calc(6.5 * var(--gu)); }
+    #rotateHint .sp-xbtn { top: calc(61 * var(--gu)); }
+    #rotateHint #rotateMsg {
+      position: absolute; left: 6%; right: 6%; top: calc(240 * var(--gu)); transform: translateY(-50%);
+      text-align: center; white-space: pre-line; overflow-wrap: anywhere;
+      font-size: max(14px, calc(50 * var(--gu))); font-weight: 700; line-height: 1.5; color: #3c4450;
+    }
+    #rotateHint #rotateBtns {
+      position: absolute; left: 0; right: 0; top: calc(320 * var(--gu));
+      display: flex; justify-content: center; gap: calc(55 * var(--gu)); margin: 0;
+    }
+    #rotateHint #rotateBtns .sp-bigbtn { width: calc(527 * var(--gu)); height: calc(160 * var(--gu)); }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -3227,7 +3258,24 @@
 
   <!-- Settings panel: language / download mode / assets -->
   <div id="settingsBackdrop"></div>
-  <div id="rotateHint" data-i18n="hud.rotate">建議橫向使用以獲得最佳體驗</div>
+  <!-- UI 2.5j（P16）：旋轉提示＝遊戲「通知」框（縮小版；白底、標題帶＋黃底線＋✕、本文置中、底部單顆「確認」） -->
+  <div id="rotateHint" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="sp-frame">
+      <i class="sp-bg" aria-hidden="true"></i>
+      <div class="sp-inner dlg">
+        <i class="sp-deco top" aria-hidden="true"></i>
+        <i class="sp-deco bottom" aria-hidden="true"></i>
+        <div class="sp-titleband">
+          <span class="sp-title sp-title-solo" data-i18n="dlg.notify">通知</span>
+          <button id="rotateX" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+        </div>
+        <div id="rotateMsg" data-i18n="hud.rotate">建議橫向使用以獲得最佳體驗</div>
+        <div id="rotateBtns" class="dlg-btns">
+          <button id="rotateOk" class="sp-bigbtn ok" type="button" data-i18n="dlg.ok">確認</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <!-- UI 2.5g（P05）：設定面板＝遊戲「選項」視窗（S07 006/024/025 實測）：Common_Popup_Bg 外框＋標題帶「設定」＋✕；
        左分頁欄 412u #c6e9ff（選中白底、分隔線 #b6d5e3）＋右內容 #eeeeed 面板內白卡列；底部無關閉鈕（✕ 關）。 -->
   <div id="settingsPanel" role="dialog" aria-modal="true" aria-hidden="true">

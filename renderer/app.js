@@ -11717,7 +11717,7 @@ async function onSpaceVerify() {
   window.addEventListener('orientationchange', syncRotateHint);
   document.getElementById('rotateHint')?.addEventListener('click', () => {
     _rotateDismissed = true; syncRotateHint();
-  });
+  });   // UI 2.5j（P16）：通知框縮小版——點確認／✕／遮罩都關（同一 handler）
 
   // ── UI 2.5：「選擇值日生」彈窗事件（遊戲：取消／✕／返回鍵／點遮罩＝不存檔離開；確認才寫回） ──
   const spBy = (id) => document.getElementById(id);
@@ -16921,7 +16921,7 @@ init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__p
 // ═══════════════════════════════════════════════════════════════════════════
 var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back' };
 var UI_SFX_GAIN = Math.pow(10, -2 / 20);   // 遊戲 DefaultMix：Fx UI 0 dB 疊 Fx Bus -2 dB
-var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
+var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, rotateX: 1, rotateOk: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
 var UI_SFX_SILENT_IDS = { btnSkip: 1 };     // 遊戲 SkipButton：SoundUniqueId=""、PlaySound=0
 var uiSfxBuf = new Map();
 function uiSfxEnabled() { try { return localStorage.getItem('ba_uisound') !== '0'; } catch { return true; } }

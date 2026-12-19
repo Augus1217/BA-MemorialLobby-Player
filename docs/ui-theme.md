@@ -591,3 +591,24 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   `ui25h-rank-ix`（✕／Esc／關閉鈕都關、可重開），拍 `03b_rank`；`tests/ui25_pixel_check.py` 新增 `--rank` 5 項 → 共 69 項；
   設定分頁數門檻 `nTabs >= 5` → `>= 4`（拿掉 Rank 分頁）。窄視窗 `--gu: min(0.03406vw, 0.0625vh)`（2760 寬 94%）。
 - 驗證：1920×1040 與 720×900 全 PASS（含像素層 69/69）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
+
+## UI 2.5i（2026-12-19 晚）：按壓回饋（P14）
+
+- 遊戲按壓期間按鈕本體不變色、不縮、不位移（`GAME_UI_SPEC §11.4`：差異門檻 >20 下 0/4225 像素），放開才生效。
+  移除 4 條 `:active` 的視覺變形：`.btn:active{scale(.93)}`、`.ctl-btn:active{scale(.97)}`、`.btnTxt:active{translateY(1px)}`（兩處）
+  → 全部改成 `transform: none`（規則保留，日後要加回有單一落點）。hover 與 pointerdown 音效不變（既有探針）。
+- **探針**：`ui20_probe_main.js` 新增 `ui25i-press`：掃 `document.styleSheets` 所有 `:active` 規則，`transform` 必須是 `none`（0 條違規）。
+- 驗證：1920×1040 PASS、console 零錯誤。
+
+## UI 2.5j（2026-12-19 晚）：旋轉提示＝遊戲「通知」框縮小版（P16）
+
+- 原 `#rotateHint` 是底部深色 17px 條；改成遊戲通知框（S07 032）的縮小版：`.sp-frame` 1066×520u＋陰影 23（＝通知框 1292×1027u
+  的 0.82 倍寬）、標題帶 `#f0f3f4` 130u、標題「通知」70u＋黃底線、✕ 距右 24.5+55u、本文置中 50u `#3c4450`、底部**單顆**「確認」
+  `.sp-bigbtn ok`（527×160）——遊戲通知框只有一顆確認。`--gu: min(0.088vw, 0.0625vh)`（只在直向窄視窗 ≤640px 出現，取 94% 寬）。
+- 行為不變：`syncRotateHint()` 條件（portrait && max-width ≤640 && 未關過）與 `_rotateDismissed` 旗標不動；點確認／✕／遮罩都走
+  同一個 handler（容器 click）→ 關掉且當次不再顯示。`rotateX`／`rotateOk` 進 `UI_SFX_BACK_IDS`。
+- **如實記錄**：① 方案寫外框 36vw×20vh——20vh 放不下 130u 標題帶＋160u 按鈕，改用 1066×520u（寬度＝36vw@1920 等值 1066u）；
+  ② 縮小版不是遊戲量測（遊戲沒有這個視窗），是通知框比例的等比縮放；③ 只在直向窄視窗出現，一般視窗不會看到。
+- **探針**：`ui20_probe_main.js` 新增 `ui25j-rotate`（手動加 `.open`：外框 1066×543、置中、標題「通知」、確認鈕、✕、遮罩；
+  點確認後關閉）＋拍 `08_rotate`。
+- 驗證：1920×1040 PASS、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
