@@ -1185,11 +1185,11 @@ let idleTimer = null;
 // HUD idle 的正確語義：任何輸入都是活躍（立刻清除 idle＋刷新時間＋重起計時），
 // 只有真正安靜 2.6 秒才進 idle。舊寫法在事件裡拿過期時間戳判斷，導致第一次
 // 移動反而關掉 HUD 點擊（且 pointermove 從不刷新，觸控拖曳後 HUD 會卡死）。
+const HUD_IDLE_MS = 75000; let hudManualHidden = false, hudRestoreLast = 0;   // UI 2.5e（P15）：遊戲實測 >70s → 取下界 75s；手動隱藏旗標
 function markUserActive() {
-  userActiveAt = performance.now();
-  hud.classList.remove('idle');
-  clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => hud.classList.add('idle'), 2600);
+  userActiveAt = performance.now(); hud.classList.remove('idle'); clearTimeout(idleTimer);
+  if (hudManualHidden) return;   // 手動隱藏態：點畫面只觸發角色對話、不還原（GAME_UI_SPEC §10.5）
+  idleTimer = setTimeout(() => hud.classList.add('idle'), HUD_IDLE_MS);
 }
 
 // ---- eyes follow cursor (drives the same bones Look_01_M animates) ----
@@ -5630,6 +5630,7 @@ window.ba_debug = {
     cameraTargetY,
   }),
   dbgExport: () => ({ exporting, animActive, animAbort, exportingDlg: !!exportBalloonActive }),
+  hudHide: () => ({ idle: hud.classList.contains('idle'), manual: hudManualHidden, ms: HUD_IDLE_MS }),
   anim: {
     start: () => startAnimExport(),
     stop: () => stopAnimExport(true),
@@ -11454,6 +11455,28 @@ async function init() {
   btnInfo?.addEventListener('click', () => toggleInfoPanel());
   infoClose?.addEventListener('click', () => toggleInfoPanel(false));
   infoPanel?.addEventListener('click', (e) => { if (e.target === infoPanel) toggleInfoPanel(false); });   // UI 2.5d：點背景遮罩＝關（GAME_UI_SPEC §3.3）
+  // ---- UI 2.5e（P15）：HUD 兩態隱藏——手動 ⤡ 淡出＋還原小鈕連點兩下才還原（遊戲 §2.7／§10.5；判定窗 400ms，遊戲實測 150ms 間隔成功）----
+  document.getElementById('btnHudHide')?.addEventListener('click', () => {
+    hudManualHidden = true;
+    clearTimeout(idleTimer);
+    hud.classList.remove('idle');
+    hud.classList.add('hud-manual-hidden');
+  });
+  document.getElementById('hudRestore')?.addEventListener('click', () => {
+    const btn = document.getElementById('hudRestore');
+    const now = performance.now();
+    if (now - hudRestoreLast <= 400) {
+      hudRestoreLast = 0;
+      hudManualHidden = false;
+      hud.classList.remove('hud-manual-hidden');
+      btn?.classList.remove('flash');
+      markUserActive();
+    } else {
+      hudRestoreLast = now;
+      btn?.classList.add('flash');
+      setTimeout(() => btn?.classList.remove('flash'), 180);
+    }
+  });
   document.getElementById('skipYes')?.addEventListener('click', () => { closeSkipConfirm(); memoryLobbySkip(); });
   document.getElementById('skipNo')?.addEventListener('click', closeSkipConfirm);
   // 應用內確認框按鈕＋Esc（原生 confirm 沒得選，這兩條是等價鍵盤操作）

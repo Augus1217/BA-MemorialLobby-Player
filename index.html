@@ -1360,11 +1360,8 @@
       color: #ffffff; font-size: 21px; letter-spacing: .05em; font-weight: 700;
       line-height: 1.25; text-shadow: 0 1px 4px rgba(0, 0, 0, .35);
     }
-    /* HUD 常駐（BA 大廳 UI 一直看得到）；要乾淨畫面用「專注模式」（body.focusMode 全隱） */
-    #hud.idle #hudTop { opacity: 1; transform: none; }
-    #hud.idle { pointer-events: none; }
-    #hud.idle #hudBottom { pointer-events: auto; }
-    #hud.idle #hudTop .btn, #hud.idle #hudBottom .ctl-btn { pointer-events: auto; }
+    /* UI 2.5e（P15）：HUD 兩態隱藏照遊戲（GAME_UI_SPEC §2.7／§2.8／§10.5）——閒置自動淡出（#hud.idle）與手動 ⤡ 隱藏
+       （#hud.hud-manual-hidden）；規則集中在樣式表最後的「UI 2.5e」區塊。 */
 
     /* ── 2. 按鈕（圖示鈕）：白底圓鈕＋深藍墨（BA 大廳的圖示鈕語彙） ── */
     .btn {
@@ -2745,6 +2742,45 @@
     #infoPanel .info-lines .gsep { height: calc(2 * var(--gu)); margin: calc(4 * var(--gu)) calc(4 * var(--gu)) 0; background: linear-gradient(90deg, transparent, #b9dff2, transparent); }
     #infoPanel .info-empty { font-size: max(12px, calc(44 * var(--gu))); color: #6b7f95; opacity: 1; padding: calc(8 * var(--gu)) 0; }
     #infoPanel.open ~ #hudBottom { right: 0; }   /* 已改成置中彈窗，底列不再讓位 */
+
+    /* ════ UI 2.5e（P15）：HUD 兩態隱藏（GAME_UI_SPEC §2.7／§2.8／§10.5）
+       ① 閒置自動淡出：遊戲實測 >70s（S03 10s×7 張無淡出）→ HUD_IDLE_MS 取 75s 下界；#hud.idle 全 HUD 淡出 0.6s，
+          單點畫面（pointerdown／mousemove 都走 markUserActive）即回。
+       ② 手動 ⤡：遊戲 ⤡ (1796,114,94,58)＝右 1.56vw／上 10.96vh／4.9vw×5.58vh、底 #e6e8e7、墨 #466398；按後 0.5s 全 HUD 淡出，
+          右上出現還原小鈕 (1790,26,100,56)＝右 1.56vw／上 2.5vh／5.2vw×5.4vh、底 #f3f4f4；連點兩下才還原（單點只亮）、點畫面不還原。 */
+    #hud.idle #hudTop, #hud.idle #hudBottom, #hud.idle #lobbyArrows, #hud.idle #btnHudHide {
+      opacity: 0; pointer-events: none; transition: opacity .6s ease, transform .6s ease;
+    }
+    #hud.idle #hudTop { transform: translateY(-12px); }
+    #hud.idle ~ #hudBottom { opacity: 0; transform: translateY(12px); pointer-events: none; }
+    #hud.idle .ctl-btn, #hud.idle #hudTop .btn, #hud.idle .la-btn { pointer-events: none; }
+    .hud-hidebtn {
+      /* 遊戲實測的可見外框 (1796,114,94,58)；skewX(-8deg) 繞中心讓 bbox 寬 +h·tan8°、右緣 +h/2·tan8°
+         → 元素盒 85.9×58px（4.47vw×5.58vh）、右距 34.1px（1.78vw） */
+      position: absolute; right: 1.78vw; top: 10.96vh; width: 4.47vw; height: 5.58vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 0; border: 0; border-radius: clamp(5px, .5vw, 9px);
+      background: #e6e8e7; color: #466398; transform: skewX(-8deg); cursor: pointer;
+      box-shadow: 0 2px 6px rgba(20, 40, 70, .25); transition: opacity .5s ease, background .15s;
+    }
+    .hud-hidebtn svg { width: 50%; height: 50%; display: block; transform: skewX(8deg); }
+    .hud-hidebtn:hover { background: #f0f2f2; }
+    .hud-restorebtn {
+      /* 遊戲 (1790,26,100,56) 可見外框 → 元素盒 92.1×56px（4.80vw×5.4vh）、右距 33.9px（1.77vw） */
+      position: absolute; right: 1.77vw; top: 2.5vh; width: 4.80vw; height: 5.4vh;
+      display: none; align-items: center; justify-content: center;
+      padding: 0; border: 0; border-radius: clamp(5px, .5vw, 9px);
+      background: #f3f4f4; color: #466398; transform: skewX(-8deg); cursor: pointer;
+      box-shadow: 0 2px 6px rgba(20, 40, 70, .22); transition: background .12s;
+    }
+    .hud-restorebtn svg { width: 50%; height: 50%; display: block; transform: skewX(8deg); }
+    .hud-restorebtn:hover { background: #ffffff; }
+    .hud-restorebtn.flash { background: #d9e3ec; }
+    #hud.hud-manual-hidden > *:not(#hudRestore) { opacity: 0 !important; pointer-events: none !important; transition: opacity .5s ease; }
+    #hud.hud-manual-hidden ~ #hudBottom { opacity: 0 !important; transform: translateY(12px); pointer-events: none !important; }
+    #hud.hud-manual-hidden #hudRestore { display: flex; }
+    #hud.hud-manual-hidden #hudTop .btn, #hud.hud-manual-hidden #hudBottom .ctl-btn,
+    #hud.hud-manual-hidden ~ #hudBottom .ctl-btn, #hud.hud-manual-hidden .la-btn { pointer-events: none !important; }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -2796,6 +2832,9 @@
     <button id="lobbyPrev" class="la-btn" type="button" data-i18n-title="picker.prev" data-i18n-aria-label="picker.prev" title="上一位值日生" aria-label="上一位值日生"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 4.5 8 12l7.5 7.5"/></svg></button>
     <button id="lobbyNext" class="la-btn" type="button" data-i18n-title="picker.next" data-i18n-aria-label="picker.next" title="下一位值日生" aria-label="下一位值日生"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4.5 16 12l-7.5 7.5"/></svg></button>
   </div>
+    <!-- UI 2.5e（P15）：手動隱藏 HUD 鈕（遊戲 (1796,114,94,58)）與還原小鈕（遊戲 (1790,26,100,56)；連點兩下才還原） -->
+    <button id="btnHudHide" class="hud-hidebtn" type="button" data-i18n-title="hud.hide" data-i18n-aria-label="hud.hide" title="隱藏介面" aria-label="隱藏介面"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12 27 5M27 5h-7M27 5v7M12 20 5 27M5 27h7M5 27v-7"/></svg></button>
+    <button id="hudRestore" class="hud-restorebtn" type="button" data-i18n-title="hud.restore" data-i18n-aria-label="hud.restore" title="顯示介面" aria-label="顯示介面"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 26 13 19M13 19H6M13 19v7M26 6 19 13M19 13h7M19 13V6"/></svg></button>
   </div>
 
   <!-- UI 2.5d：角色資訊面板＝遊戲「學生介紹」彈窗（S05 053 實測）：Common_Popup_Bg 外框＋標題帶「學生介紹」＋✕；

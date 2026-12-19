@@ -273,7 +273,9 @@
     "set.audio": "音訊",
     "exp.bgmDesc": "目前大廳的背景音樂",
     "exp.voiceCard": "語音",
-    "info.title": "學生介紹"
+    "info.title": "學生介紹",
+    "hud.hide": "隱藏介面",
+    "hud.restore": "顯示介面"
   },
   "zh-CN": {
     "boot.checking": "检查更新中……",
@@ -549,7 +551,9 @@
     "set.audio": "音频",
     "exp.bgmDesc": "当前大厅的背景音乐",
     "exp.voiceCard": "语音",
-    "info.title": "学生介绍"
+    "info.title": "学生介绍",
+    "hud.hide": "隐藏界面",
+    "hud.restore": "显示界面"
   },
   "ja": {
     "boot.checking": "確認中です……",
@@ -825,7 +829,9 @@
     "set.audio": "オーディオ",
     "exp.bgmDesc": "現在のホールのBGM",
     "exp.voiceCard": "ボイス",
-    "info.title": "生徒紹介"
+    "info.title": "生徒紹介",
+    "hud.hide": "インターフェースを隠す",
+    "hud.restore": "インターフェースを表示"
   },
   "en": {
     "boot.checking": "Checking for updates...",
@@ -1101,7 +1107,9 @@
     "set.audio": "Audio",
     "exp.bgmDesc": "Current lobby's background music",
     "exp.voiceCard": "Voice",
-    "info.title": "Student profile"
+    "info.title": "Student profile",
+    "hud.hide": "Hide HUD",
+    "hud.restore": "Show HUD"
   },
   "ko": {
     "boot.checking": "업데이트 확인 중...",
@@ -1377,6 +1385,8 @@
     "set.audio": "오디오",
     "exp.bgmDesc": "현재 홀의 배경 음악",
     "exp.voiceCard": "보이스",
-    "info.title": "학생 소개"
+    "info.title": "학생 소개",
+    "hud.hide": "인터페이스 숨기기",
+    "hud.restore": "인터페이스 표시"
   }
 }

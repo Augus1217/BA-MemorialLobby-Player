@@ -510,3 +510,25 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   （✕／遮罩／Esc 都關）；`tests/ui25_pixel_check.py` 新增 `--info` 11 項（帶色、本體、白卡、藍帶、白列、藍條、標題墨框、
   黃線、✕、右下裝飾、乾淨區）→ 共 50 項。polish 的 `infoLine` 門檻改為跟單位縮放（1920 寬 29px、窄窗下限 12px）。
 - 驗證：1920×1040 與 720×900 全 PASS（含像素層 50/50）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
+
+## UI 2.5e（2026-12-19 傍晚）：HUD 兩態隱藏＝遊戲手動 ⤡＋閒置自動淡出（P15）
+
+- **遊戲兩態（GAME_UI_SPEC §2.7／§2.8／§10.5）**：① 閒置自動淡出——單點畫面即叫回（實測 >70s 無淡出，session 開頭已呈全淡出）；
+  ② 手動 ⤡——點 ⤡ 後全 HUD 淡出約 0.5s、右上出現還原小鈕；還原要**連點兩下**（實測 150ms 間隔成功），單點只亮、點畫面不還原。
+  原本 `#hud.idle #hudTop { opacity: 1 }` 的「HUD 常駐」覆寫移除（那條讓 idle 完全沒效果）。
+- **⤡ 鈕**（新增 `#btnHudHide`，`#hud` 內）：遊戲 (1796,114,94,58)、底 `#e6e8e7`、墨 `#466398`。因 `skewX(-8deg)` 繞中心會把 bbox
+  撐寬 `h·tan8°`、右緣外推 `h/2·tan8°`，元素盒取 4.47vw×5.58vh、右 1.78vw、上 10.96vh（可見外框＝遊戲 94×58）。
+- **還原鈕**（新增 `#hudRestore`，`#hud` 內）：遊戲 (1790,26,100,56)、底 `#f3f4f4`、墨 `#466398`；元素盒 4.80vw×5.4vh、右 1.77vw、上 2.5vh；
+  預設 `display:none`，手動隱藏態才出現（單點加 `.flash` 180ms）。連點判定窗 400ms（遊戲只量到 150ms 間隔成功，上限未量）。
+- **兩態分開**：`#hud.idle`（閒置）與 `#hud.hud-manual-hidden`（手動）；`#hudBottom` 不在 `#hud` 內（body 的直接子元素）→ 用
+  `#hud.idle ~ #hudBottom`／`#hud.hud-manual-hidden ~ #hudBottom` 選它。手動隱藏態 `markUserActive()` 不重新起閒置計時、點畫面不還原；
+  還原時才 `markUserActive()` 重新計時。
+- **閒置秒數**：`HUD_IDLE_MS = 75000`（遊戲實測 >70s 的**下界**，精確值未量到，待量）；`ba_debug.hudHide()` 可查 `ms/idle/manual`。
+- **如實記錄**：① 遊戲的閒置秒數只知 >70s，取 75s；② 遊戲「單點畫面叫回」是 tap（pointerdown）——Player 的
+  pointerdown／pointermove／mousemove 都走 `markUserActive`，所以移動滑鼠也會叫回（比遊戲寬鬆）；③ 還原鈕雙擊窗 400ms 是推定值；
+  ④ ⤡ 鈕的圖示是自己畫的（外擴雙箭頭）／還原鈕（內收雙箭頭），形狀對照 S03 截圖，不是遊戲貼圖。
+- **探針**：`ui20_probe_main.js` 新增 `ui25e-hudhide`（`ms≥70000`；加 `idle` → 上／下 HUD opacity 0；mousemove 叫回 → opacity 1；
+  ⤡／還原鈕位置尺寸＝4.47vw×5.58vh 右 1.78vw 上 10.96vh／4.80vw×5.4vh 右 1.77vw 上 2.5vh；手動隱藏後上／下 opacity 0；
+  pointerdown 不還原；單點不還原；兩下（120ms 間隔）還原）＋拍 `01b_hud_manual`；`tests/ui25_pixel_check.py` 新增
+  `--hud`／`--hud-hidden` 4 項（⤡ bbox (1796,114,94,58)±6、底 `#e6e8e7`；還原鈕 bbox (1790,26,100,56)±6、底 `#f3f4f4`）→ 共 54 項。
+- 驗證：1920×1040 與 720×900 全 PASS（含像素層 54/54）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。

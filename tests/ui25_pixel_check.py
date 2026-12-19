@@ -5,7 +5,7 @@
 # 期望值全部來自遊戲實玩截圖的實測（GAME_UI_SPEC.md §4、§7.1，1920×1040），寫死在這裡當常數，
 # 所以這支不需要任何遊戲素材即可重跑。
 #
-# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png> --info <06_info.png>
+# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png> --info <06_info.png> --hud <01_hud.png> --hud-hidden <01b_hud_manual.png>
 #       （只在 1920×1040 成立；其他尺寸印 SKIP、exit 0）
 # exit：0 全過／1 有 FAIL／3 少 Pillow 或讀不到檔
 # 只讀截圖像素，不寫檔、不上傳。
@@ -76,6 +76,16 @@ INFO = [   # 角色資訊面板（UI 2.5d）；期望值＝遊戲「學生介紹
 ]
 
 
+P15_HUD = [   # HUD ⤡ 鈕（UI 2.5e）；期望值＝遊戲 S03 042_A11_check 實測 (1796,114,94,58) #e6e8e7
+    ('hide_btn', 'bbox_top', (1760, 90, 1920, 200), (1796, 114, 94, 58), 6),
+    ('hide_rgb', 'rgb', (1815, 120), (230, 232, 231), 4),
+]
+P15_RESTORE = [   # 還原小鈕；遊戲 S03 012_A8_restore4 實測 (1790,26,100,56) #f3f4f4
+    ('restore_btn', 'bbox_top', (1760, 5, 1920, 110), (1790, 26, 100, 56), 6),
+    ('restore_rgb', 'rgb', (1810, 40), (243, 244, 244), 4),
+]
+
+
 def main():
     try:
         from PIL import Image
@@ -87,7 +97,8 @@ def main():
     def opt(name):
         i = args.index(name) if name in args else -1
         return args[i + 1] if i >= 0 and i + 1 < len(args) else None
-    jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify'), (opt('--export'), EXPORT, 'export'), (opt('--info'), INFO, 'info')]
+    jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify'), (opt('--export'), EXPORT, 'export'), (opt('--info'), INFO, 'info'),
+            (opt('--hud'), P15_HUD, 'hud'), (opt('--hud-hidden'), P15_RESTORE, 'hud-hidden')]
     jobs = [j for j in jobs if j[0]]
     if not jobs:
         print('[ui25px] SKIP：沒有給截圖')
@@ -152,7 +163,9 @@ def main():
                 got = (min(xs), max(xs)) if xs else None
             else:
                 pred = {'title_ink': ink, 'close_ink': ink, 'help_btn': ink, 'yellow_line': yellow, 'count_label': label,
-                        'body_ink': body, 'cancel_btn': cancel, 'ok_btn': okbtn}[name]
+                        'body_ink': body, 'cancel_btn': cancel, 'ok_btn': okbtn,
+                        'hide_btn': lambda q: abs(q[0] - 230) <= 6 and abs(q[1] - 232) <= 6 and abs(q[2] - 231) <= 6,
+                        'restore_btn': lambda q: abs(q[0] - 243) <= 4 and abs(q[1] - 244) <= 4 and abs(q[2] - 244) <= 4}[name]
                 b = bbox(box, pred)
                 if b:
                     x0, y0, w, h = b
