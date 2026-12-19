@@ -5,7 +5,7 @@
 # 期望值全部來自遊戲實玩截圖的實測（GAME_UI_SPEC.md §4、§7.1，1920×1040），寫死在這裡當常數，
 # 所以這支不需要任何遊戲素材即可重跑。
 #
-# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png> --info <06_info.png> --hud <01_hud.png> --hud-hidden <01b_hud_manual.png>
+# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png> --info <06_info.png> --hud <01_hud.png> --hud-hidden <01b_hud_manual.png> --settings <02_settings_main.png>
 #       （只在 1920×1040 成立；其他尺寸印 SKIP、exit 0）
 # exit：0 全過／1 有 FAIL／3 少 Pillow 或讀不到檔
 # 只讀截圖像素，不寫檔、不上傳。
@@ -86,6 +86,20 @@ P15_RESTORE = [   # 還原小鈕；遊戲 S03 012_A8_restore4 實測 (1790,26,10
 ]
 
 
+SETTINGS = [   # 設定面板（UI 2.5g）；期望值＝遊戲「選項」視窗 S07 006/024/025 實測（1920×1040）
+    ('band_rgb', 'rgb', (1200, 200), (240, 243, 244), 3),      # 標題帶 #f0f3f4
+    ('tabs_rgb', 'rgb', (400, 800), (198, 233, 255), 4),       # 左分頁欄 #c6e9ff
+    ('tab_on_rgb', 'rgb', (400, 300), (255, 255, 255), 3),     # 選中分頁白底
+    ('pane_rgb', 'rgb', (596, 500), (238, 238, 237), 3),       # 內容 #eeeeed
+    ('card_rgb', 'rgb', (1200, 420), (255, 255, 255), 3),      # 白卡
+    ('title_ink', 'bbox', (860, 170, 1060, 245), (917, 203.5, 87, 43), 5),
+    ('yellow_line', 'bbox_top', (860, 230, 1060, 265), (912, 238, 97, 6), (6, 4, 8, 3)),
+    ('close_ink', 'bbox', (1540, 165, 1630, 240), (1567, 199.5, 38, 39), 4),
+    ('deco_br', 'blue_min', (1625, 600), 10, None),
+    ('deco_plain', 'blue_max', (1625, 400), 6, None),
+]
+
+
 def main():
     try:
         from PIL import Image
@@ -98,7 +112,7 @@ def main():
         i = args.index(name) if name in args else -1
         return args[i + 1] if i >= 0 and i + 1 < len(args) else None
     jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify'), (opt('--export'), EXPORT, 'export'), (opt('--info'), INFO, 'info'),
-            (opt('--hud'), P15_HUD, 'hud'), (opt('--hud-hidden'), P15_RESTORE, 'hud-hidden')]
+            (opt('--hud'), P15_HUD, 'hud'), (opt('--hud-hidden'), P15_RESTORE, 'hud-hidden'), (opt('--settings'), SETTINGS, 'settings')]
     jobs = [j for j in jobs if j[0]]
     if not jobs:
         print('[ui25px] SKIP：沒有給截圖')

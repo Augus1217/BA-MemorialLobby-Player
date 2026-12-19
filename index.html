@@ -407,7 +407,7 @@
       overflow-y: auto;
     }
     #settingsPanel.open { display: flex; flex-direction: column; animation: panelIn .22s ease-out; }
-    #settingsPanel > div[id^="setTab"] { flex: 1; min-height: 0; }
+    #settingsPanel div[id^="setTab"] { flex: 1; min-height: 0; }
     #setTabSpace, #setTabRank { display: flex; flex-direction: column; }
     #setTabSpace[style*="none"], #setTabRank[style*="none"] { display: none; }
     #setSpaceList, #setRankList { flex: 1; min-height: 120px; }
@@ -1594,7 +1594,7 @@
       border-image: none;
       box-shadow: inset 5px 0 0 var(--u20-accent);
     }
-    #settingsPanel > div[id^="setTab"] {
+    #settingsPanel div[id^="setTab"] {
       grid-column: 2; grid-row: 2;
       min-height: 0; overflow-y: auto;
       padding: 16px 28px 18px;
@@ -1763,7 +1763,7 @@
       }
       #settingsPanel .set-tabs button { border-bottom: 0; padding: 10px 16px; white-space: nowrap; }
       #settingsPanel .set-tabs button.on { box-shadow: inset 0 -4px 0 var(--u20-accent); }
-      #settingsPanel > div[id^="setTab"] { grid-column: 1; grid-row: 3; padding: 12px 16px; }
+      #settingsPanel div[id^="setTab"] { grid-column: 1; grid-row: 3; padding: 12px 16px; }
       #settingsPanel > .panel-btns { grid-column: 1; grid-row: 4; padding: 8px 16px 12px; }
     }
 
@@ -1829,7 +1829,7 @@
     #settingsPanel .u20-head-title::after { width: 78px; height: 6px; }
     #settingsPanel .u20-x { width: 42px; height: 42px; right: 18px; }
     #settingsPanel .set-tabs button { font-size: 22px; padding: 17px 12px; text-align: center; }
-    #settingsPanel > div[id^="setTab"] { padding: 22px 38px 24px; }
+    #settingsPanel div[id^="setTab"] { padding: 22px 38px 24px; }
     #settingsPanel .set-section { margin: 0 0 26px; }
     #settingsPanel .set-head,
     #settingsPanel .set-head[data-i18n] {
@@ -1927,7 +1927,7 @@
       #settingsPanel.open { grid-template-columns: 1fr; grid-template-rows: 64px auto 1fr auto; }
       #settingsPanel .u20-head-title { font-size: 26px; }
       #settingsPanel .set-tabs button { font-size: 17px; padding: 12px 14px; }
-      #settingsPanel > div[id^="setTab"] { padding: 14px 18px 18px; }
+      #settingsPanel div[id^="setTab"] { padding: 14px 18px 18px; }
       #settingsPanel .set-head, #settingsPanel .set-head[data-i18n] { font-size: 21px; }
       #settingsPanel .panel-row { flex-wrap: wrap; }
       #sidePanel { width: min(380px, 94vw); }
@@ -1982,7 +1982,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       #sidePanel, #infoPanel, .btn, .ctl-btn, .sb-item, .segs button, .btnTxt,
-      #settingsPanel.open, #exportPanel.open, #settingsPanel > div[id^="setTab"] { transition: none !important; animation: none !important; }
+      #settingsPanel.open, #exportPanel.open, #settingsPanel div[id^="setTab"] { transition: none !important; animation: none !important; }
     }
 
     #settingsPanel .spaceOrphan { font-size: 16px; }
@@ -2001,7 +2001,7 @@
       background-position: right 11px center !important;
       background-size: 15px 15px !important;
     }
-    #settingsPanel > div[id^="setTab"] { animation: u20TabIn .18s ease-out; }
+    #settingsPanel div[id^="setTab"] { animation: u20TabIn .18s ease-out; }
     @keyframes u20TabIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 
     /* ── 對比度修正：白底面板上的舊淺色字（BGM 列／狀態訊息／空間列次要字） ── */
@@ -2088,24 +2088,24 @@
 
     /* ── 標題帶：底色 #f3f7fa（實測 y=80–165）；標題 #2c4563 字級 74；標題下黃點線 #fdee60（y=158–165）；
           「?」鈕緊接標題右側 (1058,100,52,50)；✕ 中心 (1449,126) ── */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) .sp-titleband {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-titleband {
       position: relative; z-index: 1; flex: none; height: calc(133 * var(--gu)); background: none; box-sizing: border-box;
     }
     #sidePanel .sp-titlewrap {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
       display: flex; align-items: center; gap: calc(23 * var(--gu)); white-space: nowrap;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) .sp-title {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-title {
       position: relative; display: block; padding: 0; border: 0; white-space: nowrap;
       font-size: max(18px, calc(74 * var(--gu))); font-weight: 900; line-height: 1;
       letter-spacing: calc(-1 * var(--gu)); color: #2c4563;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) .sp-title::after {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-title::after {
       /* 上緣＝標題盒中心往下 --line（實測換算：值日生 120 單位、通知 119.5）；寬＝標題盒寬再各往外 --line-x */
       content: ''; position: absolute; left: calc(-1 * var(--line-x, 0px)); right: calc(-1 * var(--line-x, 0px));
       top: calc(50% + var(--line, calc(52 * var(--gu)))); height: calc(9 * var(--gu)); background: #fdee60; border-radius: calc(4 * var(--gu));
     }
-    :is(#spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) .sp-title-solo {
+    :is(#spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-title-solo {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
     }
     #sidePanel #spHelp {
@@ -2115,14 +2115,14 @@
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
     #sidePanel #spHelp:hover { background: #1f3a5c; filter: none; }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) .sp-xbtn {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-xbtn {
       position: absolute; right: var(--xr, calc(25 * var(--gu))); top: calc(68 * var(--gu)); transform: translateY(-50%);
       width: calc(110 * var(--gu)); height: calc(110 * var(--gu)); padding: 0; margin: 0;
       display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 0;
       color: #1f3a5c; cursor: pointer; box-shadow: none; filter: none;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) .sp-xbtn svg { width: calc(92 * var(--gu)); height: calc(92 * var(--gu)); }   /* 墨框實測 38px＝58 單位；path 只佔 14/24 → 盒 92、描邊 1.7 */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) .sp-xbtn:hover { color: #005e87; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-xbtn svg { width: calc(92 * var(--gu)); height: calc(92 * var(--gu)); }   /* 墨框實測 38px＝58 單位；path 只佔 14/24 → 盒 92、描邊 1.7 */
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-xbtn:hover { color: #005e87; }
 
     /* ── 斜切盒（工具列四顆／全部重置）：平行四邊形 skewX(-9deg)，白底、細描邊、底部硬陰影（實測 y=235–242 #dbdbdb） ── */
     #sidePanel .sp-skew, #spFilterPop .sp-skew {
@@ -2464,6 +2464,7 @@
       #spHelpPop .sp-frame { --gu: min(0.0489vw, 0.0625vh); }
       #exportPanel .sp-frame { --gu: min(0.045vw, 0.0625vh); }
       #infoPanel .sp-frame { --gu: min(0.0452vw, 0.0625vh); }
+      #settingsPanel .sp-frame { --gu: min(0.045vw, 0.0625vh); }
     }
     /* ════ UI 2.5b：確認框＝遊戲「通知」框（GAME_UI_SPEC §7.1；實測 px (540,184,838,666)＝1292×1027 單位＋底部陰影 23）══════
        結束確認（是否結束？）、關卡鎖定通知、貼紙簿新貼紙通知都是同一型：標題「通知」（墨框 (915,205,86,42)）＋黃底線 (908,260,100,7)、
@@ -2499,18 +2500,18 @@
     }
     /* 鍵盤焦點：遊戲沒有這種狀態，沿用全 app 的淺藍焦點環（.btn:focus-visible 那組的顏色），單位化。
        大按鈕的形狀畫在 ::before（斜切），焦點環也畫在 ::before 上才會貼著斜切形狀，而不是沒變形的外框矩形。 */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) button:focus-visible {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) button:focus-visible {
       outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) .sp-bigbtn:focus-visible { outline: none; }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel) .sp-bigbtn:focus-visible::before {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-bigbtn:focus-visible { outline: none; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel, #infoPanel, #settingsPanel) .sp-bigbtn:focus-visible::before {
       outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
     }
     @media (prefers-reduced-motion: reduce) {
       #sidePanel::before, #sidePanel .sp-frame, #sidePanel #sbList, #sidePanel .sp-searchrow,
       #spHelpPop .sp-frame, #spHelpPop .sp-helppage, #spFilterPop .sp-frame,
       #skipConfirmBox, #appConfirmBox, #exportPanel, #exportPanel .sp-frame,
-      #infoPanel, #infoPanel .sp-frame { animation: none; }
+      #infoPanel, #infoPanel .sp-frame, #settingsPanel .sp-frame { animation: none; }
     }
 
     /* ════ UI 2.5c：匯出面板＝遊戲「選項」視窗文法（GAME_UI_SPEC §8；S07 006/024/025 實測，1920×1040，1 單位＝0.64865px）══════
@@ -2781,6 +2782,82 @@
     #hud.hud-manual-hidden #hudRestore { display: flex; }
     #hud.hud-manual-hidden #hudTop .btn, #hud.hud-manual-hidden #hudBottom .ctl-btn,
     #hud.hud-manual-hidden ~ #hudBottom .ctl-btn, #hud.hud-manual-hidden .la-btn { pointer-events: none !important; }
+
+    /* ════ UI 2.5g（P05）：設定面板＝遊戲「選項」視窗（S07 006/024/025 實測：外框 1356×705px＝2090×1087u、標題帶 #f0f3f4 130u、
+       標題 70u、✕ 中心距右 79.4u／距頂 61u、左分頁欄 x 309..575＝412u、#c6e9ff、選中白底（左縮 9u，遊戲 6px；無左藍條）、
+       分隔線 #b6d5e3、未選字 #005e86／選中字 #2c4563、分頁高 133u；內容＝#eeeeed 面板（邊 2u #c2ced9、內距 14u）內白卡列）。 */
+    #settingsPanel {
+      position: fixed; z-index: 60; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      display: none; width: auto; height: auto; max-height: none; overflow: visible;
+      padding: 0; margin: 0; border: 0; border-image: none; border-radius: 0;
+      background: none; box-shadow: none; color: var(--u20-ink); font-size: 15px;
+    }
+    #settingsPanel.open { display: flex; grid-template-columns: none; grid-template-rows: none; animation: none; }
+    #settingsPanel .sp-frame {
+      position: relative; width: calc(2090 * var(--gu)); height: calc(1108 * var(--gu));
+      max-width: calc(100vw - 16px); --xr: calc(24.5 * var(--gu));
+      color: var(--u20-ink); animation: spFrameIn .5s cubic-bezier(.2, .85, .3, 1) both;
+    }
+    #settingsPanel .sp-inner.set {
+      /* 欄 1 含分頁欄左距 38.5u：448.6u ＝ 分頁欄 410u（遊戲 x 309..575）＋左距；gap 27.8u；內容右距 36.4u */
+      display: grid; grid-template-columns: calc(448.6 * var(--gu)) 1fr; grid-template-rows: calc(130 * var(--gu)) 1fr;
+      column-gap: calc(27.8 * var(--gu));
+      --band: calc(130 * var(--gu)); --foot: 0px; --bandbg: #f0f3f4; --bodybg: #f0f0ef;
+    }
+    #settingsPanel .sp-titleband { grid-column: 1 / -1; grid-row: 1; height: calc(130 * var(--gu)); box-shadow: inset 0 calc(-5 * var(--gu)) 0 #dcdddd; }
+    #settingsPanel .sp-title-solo { top: calc(63 * var(--gu)); }
+    #settingsPanel .sp-title { font-size: max(18px, calc(70 * var(--gu))); --line: calc(56 * var(--gu)); --line-x: calc(6.5 * var(--gu)); }
+    #settingsPanel .sp-xbtn { top: calc(61 * var(--gu)); }
+    #settingsPanel .set-tabs {
+      position: relative; z-index: 1; grid-column: 1; grid-row: 2;
+      display: flex; flex-direction: column; gap: 0; margin: calc(34 * var(--gu)) 0 calc(40 * var(--gu)) calc(38.5 * var(--gu));
+      padding: 0; background: #c6e9ff; border: 0; border-right: 0; border-radius: calc(4 * var(--gu)); overflow: hidden auto;
+    }
+    #settingsPanel .set-tabs::-webkit-scrollbar { width: 6px; }
+    #settingsPanel .set-tabs button {
+      flex: none; height: calc(133 * var(--gu)); box-sizing: border-box; margin: 0 0 0 calc(9 * var(--gu));
+      padding: 0 calc(8 * var(--gu)); border: 0; border-bottom: calc(2 * var(--gu)) solid #b6d5e3; border-image: none; border-radius: 0;
+      background: transparent; color: #005e86; font-family: inherit;
+      font-size: max(12px, calc(46 * var(--gu))); font-weight: 700; letter-spacing: 0; text-align: center;
+      box-shadow: none; clip-path: none; cursor: pointer; transition: background .12s, color .12s;
+    }
+    #settingsPanel .set-tabs button:last-child { border-bottom: 0; }
+    #settingsPanel .set-tabs button:hover { background: rgba(255, 255, 255, .55); color: #005e86; filter: none; }
+    #settingsPanel .set-tabs button.on { background: #ffffff; color: #2c4563; box-shadow: none; border-image: none; }
+    #settingsPanel div[id^="setTab"] {
+      position: relative; z-index: 1; grid-column: 2; grid-row: 2; min-height: 0; overflow: hidden auto;
+      margin: calc(34 * var(--gu)) calc(36.4 * var(--gu)) calc(40 * var(--gu)) 0;
+      padding: calc(14 * var(--gu)); box-sizing: border-box;
+      background: #eeeeed; border: calc(2 * var(--gu)) solid #c2ced9; border-radius: calc(10 * var(--gu));
+    }
+    #settingsPanel div[id^="setTab"]::-webkit-scrollbar { width: 8px; }
+    #settingsPanel div[id^="setTab"]::-webkit-scrollbar-thumb { background: #b9dff2; border-radius: 4px; }
+    #settingsPanel .set-section {
+      background: #ffffff; border: calc(2 * var(--gu)) solid #cdd0d4; border-radius: calc(6 * var(--gu));
+      padding: calc(18 * var(--gu)) calc(26 * var(--gu)) calc(20 * var(--gu)); margin: 0 0 calc(12 * var(--gu));
+    }
+    #settingsPanel .set-section:last-child { margin-bottom: 0; }
+    #settingsPanel .set-head, #settingsPanel .set-head[data-i18n] {
+      border: 0; border-image: none; background: none; padding: 0 0 0 calc(18 * var(--gu)); margin: 0 0 calc(12 * var(--gu));
+      position: relative; font-size: max(14px, calc(46 * var(--gu))); line-height: 1.25; font-weight: 700; letter-spacing: 0; color: #4e6a8a;
+    }
+    #settingsPanel .set-head::before {
+      content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+      width: calc(6 * var(--gu)); height: calc(43 * var(--gu)); border-radius: calc(1 * var(--gu)); background: #5cd3ff;
+    }
+    #settingsPanel .set-head::after { content: none; }
+    #settingsPanel .panel-row { margin: calc(12 * var(--gu)) 0; gap: calc(16 * var(--gu)); }
+    #settingsPanel .lbl, #settingsPanel .panel-row .lbl, #settingsPanel .lbl[data-i18n] { font-size: max(12px, calc(44 * var(--gu))); color: #2d4663; font-weight: 700; }
+    #settingsPanel .segs button { font-size: max(12px, calc(38 * var(--gu))); padding: calc(8 * var(--gu)) calc(18 * var(--gu)); border-radius: calc(10 * var(--gu)); }
+    #settingsPanel select, #settingsPanel input[type="text"], #settingsPanel input[type="number"] { font-size: max(12px, calc(38 * var(--gu))); padding: calc(6 * var(--gu)) calc(12 * var(--gu)); border-radius: calc(9 * var(--gu)); }
+    #settingsPanel .ck { font-size: max(12px, calc(40 * var(--gu))); }
+    #settingsPanel .ck input[type="checkbox"] { width: calc(60 * var(--gu)); height: calc(60 * var(--gu)); }
+    #settingsPanel [style*="font-size: 17px"], #settingsPanel [style*="font-size:17px"],
+    #settingsPanel [style*="font-size: 16px"], #settingsPanel [style*="font-size: 15px"], #settingsPanel [style*="font-size:15px"] {
+      font-size: max(12px, calc(36 * var(--gu))) !important;
+    }
+    #settingsPanel .panel-btns { display: none; }   /* 遊戲選項視窗底部無關閉鈕（✕ 關） */
+    #settingsBackdrop { background: rgba(0, 0, 0, .55); }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -3115,12 +3192,19 @@
   <!-- Settings panel: language / download mode / assets -->
   <div id="settingsBackdrop"></div>
   <div id="rotateHint" data-i18n="hud.rotate">建議橫向使用以獲得最佳體驗</div>
-  <div id="settingsPanel">
-    <div class="u20-head">
-      <div class="u20-head-title" data-i18n="set.title">設定</div>
-      <button id="setCloseX" class="u20-x" data-i18n-title="set.close" title="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/></svg></button>
-    </div>
-    <div class="set-tabs">
+  <!-- UI 2.5g（P05）：設定面板＝遊戲「選項」視窗（S07 006/024/025 實測）：Common_Popup_Bg 外框＋標題帶「設定」＋✕；
+       左分頁欄 412u #c6e9ff（選中白底、分隔線 #b6d5e3）＋右內容 #eeeeed 面板內白卡列；底部無關閉鈕（✕ 關）。 -->
+  <div id="settingsPanel" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="sp-frame">
+      <i class="sp-bg" aria-hidden="true"></i>
+      <div class="sp-inner set">
+        <i class="sp-deco top" aria-hidden="true"></i>
+        <i class="sp-deco bottom" aria-hidden="true"></i>
+        <div class="sp-titleband">
+          <span class="sp-title sp-title-solo" data-i18n="set.title">設定</span>
+          <button id="setCloseX" class="sp-xbtn" type="button" data-i18n-title="set.close" data-i18n-aria-label="set.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+        </div>
+        <div class="set-tabs">
       <button id="setTabBtnMain" class="on" data-i18n="set.title">設定</button>
       <button id="setTabBtnWall" data-i18n="set.wall.tab">桌布</button>
       <button id="setTabBtnSpace" data-i18n="set.space.title">管理空間</button>
@@ -3312,8 +3396,10 @@
       </div>
     </div>
 
-    <div class="panel-btns">
-      <button id="setClose" class="btnTxt primary" data-i18n="set.close">關閉</button>
+        <div class="panel-btns">
+          <button id="setClose" class="btnTxt primary" data-i18n="set.close">關閉</button>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -98,7 +98,7 @@ app.whenReady().then(async () => {
       navItems: document.querySelectorAll('#hudNav .ctl-btn').length,
       titleCap: q('#titleBlock #titleCap'),
       titleHidden: cs('#titleBlock', 'display') === 'none',
-      settingsHead: q('#settingsPanel .u20-head'),
+      settingsHead: q('#settingsPanel .sp-title'),   // UI 2.5g：u20-head → 遊戲彈窗標題帶 .sp-title
       setCloseX: q('#setCloseX'),
       // UI 2.5：側欄已改成遊戲「選擇值日生」彈窗（標題帶 .sp-title＋外框 .sp-frame）
       spTitle: q('#sidePanel .sp-title') && q('#sidePanel .sp-frame'),
@@ -186,7 +186,63 @@ app.whenReady().then(async () => {
   await sleep(900);
   await shot('02_settings_main');
   const grid = await js(`getComputedStyle(document.getElementById('settingsPanel')).display`);
-  console.log('[ui20] 設定面板 display=' + grid + (grid === 'grid' ? ' PASS' : ' FAIL'));
+  console.log('[ui20] 設定面板 display=' + grid + (grid === 'flex' ? ' PASS' : ' FAIL'));
+  // UI 2.5g（P05）：設定面板＝遊戲「選項」視窗（S07 006/024/025 實測：外框 2090×1085u＋陰影 23、左分頁欄 412u #c6e9ff、選中白底、分頁高 133u、內容 #eeeeed）
+  const stg = await js(`(() => {
+    const narrow = innerWidth / innerHeight <= 1.2 + 1e-6;
+    const u = narrow ? Math.min(innerWidth * 0.94 / 2090, innerHeight / 1600) : Math.min(innerWidth / 2960, innerHeight / 1600);
+    const q = (s) => document.querySelector(s);
+    const r = (s) => { const el = q(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const frame = r('#settingsPanel .sp-frame'), ti = r('#settingsPanel .sp-title'), xb = r('#setCloseX'), tb = r('#settingsPanel .sp-titleband');
+    const tabs = r('#settingsPanel .set-tabs'), pane = r('#settingsPanel #setTabMain');
+    const btn = q('#setTabBtnMain'), onBtn = q('#settingsPanel .set-tabs button.on'), offBtn = q('#setTabBtnAbout');
+    const cs = (s, p) => { const el = q(s); return el ? getComputedStyle(el)[p] : ''; };
+    const fs = (s) => { const el = q(s); return el ? parseFloat(getComputedStyle(el).fontSize) / u : 0; };
+    return {
+      open: document.getElementById('settingsPanel')?.classList.contains('open'),
+      w: frame ? frame.w / u : 0, h: frame ? frame.h / u : 0,
+      centeredX: frame ? Math.abs(frame.x + frame.w / 2 - innerWidth / 2) < 1.5 : false,
+      centeredY: frame ? Math.abs(frame.y + frame.h / 2 - innerHeight / 2) < 1.5 : false,
+      title: q('#settingsPanel .sp-title')?.textContent?.trim(), titleFs: fs('#settingsPanel .sp-title'),
+      titleY: (ti && frame) ? (ti.y + ti.h / 2 - frame.y) / u : 0, bandH: tb ? tb.h / u : 0,
+      xR: (xb && frame) ? (frame.x + frame.w - xb.x - xb.w / 2) / u : 0, xY: (xb && frame) ? (xb.y + xb.h / 2 - frame.y) / u : 0,
+      tabsW: tabs ? tabs.w / u : 0, tabsH: tabs ? tabs.h / u : 0, tabsBg: cs('#settingsPanel .set-tabs', 'backgroundColor'),
+      tabH: btn ? btn.getBoundingClientRect().height / u : 0, tabFs: fs('#settingsPanel .set-tabs button'),
+      onBg: onBtn ? getComputedStyle(onBtn).backgroundColor : '', onColor: onBtn ? getComputedStyle(onBtn).color : '',
+      offColor: offBtn ? getComputedStyle(offBtn).color : '',
+      paneW: pane ? pane.w / u : 0, paneH: pane ? pane.h / u : 0, paneBg: cs('#settingsPanel #setTabMain', 'backgroundColor'),
+      closeHidden: (() => { const b = q('#settingsPanel .panel-btns'); return !b || getComputedStyle(b).display === 'none'; })(),
+      nTabs: document.querySelectorAll('#settingsPanel .set-tabs button').length,
+      bg: !!q('#settingsPanel .sp-bg'), deco: !!q('#settingsPanel .sp-deco.top') && !!q('#settingsPanel .sp-deco.bottom'),
+    };
+  })()`);
+  const nearS = (a, b, tol) => Math.abs(a - b) <= tol;
+  const stgOk = stg.open && nearS(stg.w, 2090, 2) && nearS(stg.h, 1108, 2) && stg.centeredX && stg.centeredY
+    && stg.title === '設定' && nearS(stg.titleFs, 70, 1) && nearS(stg.titleY, 63, 1) && nearS(stg.bandH, 130, 1)
+    && nearS(stg.xR, 79.5, 2) && nearS(stg.xY, 61, 1)
+    && nearS(stg.tabsW, 410, 2) && nearS(stg.tabsH, 881, 3) && stg.tabsBg === 'rgb(198, 233, 255)'
+    && nearS(stg.tabH, 133, 2) && nearS(stg.tabFs, 46, 1)
+    && stg.onBg === 'rgb(255, 255, 255)' && stg.onColor === 'rgb(44, 69, 99)' && stg.offColor === 'rgb(0, 94, 134)'
+    && nearS(stg.paneW, 1577, 3) && nearS(stg.paneH, 881, 3) && stg.paneBg === 'rgb(238, 238, 237)'
+    && stg.closeHidden && stg.nTabs >= 5 && stg.bg && stg.deco;
+  console.log('[ui20] ui25g-settings=' + JSON.stringify(stg) + ' → ' + (stgOk ? 'PASS' : 'FAIL'));
+  // 六分頁逐一可切、分頁文字不裁
+  const stgTabs = await js(`(() => {
+    const out = { panes: {}, clipped: [] };
+    const btns = [...document.querySelectorAll('#settingsPanel .set-tabs button')];
+    for (const b of btns) {
+      b.click();
+      const id = 'setTab' + b.id.replace(/^setTabBtn/, '');
+      const p = document.getElementById(id);
+      out.panes[id] = !!p && getComputedStyle(p).display !== 'none';
+      if (b.scrollWidth > b.clientWidth + 1) out.clipped.push(b.id);
+    }
+    document.getElementById('setTabBtnMain')?.click();
+    out.count = btns.length; out.allShown = Object.values(out.panes).every(Boolean) && Object.keys(out.panes).length === btns.length;
+    return out;
+  })()`);
+  const stgTabsOk = stgTabs.allShown && stgTabs.clipped.length === 0;
+  console.log('[ui20] ui25g-settings-tabs=' + JSON.stringify(stgTabs) + ' → ' + (stgTabsOk ? 'PASS' : 'FAIL'));
   for (const [btn, name] of [['setTabBtnSpace', '03_settings_space'], ['setTabBtnRank', '03_settings_rank'],
                              ['setTabBtnExp', '03_settings_exp'], ['setTabBtnAbout', '03_settings_about']]) {
     const has = await js(`!!document.getElementById('${btn}')`);
@@ -613,8 +669,9 @@ app.whenReady().then(async () => {
   const desk = W >= 1000;
   const polishOk = polish.svgs && polish.noGlyph && polish.titleHidden
     && polish.navFont >= (desk ? 16 : 11)
-    && polish.sbItem >= (desk ? 17 : 11) && polish.setLbl >= 16      // 卡名字級照遊戲單位縮放：1920 寬 23px、1600 寬 19px、窄窗下限 11px && polish.setTab >= (desk ? 20 : 16)
-    && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= (desk ? 22 : 12) && polish.expLbl >= (desk ? 22 : 12) && polish.dlgTitle >= (desk ? 22 : 16)
+    && polish.sbItem >= (desk ? 17 : 11)      // 卡名字級照遊戲單位縮放：1920 寬 23px、1600 寬 19px、窄窗下限 11px
+    && polish.setHead >= (desk ? 22 : 12) && polish.infoLine >= (desk ? 22 : 12) && polish.expLbl >= (desk ? 22 : 12) && polish.dlgTitle >= (desk ? 22 : 16)
+    && polish.setLbl >= (desk ? 22 : 12) && polish.setTab >= (desk ? 22 : 12)
     && /^url\(/.test(polish.selBg || '');
   console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
 
@@ -741,7 +798,8 @@ app.whenReady().then(async () => {
     const r = spawnSync('python3', ['-I', path.join(__dirname, 'ui25_pixel_check.py'),
       '--picker', path.join(OUT, '05_sidebar' + OUT_TAG + '.png'), '--notify', path.join(OUT, '07b_notify' + OUT_TAG + '.png'),
       '--export', path.join(OUT, '04_export' + OUT_TAG + '.png'), '--info', path.join(OUT, '06_info' + OUT_TAG + '.png'),
-      '--hud', path.join(OUT, '01_hud' + OUT_TAG + '.png'), '--hud-hidden', path.join(OUT, '01b_hud_manual' + OUT_TAG + '.png')], { encoding: 'utf8' });
+      '--hud', path.join(OUT, '01_hud' + OUT_TAG + '.png'), '--hud-hidden', path.join(OUT, '01b_hud_manual' + OUT_TAG + '.png'),
+      '--settings', path.join(OUT, '02_settings_main' + OUT_TAG + '.png')], { encoding: 'utf8' });
     const outLines = (r.stdout || '').trim().split('\n').filter(Boolean);
     outLines.forEach((l) => console.log(l));
     if (r.status === 3 || r.error) console.log('[ui20] ui25-pixel=SKIP（' + ((r.error && r.error.message) || outLines.slice(-1)[0]) + '）');
@@ -749,5 +807,5 @@ app.whenReady().then(async () => {
       if (r.stderr) console.log(r.stderr.trim()); }
   } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && pixelOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

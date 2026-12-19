@@ -547,3 +547,27 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
 - **探針**：`ui20_probe_main.js` 新增 `ui25f-hudtop`（直徑 = clamp(42, 2.6vw, 56)±1、間距 = clamp(8, 0.6vw, 14)±0.6、
   右 1.7±0.35%、上 0.4±0.25%、`border-radius: 50%`、底列 `5.7vh`±0.6）。
 - 驗證：1920×1040 與 720×900 全 PASS（含像素層 54/54）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
+
+## UI 2.5g（2026-12-19 晚）：設定面板＝遊戲「選項」視窗（P05）
+
+- **原型**：遊戲「選項」視窗（S07 006/024/025 實測：外框 1356×705px＝2090×1087 單位、標題帶 `#f0f3f4` 130u、標題 70u、
+  黃底線 56u/6.5u、✕ 中心距右 79.4u／距頂 61u、左分頁欄 x 309..575＝410u `#c6e9ff`、分頁高 133u、分隔線 `#b6d5e3`、
+  未選字 `#005e86`／選中白底 `#2c4563`（左縮 9u，**遊戲沒有左藍條**——實測選中分頁就是白底，從 x=315 起）、
+  內容 #eeeeed 面板（邊 2u `#c2ced9`、內距 14u）內白卡列）。外框換成 `.sp-frame`/`.sp-bg`/`.sp-inner` 骨架，`#settingsPanel` 改成置中彈窗
+  （2090×1108u 含陰影 23），遮罩 `#settingsBackdrop` 改 `rgba(0,0,0,.55)`（同其他彈窗）。
+- **版面**：grid `448.6u 1fr`（欄 1 含分頁欄左距 38.5u → 分頁欄 410u；gap 27.8u；內容右距 36.4u）；分頁欄 6 顆（Player 自己的分頁名：
+  設定／桌布／管理空間／人氣排行／實驗性／關於），高度 133u、字 46u、選中白底；內容 pane 為 `#eeeeed` 捲動面板，
+  內 `.set-section` 改成白卡（圓角 6u、邊 `#cdd0d4`、內距 18u/26u），`.set-head` 藍條 6×43u `#5cd3ff`＋字 46u `#4e6a8a`；
+  標籤 44u、segs 鈕 38u、輸入／下拉 38u、核選框 60u、inline 15–17px 的說明文字一律 36u（`!important`）。
+  **底部「關閉」鈕移除**（`.panel-btns` 留 DOM 但 `display:none`，`#setClose` id 仍在）——改 ✕ 關。
+- **i18n／JS**：沒有新增 key；`toggleSettingsPanel`／`switchSettingsTab` 未改（`#setCloseX` 改掛 `.sp-xbtn`，id 不變）。
+- **如實記錄**：① 方案原寫「選中白底＋inset 5px 0 0 #6dd0fd」，遊戲截圖實測**沒有**左藍條（白底從 x=315 起、左邊留 6px 分頁欄藍），
+  以實測為準；② 開啟動畫用 `spFrameIn .5s`（規格 §3.1 量到彈窗約 0.5s，方案寫 0.25s）、關閉一幀（§3.3）——與其他遊戲式彈窗一致；
+  ③ 內容區內部的複雜分頁（管理空間／人氣排行／實驗性／關於）只換外框與字級，內部列樣式沿用原樣；④ 內容 pane 底色是 `#eeeeed`
+  ＋白卡（遊戲是白面板內再一層 #eee，省略最外白邊，用 pane 的 `#c2ced9` 邊框代替）。
+- **探針**：`ui20_probe_main.js` 新增 `ui25g-settings`（外框 2090×1108、標題 70/63、✕ 79.5/61、分頁欄 410×881 `#c6e9ff`、
+  分頁高 133 字 46、選中白底 `rgb(255,255,255)`／字 `rgb(44,69,99)`／未選字 `rgb(0,94,134)`、pane 1577×881 `#eeeeed`、
+  底部關閉鈕隱藏、5 分頁）與 `ui25g-settings-tabs`（每顆分頁點下去對應 pane 顯示、文字不裁）；`結構斷言` 的 `settingsHead` 改指 `.sp-title`；
+  `tests/ui25_pixel_check.py` 新增 `--settings` 10 項（帶色、分頁欄、選中白底、pane、白卡、標題墨框、黃線、✕、右下裝飾、乾淨區）→ 共 64 項。
+  polish 門檻：`setLbl`／`setTab`／`setHead` 改跟單位縮放（desk 22／窄窗 12）。
+- 驗證：1920×1040 與 720×900 全 PASS（含像素層 64/64）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
