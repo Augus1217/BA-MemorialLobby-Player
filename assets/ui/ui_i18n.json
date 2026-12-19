@@ -6,7 +6,6 @@
     "hud.rotate": "建議橫向使用以獲得最佳體驗",
     "hud.skip": "ˑˑˑˑ (跳過)",
     "hud.students": "學生清單",
-    "sidebar.searchPh": "搜尋學生 / 名稱 / ID…",
     "sidebar.close": "收合",
     "sidebar.noMatch": "沒有符合的學生",
     "exp.title": "匯出動畫",
@@ -78,8 +77,6 @@
     "set.rankSummary": "近 {days} 天・{n} 間上榜・{m} 人參與",
     "set.rankFoot": "開啟使用統計來參與排行，讓榜單更準。",
     "set.rankJoin": "去開啟",
-    "sidebar.sortName": "名稱排序",
-    "sidebar.sortTop": "人氣排序",
     "sidebar.hotTitle": "近 {days} 天人氣第 {rank} 名（{views} 次觀看）",
     "set.statusVersion": "遠端 v{remote}｜本機 {local}",
     "set.statusOffline": "無法連線到資源伺服器",
@@ -103,8 +100,6 @@
     "set.restartHint": "已儲存——點擊特效將在下次啟動時生效",
     "skip.title": "紀念大廳的開始動畫",
     "skip.confirm": "是否跳過開場動畫？",
-    "skip.cancel": "取消",
-    "skip.ok": "確認",
     "set.list": "角色列表",
     "set.jpOnly": "顯示日服限定角色",
     "set.jpOnlyDesc": "日服限定角色只有日語語音（沒有韓語語音）。",
@@ -273,7 +268,8 @@
     "picker.help1b": "最多可選擇10名值日生",
     "picker.help2a": "開啟「全部隨機」後，每次切換都會從全體學生中隨機選擇值日生。",
     "picker.help3a": "按「確認」套用。點擊畫面左右緣的箭頭，可在值日生之間切換。",
-    "picker.help4a": "卡片右下角的釘選可將學生固定在最前面；「顯示設定」可調整排序與篩選。"
+    "picker.help4a": "卡片右下角的釘選可將學生固定在最前面；「顯示設定」可調整排序與篩選。",
+    "dlg.notify": "通知"
   },
   "zh-CN": {
     "boot.checking": "检查更新中……",
@@ -282,7 +278,6 @@
     "hud.rotate": "建议横向使用以获得最佳体验",
     "hud.skip": "ˑˑˑˑ (跳过)",
     "hud.students": "学生清单",
-    "sidebar.searchPh": "搜索学生 / 名称 / ID…",
     "sidebar.close": "收起",
     "sidebar.noMatch": "没有符合的学生",
     "exp.title": "导出动画",
@@ -354,8 +349,6 @@
     "set.rankSummary": "近 {days} 天・{n} 间上榜・{m} 人参与",
     "set.rankFoot": "开启使用统计来参与排行，让榜单更准。",
     "set.rankJoin": "去开启",
-    "sidebar.sortName": "名称排序",
-    "sidebar.sortTop": "人气排序",
     "sidebar.hotTitle": "近 {days} 天人气第 {rank} 名（{views} 次观看）",
     "set.statusVersion": "远程 v{remote}｜本地 {local}",
     "set.statusOffline": "无法连接到资源服务器",
@@ -379,8 +372,6 @@
     "set.restartHint": "已保存——点击特效将在下次启动时生效",
     "skip.title": "纪念大厅的开幕动画",
     "skip.confirm": "是否跳过开场动画？",
-    "skip.cancel": "取消",
-    "skip.ok": "确认",
     "set.list": "角色列表",
     "set.jpOnly": "显示日服限定角色",
     "set.jpOnlyDesc": "日服限定角色只有日语语音（没有韩语语音）。",
@@ -549,7 +540,8 @@
     "picker.help1b": "最多可选择10名值日生",
     "picker.help2a": "开启「全部随机」后，每次切换都会从全体学生中随机选择值日生。",
     "picker.help3a": "按「确认」套用。点击画面左右缘的箭头，可在值日生之间切换。",
-    "picker.help4a": "卡片右下角的钉选可将学生固定在最前面；「显示设置」可调整排序与筛选。"
+    "picker.help4a": "卡片右下角的钉选可将学生固定在最前面；「显示设置」可调整排序与筛选。",
+    "dlg.notify": "通知"
   },
   "ja": {
     "boot.checking": "確認中です……",
@@ -558,7 +550,6 @@
     "hud.rotate": "横向きでのご利用をおすすめします",
     "hud.skip": "ˑˑˑˑ (スキップ)",
     "hud.students": "生徒一覧",
-    "sidebar.searchPh": "生徒 / 名前 / ID で検索…",
     "sidebar.close": "閉じる",
     "sidebar.noMatch": "該当する生徒がいません",
     "exp.title": "アニメ書き出し",
@@ -630,8 +621,6 @@
     "set.rankSummary": "直近 {days} 日間・{n} ホール・参加者 {m} 人",
     "set.rankFoot": "利用統計をオンにしてランキングに参加し、より正確にしましょう。",
     "set.rankJoin": "オンにする",
-    "sidebar.sortName": "名前順",
-    "sidebar.sortTop": "人気順",
     "sidebar.hotTitle": "直近 {days} 日間 第 {rank} 位（{views} 回視聴）",
     "set.statusVersion": "リモート v{remote}｜ローカル {local}",
     "set.statusOffline": "アセットサーバーに接続できません",
@@ -655,8 +644,6 @@
     "set.restartHint": "保存しました——クリックエフェクトは次回起動時に反映されます",
     "skip.title": "記念ホールのオープニング",
     "skip.confirm": "オープニングをスキップしますか？",
-    "skip.cancel": "キャンセル",
-    "skip.ok": "OK",
     "set.list": "キャラクターリスト",
     "set.jpOnly": "日服限定キャラを表示",
     "set.jpOnlyDesc": "日服限定キャラは日本語ボイスのみです（韓国語ボイスなし）。",
@@ -825,7 +812,8 @@
     "picker.help1b": "値日生は最大10名まで選択できます",
     "picker.help2a": "「全体ランダム」をオンにすると、切り替えるたびに全生徒からランダムで値日生が選ばれます。",
     "picker.help3a": "「確認」で適用します。画面左右端の矢印をクリックすると、値日生を切り替えられます。",
-    "picker.help4a": "カード右下のピンで生徒を先頭に固定できます。「表示設定」で並べ替えとフィルターを調整できます。"
+    "picker.help4a": "カード右下のピンで生徒を先頭に固定できます。「表示設定」で並べ替えとフィルターを調整できます。",
+    "dlg.notify": "お知らせ"
   },
   "en": {
     "boot.checking": "Checking for updates...",
@@ -834,7 +822,6 @@
     "hud.rotate": "Rotate to landscape for the best experience",
     "hud.skip": "ˑˑˑˑ (Skip)",
     "hud.students": "Student list",
-    "sidebar.searchPh": "Search student / name / ID...",
     "sidebar.close": "Collapse",
     "sidebar.noMatch": "No matching students",
     "exp.title": "Export animation",
@@ -906,8 +893,6 @@
     "set.rankSummary": "Last {days} days · {n} lobbies · {m} participants",
     "set.rankFoot": "Turn on usage stats to join and improve the ranking.",
     "set.rankJoin": "Enable",
-    "sidebar.sortName": "Sort by name",
-    "sidebar.sortTop": "Sort by popularity",
     "sidebar.hotTitle": "#{rank} in the last {days} days ({views} views)",
     "set.statusVersion": "Remote v{remote} | Local {local}",
     "set.statusOffline": "Cannot reach the asset server",
@@ -931,8 +916,6 @@
     "set.restartHint": "Saved — click effects will apply on next launch",
     "skip.title": "Memorial lobby opening",
     "skip.confirm": "Skip the opening?",
-    "skip.cancel": "Cancel",
-    "skip.ok": "OK",
     "set.list": "Student list",
     "set.jpOnly": "Show JP-only students",
     "set.jpOnlyDesc": "JP-only students have Japanese voice only (no Korean voice).",
@@ -1101,7 +1084,8 @@
     "picker.help1b": "Up to 10 lobby students can be selected",
     "picker.help2a": "With Random All on, a lobby student is picked at random from everyone each time you switch.",
     "picker.help3a": "Press OK to apply. Click the arrows at the left and right edges to switch between lobby students.",
-    "picker.help4a": "The pin at the bottom-right of a card keeps a student at the top; Display Settings adjusts sorting and filtering."
+    "picker.help4a": "The pin at the bottom-right of a card keeps a student at the top; Display Settings adjusts sorting and filtering.",
+    "dlg.notify": "Notice"
   },
   "ko": {
     "boot.checking": "업데이트 확인 중...",
@@ -1110,7 +1094,6 @@
     "hud.rotate": "가로 모드로 보시길 권장합니다",
     "hud.skip": "ˑˑˑˑ (건너뛰기)",
     "hud.students": "학생 목록",
-    "sidebar.searchPh": "학생 / 이름 / ID 검색...",
     "sidebar.close": "접기",
     "sidebar.noMatch": "일치하는 학생이 없습니다",
     "exp.title": "애니메이션 내보내기",
@@ -1182,8 +1165,6 @@
     "set.rankSummary": "최근 {days}일 · {n}개 로비 · 참여자 {m}명",
     "set.rankFoot": "사용 통계를 켜고 순위에 참여하세요.",
     "set.rankJoin": "켜기",
-    "sidebar.sortName": "이름순",
-    "sidebar.sortTop": "인기순",
     "sidebar.hotTitle": "최근 {days}일간 인기 {rank}위(조회 {views}회)",
     "set.statusVersion": "원격 v{remote} | 로컬 {local}",
     "set.statusOffline": "에셋 서버에 연결할 수 없습니다",
@@ -1207,8 +1188,6 @@
     "set.restartHint": "저장됨 — 클릭 이펙트는 다음 실행 시 적용됩니다",
     "skip.title": "메모리얼 로비 오프닝",
     "skip.confirm": "오프닝을 건너뛸까요?",
-    "skip.cancel": "취소",
-    "skip.ok": "확인",
     "set.list": "캐릭터 목록",
     "set.jpOnly": "일섭 한정 캐릭터 표시",
     "set.jpOnlyDesc": "일섭 한정 캐릭터는 일본어 보이스만 있습니다 (한국어 보이스 없음).",
@@ -1377,6 +1356,7 @@
     "picker.help1b": "로비 학생은 최대 10명까지 선택할 수 있습니다",
     "picker.help2a": "「전체 무작위」를 켜면 전환할 때마다 전체 학생 중에서 무작위로 로비 학생이 선택됩니다.",
     "picker.help3a": "「확인」으로 적용합니다. 화면 왼쪽/오른쪽 가장자리의 화살표를 클릭하면 로비 학생을 전환할 수 있습니다.",
-    "picker.help4a": "카드 오른쪽 아래의 핀으로 학생을 맨 앞에 고정할 수 있습니다. 「표시 설정」에서 정렬과 필터를 조정할 수 있습니다."
+    "picker.help4a": "카드 오른쪽 아래의 핀으로 학생을 맨 앞에 고정할 수 있습니다. 「표시 설정」에서 정렬과 필터를 조정할 수 있습니다.",
+    "dlg.notify": "안내"
   }
 }

@@ -5686,8 +5686,9 @@ let _confirmResolve = null;
 function showConfirm({ title = '', msg = '', ok = null, cancel = null, danger = false } = {}) {
   const box = document.getElementById('appConfirm');
   if (!box) return Promise.resolve(false);
-  document.getElementById('appConfirmTitle').textContent = title;
-  document.getElementById('appConfirmMsg').textContent = msg;
+  // UI 2.5b：遊戲的確認框標題一律是「通知」，呼叫端給的標題併進本文第一行
+  document.getElementById('appConfirmTitle').textContent = t('dlg.notify');
+  document.getElementById('appConfirmMsg').textContent = title ? title + '\n' + msg : msg;
   const yes = document.getElementById('appConfirmYes');
   yes.textContent = ok || t('dlg.ok');
   yes.classList.toggle('danger', !!danger);
@@ -11457,6 +11458,8 @@ async function init() {
   // 應用內確認框按鈕＋Esc（原生 confirm 沒得選，這兩條是等價鍵盤操作）
   document.getElementById('appConfirmYes')?.addEventListener('click', () => closeConfirm(true));
   document.getElementById('appConfirmNo')?.addEventListener('click', () => closeConfirm(false));
+  document.getElementById('appConfirmX')?.addEventListener('click', () => closeConfirm(false));   // ✕＝取消（遊戲通知框）
+  document.getElementById('skipX')?.addEventListener('click', closeSkipConfirm);
   document.getElementById('appConfirm')?.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'appConfirm') closeConfirm(false);
   });
@@ -16865,7 +16868,7 @@ init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__p
 // ═══════════════════════════════════════════════════════════════════════════
 var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back' };
 var UI_SFX_GAIN = Math.pow(10, -2 / 20);   // 遊戲 DefaultMix：Fx UI 0 dB 疊 Fx Bus -2 dB
-var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, skipNo: 1, appConfirmNo: 1 };
+var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
 var UI_SFX_SILENT_IDS = { btnSkip: 1 };     // 遊戲 SkipButton：SoundUniqueId=""、PlaySound=0
 var uiSfxBuf = new Map();
 function uiSfxEnabled() { try { return localStorage.getItem('ba_uisound') !== '0'; } catch { return true; } }

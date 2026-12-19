@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+# UI 2.5 像素層回歸探針（2026-12-19）
+# ui20_probe_main.js 的幾何斷言量的是 DOM 外框矩形；這支補的是「畫出來的像素」：
+# 標題／✕ 的墨框、黃底線、面板底部陰影帶的顏色、幾何裝飾的方向與位置、斜切按鈕的中線寬度。
+# 期望值全部來自遊戲實玩截圖的實測（GAME_UI_SPEC.md §4、§7.1，1920×1040），寫死在這裡當常數，
+# 所以這支不需要任何遊戲素材即可重跑。
+#
+# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png>
+#       （只在 1920×1040 成立；其他尺寸印 SKIP、exit 0）
+# exit：0 全過／1 有 FAIL／3 少 Pillow 或讀不到檔
+# 只讀截圖像素，不寫檔、不上傳。
+import sys
+
+# 每一項：(名稱, 檢查種類, 範圍或座標, 期望值, 容許誤差)。墨框類期望值＝(x0 或中心x, 中心y 或 y0, 寬, 高)
+PICKER = [   # 值日生彈窗；遊戲截圖 S01 021_popup_measure.png
+    ('panel_top', 'col_top', 700, 80, 2),                 # 面板亮區上緣
+    ('panel_bottom', 'col_bottom', 700, 945, 2),          # 本體下緣（之後是陰影帶）
+    ('shadow_dark', 'max_chan', (700, 950), 90, None),    # 陰影帶必須是深色；曾經被白底蓋成淺灰
+    ('title_ink', 'bbox', (780, 90, 1050, 160), (811, 125, 233, 44), 4),     # 標題墨框（不含 ? 鈕）
+    ('help_btn', 'bbox', (1052, 92, 1122, 158), (1058, 125, 52, 51), 3),     # ? 鈕
+    ('close_ink', 'bbox', (1405, 90, 1490, 160), (1428, 122, 39, 39), 3),    # ✕ 墨框；曾經只有 27px
+    ('yellow_line', 'bbox_top', (700, 140, 1250, 175), (808, 158, 238, 6), 3),   # 黃底線
+    ('count_label', 'bbox_x', (436, 175, 720, 245), (457, 207.5), 4),         # 「選擇中」左緣、中心 y
+    ('funnel_block', 'span', (1000, 205, 1200), (1084, 1131), 4),            # 藍色漏斗塊在中線的左右緣
+    ('cancel_mid', 'span', (560, 840, 960), (603, 935), 5),                  # 取消鈕在中線的左右緣（右界切在兩鈕之間，避開右下的淡藍裝飾）
+    ('deco_tl', 'blue_min', (450, 110), 8, None),        # 左上幾何裝飾的藍色程度 b−r ≥ 8；曾經鏡像錯邊
+    ('deco_tl_end', 'blue_max', (760, 110), 6, None),    # 標題帶右半要乾淨：b−r ≤ 6
+    ('deco_br', 'blue_min', (1420, 880), 10, None),      # 右下幾何裝飾：b−r ≥ 10；曾經畫在左邊
+    ('deco_br_plain', 'blue_max', (1000, 900), 6, None),  # 兩顆鈕下方的中間不該有裝飾：b−r ≤ 6（貼圖尾巴曾經拖到這）
+    ('band_rgb', 'rgb', (1200, 95), (247, 250, 251), 3), # 標題帶底色 #f7fafb（規格的 #f3f7fa 是裝飾淡出段）
+    ('footer_rgb', 'rgb', (470, 760), (247, 247, 246), 3),
+]
+NOTIFY = [   # 通知框；遊戲截圖 S07 032_024_exit_confirm_png.png。外框照置中做、比該截圖高 3.5px，y 值都放寬
+    ('panel_top', 'col_top', 700, 181, 5),
+    ('panel_h', 'col_h', 700, 666, 3),
+    ('shadow_dark', 'col_min', (700, 845, 863), 70, None),   # 該段直向最暗像素的最亮通道 < 70
+    ('title_ink', 'bbox', (880, 190, 1040, 256), (915, 223, 86, 42), 4),
+    ('yellow_line', 'bbox_top', (860, 250, 1060, 274), (908, 257, 100, 7), (4, 5, 6, 3)),
+    ('close_ink', 'bbox', (1295, 195, 1372, 262), (1310, 224, 38, 38), (3, 5, 2, 2)),
+    ('body_ink', 'bbox_w', (700, 435, 1220, 528), (954, 187, 38), (4, 8, 4)),   # 本文「是否結束？」中心 x、寬、高
+    ('cancel_btn', 'bbox_wh', (560, 660, 960, 820), (364, 104), (10, 5)),
+    ('ok_btn', 'bbox_wh', (960, 660, 1340, 820), (361, 104), (10, 5)),
+    ('deco_tl', 'blue_min', (560, 193), 8, None),
+    ('band_rgb', 'rgb', (1200, 191), (240, 243, 244), 3),  # 通知框標題帶 #f0f3f4（y 已扣 3.5px 置中差）
+    ('body_rgb', 'rgb', (700, 346), (240, 240, 239), 3),   # 本體 #f0f0ef；Player 原本墊純白
+    ('body_rgb2', 'rgb', (1100, 346), (240, 240, 239), 3),
+]
+
+
+def main():
+    try:
+        from PIL import Image
+    except ImportError:
+        print('[ui25px] SKIP：沒有 Pillow（pip install Pillow）')
+        return 3
+    args = sys.argv[1:]
+
+    def opt(name):
+        i = args.index(name) if name in args else -1
+        return args[i + 1] if i >= 0 and i + 1 < len(args) else None
+    jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify')]
+    jobs = [j for j in jobs if j[0]]
+    if not jobs:
+        print('[ui25px] SKIP：沒有給截圖')
+        return 3
+    fails = 0; ran = 0
+    for png, spec, tag in jobs:
+        try:
+            im = Image.open(png).convert('RGB')
+        except Exception as e:  # noqa: BLE001
+            print('[ui25px] SKIP：讀不到 %s（%s）' % (png, e))
+            return 3
+        if im.size != (1920, 1040):
+            print('[ui25px] %s SKIP：%s 不是 1920×1040（期望值是遊戲在這個解析度的實測）' % (tag, im.size))
+            continue
+        px = im.load()
+
+        def ink(q):        # 深藍墨（標題、✕、? 鈕）
+            return max(q) < 110 and q[2] > q[0]
+        def yellow(q):
+            return q[0] > 225 and q[1] > 215 and q[2] < 150
+        def label(q):      # 「選擇中」#456589 與數字的深藍
+            return (50 <= q[0] <= 95 and 80 <= q[1] <= 125 and 115 <= q[2] <= 165) or (q[0] < 40 and q[1] < 70 and q[2] < 110)
+        def blue(q):       # 漏斗塊 #0080ff
+            return q[2] > 200 and q[0] < 120
+        def cancel(q):     # 淡藍鈕
+            return 190 <= q[0] <= 226 and 218 <= q[1] <= 242 and 228 <= q[2] <= 250 and q[2] - q[0] >= 12
+        def okbtn(q):      # 藍鈕
+            return q[0] < 160 and q[1] > 190 and q[2] > 235
+        def body(q):       # 本文深灰 #3c4450
+            return max(q) < 130 and abs(q[0] - q[2]) < 40
+
+        def bbox(box, pred):
+            xs = []; ys = []
+            for y in range(box[1], box[3]):
+                for x in range(box[0], box[2]):
+                    if pred(px[x, y]): xs.append(x); ys.append(y)
+            if not xs: return None
+            return (min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1)   # x0、y0、寬、高
+
+        def bright_col(x):
+            return [y for y in range(30, 1030) if min(px[x, y]) > 200]
+
+        for name, kind, box, want, tol in spec:
+            got = None
+            if kind == 'col_top':
+                ys = bright_col(box); got = ys[0] if ys else None
+            elif kind == 'col_bottom':
+                ys = bright_col(box); got = ys[-1] if ys else None
+            elif kind == 'col_h':
+                ys = bright_col(box); got = (ys[-1] - ys[0] + 1) if ys else None
+            elif kind == 'max_chan':
+                got = max(px[box[0], box[1]])
+            elif kind == 'col_min':
+                got = min(max(px[box[0], y]) for y in range(box[1], box[2]))
+            elif kind in ('blue_min', 'blue_max'):
+                got = px[box[0], box[1]][2] - px[box[0], box[1]][0]
+            elif kind == 'rgb':
+                got = px[box[0], box[1]]
+            elif kind == 'span':
+                pred = blue if name == 'funnel_block' else cancel
+                xs = [x for x in range(box[0], box[2]) if pred(px[x, box[1]])]
+                got = (min(xs), max(xs)) if xs else None
+            else:
+                pred = {'title_ink': ink, 'close_ink': ink, 'help_btn': ink, 'yellow_line': yellow, 'count_label': label,
+                        'body_ink': body, 'cancel_btn': cancel, 'ok_btn': okbtn}[name]
+                b = bbox(box, pred)
+                if b:
+                    x0, y0, w, h = b
+                    if kind == 'bbox': got = (x0, y0 + h / 2, w, h)            # x0、中心 y、寬、高
+                    elif kind == 'bbox_top': got = (x0, y0, w, h)             # x0、y0、寬、高
+                    elif kind == 'bbox_x': got = (x0, y0 + h / 2)
+                    elif kind == 'bbox_w': got = (x0 + w / 2, w, h)           # 中心 x、寬、高
+                    elif kind == 'bbox_wh': got = (w, h)
+            ran += 1
+            if got is None:
+                ok = False; detail = '期望 %s  Player 量不到' % (want,)
+            elif tol is None:                                                 # 單界限：藍色程度／最亮通道
+                ok = (got >= want) if kind == 'blue_min' else (got < want if kind != 'blue_max' else got <= want)
+                detail = '%s %d  Player %d' % ('≥' if kind == 'blue_min' else ('≤' if kind == 'blue_max' else '<'), want, got)
+            elif not isinstance(want, tuple):                                 # 單一數值
+                ok = abs(got - want) <= tol; detail = '遊戲 %s  Player %s' % (want, got)
+            else:
+                tols = tol if isinstance(tol, tuple) else (tol,) * len(want)
+                ok = len(got) == len(want) and all(abs(g - w) <= t for g, w, t in zip(got, want, tols))
+                detail = '遊戲 %s  Player %s' % (want, tuple(round(g, 1) for g in got))
+            if not ok: fails += 1
+            print('[ui25px] %s %-13s %s  → %s' % (tag, name, detail, 'PASS' if ok else 'FAIL'))
+    print('[ui25px] 像素層：%d 項，FAIL %d' % (ran, fails))
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

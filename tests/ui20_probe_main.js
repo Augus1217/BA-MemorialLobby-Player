@@ -6,7 +6,7 @@
 // 輸出到 ~/.cache/ba-probe/ui20/。
 // 用法：DISPLAY=:0 LOBBY=Hanako_home WAIT_S=40 ./node_modules/.bin/electron tests/ui20_probe_main.js
 const { app, BrowserWindow } = require('electron');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -218,9 +218,10 @@ app.whenReady().then(async () => {
   // UI 2.5 斷言（2026-12-19）：外框與分帶照遊戲實玩量測（GAME_UI_SPEC.md §3–§4，1920×1040 ＝ 2960×1665 NGUI 單位）。
   // 單位 u＝min(內寬/2960, 內高/1600)，幾何一律換成單位比對，任何視窗大小都成立。
   const pk = await js(`(() => {
-    // 主彈窗的單位：一般視窗＝min(內寬/2960, 內高/1600)；窄視窗（長寬比 ≤ 6:5）改吃滿 94% 寬 → min(內寬×0.0005673, 內高/1600)
+    // 主彈窗的單位：一般視窗＝min(內寬/2960, 內高/1600)；窄視窗（長寬比 ≤ 6:5）改吃滿 94% 寬 → min(內寬×0.94/1653, 內高/1600)
+    // （＝CSS 的 min(0.0569vw, 0.0625vh)；2026-12-19 更正：CSS 曾誤寫 0.00057vw，面板只剩 6.8px，這裡要能抓到）
     const u = innerWidth / innerHeight <= 1.2 + 1e-6
-      ? Math.min(0.0005673 * innerWidth, innerHeight / 1600)
+      ? Math.min(innerWidth * 0.94 / 1653, innerHeight / 1600)
       : Math.min(innerWidth / 2960, innerHeight / 1600);
     const q = (s) => !!document.querySelector(s);
     const rect = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
@@ -231,10 +232,11 @@ app.whenReady().then(async () => {
     const hp = rect('#sidePanel #spHelp'), sb = rect('#sidePanel #sbSort'), rn = rect('#sidePanel #spRandom');
     const od = rect('#sidePanel #spOrder'), se = rect('#sidePanel #spSearchBtn');
     const U = (px) => px / u;                        // px → 單位
-    const bodyH = f ? f.h - 23 * u : 0;              // 外框含底部 23 單位陰影帶；本體 1356
+    const bodyH = f ? f.h - 23 * u : 0;              // 外框含底部 23 單位陰影帶；本體 1335（866px）
+    const xb = rect('#sidePanel #sbClose'), tw = rect('#sidePanel .sp-titlewrap'), to = rect('#sidePanel .sp-tools'), cnt = rect('#sidePanel #spCountWrap');
     const near = (a, b, tol) => Math.abs(a - b) <= tol;
     // 斜切盒（skewX）的外框矩形會變寬 h·tan(θ)：先扣回去，得到的才是遊戲量到的盒寬
-    const T10 = Math.tan(10 * Math.PI / 180), T9 = Math.tan(9 * Math.PI / 180);
+    const T10 = Math.tan(12 * Math.PI / 180), T9 = Math.tan(12 * Math.PI / 180);   // 斜切角實測 12°（上下緣位移 12px／57px）
     const skewW = (r, t) => r ? U(r.w) - U(r.h) * t : 0;
     const maskA = (() => { const m = /rgba?\\(([^)]+)\\)/.exec(getComputedStyle(document.getElementById('sidePanel'), '::before').backgroundColor || ''); return m ? parseFloat(m[1].split(',')[3]) : NaN; })();
     const cards = [...document.querySelectorAll('#sbList .sp-card')];
@@ -242,13 +244,23 @@ app.whenReady().then(async () => {
     return {
       open: document.getElementById('sidePanel').classList.contains('open'),
       display: cs('#sidePanel', 'display'),
-      // 幾何（單位）：外框 1657×1356、標題帶 133、工具列 129、灰區寬 1614／高 770、底部區 324
+      // 幾何（單位）：外框 1653×1358（本體 1335＋陰影 23）、標題帶 133、工具列 129、灰區寬 1613／高 770、底部區 303
       frameW: f ? U(f.w) : 0, frameBodyH: bodyH / u, titleBandH: t ? U(t.h) : 0, toolH: tb ? U(tb.h) : 0,
       gridW: g ? U(g.w) : 0, gridH: g ? U(g.h) : 0, gridTop: (g && f) ? U(g.y - f.y) : 0, footerH: ft ? U(ft.h) : 0,
       centeredX: f ? near(f.x + f.w / 2, innerWidth / 2, 1.5) : false,
-      // 零件（單位）：按鈕可見寬 512×176、間距 74、上緣距外框頂 1092；標題字級 74；「?」80×77；下拉盒 439×90、全部隨機 294、排序方向 191、搜尋 120
-      okW: skewW(ok, T10), okH: ok ? U(ok.h) : 0,
-      btnGap: (ok && ca) ? U(ok.x - (ca.x + ca.w)) + (U(ok.h) + U(ca.h)) / 2 * T10 : 0, btnTop: (ok && f) ? U(ok.y - f.y) : 0,
+      // 位置（單位，相對外框左上）＝遊戲實測換算：✕ 中心 (1447,122)、? 鈕中心 (1084,125)、「選擇中」左緣 455／中心 y 207.5、
+      // 工具列盒頂 176、右緣到排序盒約 18px；外框在 1920×1040 應落在 (424,80)～(1496,946)
+      frameX: f ? f.x : 0, frameY: f ? f.y : 0, frameBottom: f ? f.y + f.h - 23 * u : 0,
+      xR: (xb && f) ? U(f.x + f.w - xb.x - xb.w / 2) : 0, xY: (xb && f) ? U(xb.y + xb.h / 2 - f.y) : 0,
+      titleY: (tw && f) ? U(tw.y + tw.h / 2 - f.y) : 0, helpX: (hp && f) ? U(hp.x + hp.w / 2 - f.x) : 0,
+      cntL: (cnt && f) ? U(cnt.x - f.x) : 0, cntY: (cnt && f) ? U(cnt.y + cnt.h / 2 - f.y) : 0,
+      toolTop: (to && f) ? U(to.y - f.y) : 0, toolR: (to && f) ? U(f.x + f.w - to.x - to.w) : 0,
+      randL: (rn && f) ? U(rn.x - f.x) : 0, dropL: (sb && f) ? U(sb.x - f.x) : 0,
+      footTop: (ft && f) ? U(ft.y - f.y) : 0,
+      // 零件（單位）：按鈕本體 512×160、間距 74、上緣距外框頂 1090；標題字級 74；「?」80×77；下拉盒 415×90、全部隨機 290、排序方向 172、搜尋 100
+      // （大按鈕的底圖畫在 ::before、按鈕本身不變形 → 外框矩形就是盒寬；工具列的斜切盒才要扣 h·tan(θ)）
+      okW: ok ? U(ok.w) : 0, okH: ok ? U(ok.h) : 0,
+      btnGap: (ok && ca) ? U(ok.x - (ca.x + ca.w)) : 0, btnTop: (ok && f) ? U(ok.y - f.y) : 0,
       titleFs: ti ? U(parseFloat(cs('#sidePanel #spTitle', 'fontSize'))) : 0,
       helpW: hp ? U(hp.w) : 0, helpH: hp ? U(hp.h) : 0, sortW: skewW(sb, T9), sortH: sb ? U(sb.h) : 0,
       randW: skewW(rn, T9), orderW: skewW(od, T9), searchW: skewW(se, T9),
@@ -265,12 +277,19 @@ app.whenReady().then(async () => {
     };
   })()`);
   const nearU = (a, b, tol) => Math.abs(a - b) <= tol;
-  const geo = pk.display === 'flex' && pk.open && nearU(pk.frameW, 1657, 2) && nearU(pk.frameBodyH, 1356, 2)
-    && nearU(pk.titleBandH, 133, 1) && nearU(pk.toolH, 129, 1) && nearU(pk.gridW, 1614, 2) && nearU(pk.gridH, 770, 2)
-    && nearU(pk.gridTop, 262, 2) && nearU(pk.footerH, 324, 2) && pk.centeredX
-    && nearU(pk.okW, 512, 2) && nearU(pk.okH, 176, 2) && nearU(pk.btnGap, 74, 2) && nearU(pk.btnTop, 1092, 3)
+  // 位置真值（單位）：✕ 中心距右 76.6／距頂 65（實測 (1428..1466,103..141)）；? 鈕中心距左 1017.5；「選擇中」左 47.8／中心 y 196.8；
+  // 工具列盒頂 148。2026-12-19 校正：外框本體原本誤用含陰影的 1356，比遊戲高 21 單位、整個上移 7px。
+  const placeOk = nearU(pk.xR, 76.6, 2.5) && nearU(pk.xY, 66, 4) && nearU(pk.titleY, 68, 1.5) && nearU(pk.helpX, 1017.5, 4)
+    && nearU(pk.cntL, 47.8, 3) && nearU(pk.cntY, 196.8, 4) && nearU(pk.toolTop, 148, 2) && nearU(pk.footTop, 1032, 2)
+    // 四盒中線（實測 x）：全部隨機 801–989、下拉 1084–1353、排序右緣 1473 ⇒ 外框矩形左緣（含斜切外擴）572／1009、右距 35
+    && nearU(pk.randL, 572, 3) && nearU(pk.dropL, 1009, 3) && nearU(pk.toolR, 35, 2)
+    && (W !== 1920 || H !== 1040 || (nearU(pk.frameX, 424, 2) && nearU(pk.frameY, 80, 1.5) && nearU(pk.frameBottom, 946, 2)));
+  const geo = pk.display === 'flex' && pk.open && nearU(pk.frameW, 1653, 2) && nearU(pk.frameBodyH, 1335, 2)
+    && nearU(pk.titleBandH, 133, 1) && nearU(pk.toolH, 129, 1) && nearU(pk.gridW, 1613, 2) && nearU(pk.gridH, 770, 2)
+    && nearU(pk.gridTop, 262, 2) && nearU(pk.footerH, 303, 2) && pk.centeredX && placeOk
+    && nearU(pk.okW, 512, 2) && nearU(pk.okH, 160, 2) && nearU(pk.btnGap, 74, 2) && nearU(pk.btnTop, 1090, 3)
     && nearU(pk.titleFs, 74, 1) && nearU(pk.helpW, 80, 1) && nearU(pk.helpH, 77, 1)
-    && nearU(pk.sortW, 439, 2) && nearU(pk.sortH, 90, 1) && nearU(pk.randW, 294, 2) && nearU(pk.orderW, 191, 2) && nearU(pk.searchW, 120, 2);
+    && nearU(pk.sortW, 415, 2) && nearU(pk.sortH, 90, 1) && nearU(pk.randW, 290, 2) && nearU(pk.orderW, 172, 2) && nearU(pk.searchW, 100, 2);
   console.log('[ui20] ui25-picker-geom=' + JSON.stringify(pk) + ' → ' + (geo ? 'PASS' : 'FAIL'));
   // 互動：點卡＝勾選（號碼 1,2,3 → 取消第 1 張後重編 1,2）→ 隨機（「隨機選擇中」ON、選取框全消失）→
   //       搜尋列（展開、預設字「請輸入學生名稱」、輸入後卡片變少）→ 顯示設定（點下拉開、✕ 關）→ 排序方向 → ? 說明（4 頁、翻頁、Esc 先關說明）
@@ -379,9 +398,63 @@ app.whenReady().then(async () => {
   await sleep(600);
   const confirmShown = await js(`document.getElementById('appConfirm')?.classList.contains('show')`);
   console.log('[ui20] 確認框=' + (confirmShown ? 'PASS' : 'FAIL'));
+  // UI 2.5b：確認框＝遊戲「通知」框 (540,184,838,666)＝1292×1027；✕；按鈕 527×160（外框 364 扣斜切外擴）、間距 55、上緣距外框頂 774；標題「通知」
+  const dlg = await js(`(() => {
+    const u = Math.min(innerWidth / 2960, innerHeight / 1600);
+    const r = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const box = r('#appConfirmBox'), yes = r('#appConfirmYes'), no = r('#appConfirmNo');
+    const ti = r('#appConfirmTitle'), xb = r('#appConfirmX'), msg = r('#appConfirmMsg'), band = r('#appConfirmBox .sp-titleband');
+    const fs = (s) => { const el = document.querySelector(s); return el ? parseFloat(getComputedStyle(el).fontSize) / u : 0; };
+    return { w: box ? box.w / u : 0, h: box ? (box.h - 23 * u) / u : 0, yesW: yes ? yes.w / u : 0, yesH: yes ? yes.h / u : 0,
+      gap: (yes && no) ? (yes.x - no.x - no.w) / u : 0, top: (yes && box) ? (yes.y - box.y) / u : 0,
+      x: !!document.getElementById('appConfirmX'), title: document.getElementById('appConfirmTitle')?.textContent,
+      msg: document.getElementById('appConfirmMsg')?.textContent, ok: document.getElementById('appConfirmYes')?.textContent,
+      centered: box ? Math.abs(box.x + box.w / 2 - innerWidth / 2) < 1.5 : false,
+      // 位置（單位，相對外框左上）＝遊戲實測換算：標題盒中心 64（墨心 65.5）、✕ 中心距右 77／距頂 68、本文中心 460、標題帶 133、字級 62／70
+      titleY: (ti && box) ? (ti.y + ti.h / 2 - box.y) / u : 0, titleFs: fs('#appConfirmTitle'),
+      xR: (xb && box) ? (box.x + box.w - xb.x - xb.w / 2) / u : 0, xY: (xb && box) ? (xb.y + xb.h / 2 - box.y) / u : 0,
+      msgY: (msg && box) ? (msg.y + msg.h / 2 - box.y) / u : 0, msgFs: fs('#appConfirmMsg'), bandH: band ? band.h / u : 0,
+      boxY: box ? box.y : 0, boxBottom: box ? box.y + box.h - 23 * u : 0 };
+  })()`);
+  // 外框在畫面垂直置中（遊戲實測 (540,184)～(1378,850)：比「含陰影置中」低 3.5px，Canvas 可視位移無法單憑一張圖定案，照置中做）
+  const uN = Math.min(W / 2960, H / 1600);
+  // 字級有可讀下限（max(18px, 70 單位)／max(14px, 62 單位)）：窄視窗會顶到下限，期望值要跟著取 max
+  const dlgPlace = nearU(dlg.titleY, 64, 1) && nearU(dlg.titleFs, Math.max(70, 18 / uN), 1) && nearU(dlg.xR, 77, 2) && nearU(dlg.xY, 68, 1)
+    && nearU(dlg.msgY, 460, 2) && nearU(dlg.msgFs, Math.max(62, 14 / uN), 1) && nearU(dlg.bandH, 133, 1)
+    && nearU((dlg.boxY - (H - 1050 * uN) / 2) / uN, 0, 1);
+  const dlgOk = nearU(dlg.w, 1292, 2) && nearU(dlg.h, 1027, 2) && nearU(dlg.yesW, 527, 2) && nearU(dlg.yesH, 160, 2)
+    && nearU(dlg.gap, 55, 2) && nearU(dlg.top, 774, 3) && dlg.x && dlg.title === '通知' && dlg.centered && !!dlg.msg && dlgPlace;
+  console.log('[ui20] ui25b-dialog=' + JSON.stringify(dlg) + ' → ' + (dlgOk ? 'PASS' : 'FAIL'));
   await shot('07_confirm');
   await js(`document.getElementById('appConfirmNo')?.click()`);
   await sleep(300);
+  // 與遊戲「通知」框原型同文對照（S07：是否結束？→ 取消／確認藍鈕）。焦點環不入鏡：遊戲用滑鼠開框沒有這種狀態
+  // app.js 是 module，拿不到 showConfirm；每次開框都會重設文字，這裡直接填 DOM 只為截圖
+  const notifyShown = await js(`(() => { const q = (id) => document.getElementById(id); if (!q('appConfirm')) return false;
+    q('appConfirmTitle').textContent = '通知'; q('appConfirmMsg').textContent = '是否結束？';
+    q('appConfirmYes').textContent = '確認'; q('appConfirmYes').classList.remove('danger'); q('appConfirmNo').textContent = '取消';
+    q('appConfirm').classList.add('show'); return true; })()`);
+  await sleep(400); await shot('07b_notify');
+  await js(`document.getElementById('appConfirmNo')?.click()`);
+  await sleep(300);
+  // 跳過開場確認框（同一型；只開給截圖看，不按確認）
+  await js(`document.getElementById('skipConfirm')?.classList.add('show')`);
+  await sleep(400); await shot('07c_skip');
+  await js(`document.getElementById('skipConfirm')?.classList.remove('show')`);
+  await sleep(200);
+  console.log('[ui20] 通知框同文截圖=' + (notifyShown ? 'PASS' : 'FAIL(缺 #appConfirm)'));
+  // 像素層回歸（tests/ui25_pixel_check.py）：墨框、黃線、陰影帶顏色、幾何裝飾方向。期望值是遊戲在 1920×1040 的實測，
+  // 只有這個尺寸才跑；沒有 Pillow 時印 SKIP、不計入閘門（有跑就必須全過）。
+  let pixelOk = true, pixelRan = false;
+  if (W === 1920 && H === 1040) {
+    const r = spawnSync('python3', ['-I', path.join(__dirname, 'ui25_pixel_check.py'),
+      '--picker', path.join(OUT, '05_sidebar' + OUT_TAG + '.png'), '--notify', path.join(OUT, '07b_notify' + OUT_TAG + '.png')], { encoding: 'utf8' });
+    const outLines = (r.stdout || '').trim().split('\n').filter(Boolean);
+    outLines.forEach((l) => console.log(l));
+    if (r.status === 3 || r.error) console.log('[ui20] ui25-pixel=SKIP（' + ((r.error && r.error.message) || outLines.slice(-1)[0]) + '）');
+    else { pixelRan = true; pixelOk = r.status === 0; console.log('[ui20] ui25-pixel → ' + (pixelOk ? 'PASS' : 'FAIL'));
+      if (r.stderr) console.log(r.stderr.trim()); }
+  } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   await js(`document.getElementById('setCloseX')?.click()`);
   await sleep(300);
 
@@ -415,7 +488,7 @@ app.whenReady().then(async () => {
   const polishOk = polish.svgs && polish.noGlyph && polish.titleHidden
     && polish.navFont >= (desk ? 16 : 11)
     && polish.sbItem >= (desk ? 17 : 11) && polish.setLbl >= 16      // 卡名字級照遊戲單位縮放：1920 寬 23px、1600 寬 19px、窄窗下限 11px && polish.setTab >= (desk ? 20 : 16)
-    && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= 15.5 && polish.expLbl >= 15.5 && polish.dlgTitle >= 22
+    && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= 15.5 && polish.expLbl >= 15.5 && polish.dlgTitle >= (desk ? 22 : 16)
     && /^url\(/.test(polish.selBg || '');
   console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
 
@@ -466,5 +539,5 @@ app.whenReady().then(async () => {
     && (desk ? (fog.floating >= 7 && fog.floatAbove >= 24 && fog.radius <= 14) : true);
   console.log('[ui20] ui22-fogbar=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && pixelOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

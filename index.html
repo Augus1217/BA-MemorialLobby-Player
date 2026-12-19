@@ -32,7 +32,7 @@
     }
     html { height: 100dvh; }
     /* 可點元素用 manipulation：取消雙擊縮放延遲（DOM 按鈕仍可縮放整頁） */
-    button, .btn, .ctl-btn, .sbtn, .sb-item, .spaceDel, .spaceDl, .play, .set-tabs button {
+    button, .btn, .ctl-btn, .sb-item, .spaceDel, .spaceDl, .play, .set-tabs button {
       touch-action: manipulation;
     }
     /* 手機安全區（瀏海/home indicator）：固定元件往內縮 */
@@ -125,35 +125,14 @@
       background: rgba(150,30,30,.9); color: #fff; padding: 10px 14px; border-radius: 8px;
       font-size: 14px; white-space: pre-wrap; display: none; }
 
-    /* skip confirm popup (game UIPopup_System style: dark overlay, centered box) */
+    /* 確認框（UI 2.5b 起＝遊戲「通知」框）的外層：全螢深色遮罩（實測黑 alpha≈.55，不模糊）＋置中；
+       z-index 在「UI 2.0 §9」提到 80；框體樣式集中在樣式表最後的「UI 2.5b」區塊 */
     #skipConfirm, #appConfirm {
       position: fixed; inset: 0; z-index: 60; display: none;
-      align-items: center; justify-content: center;
-      background: rgba(0,0,0,.55); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+      align-items: center; justify-content: center; font-family: inherit; -webkit-app-region: no-drag;
+      background: rgba(0,0,0,.55);
     }
     #skipConfirm.show, #appConfirm.show { display: flex; }
-    #skipConfirmBox, #appConfirmBox {
-      /* min(340px, 86vw)：320px 寬的手機上 min-width 會撐破畫面（min 勝 max） */
-      min-width: min(340px, 86vw); max-width: 92vw; padding: 26px 34px 22px;
-      background: rgba(18,20,38,.96); border: 1px solid rgba(255,255,255,.18);
-      border-radius: 12px; text-align: center; color: #eef1ff;
-      box-shadow: 0 18px 60px rgba(0,0,0,.6);
-    }
-    #skipConfirmTitle, #appConfirmTitle { font-size: 17px; font-weight: 600; letter-spacing: .06em; opacity: .92; }
-    #skipConfirmMsg, #appConfirmMsg { font-size: 15px; margin-top: 14px; opacity: .85; overflow-wrap: anywhere; }
-    #skipConfirmBtns, #appConfirmBtns { display: flex; gap: 14px; justify-content: center; margin-top: 22px; }
-    .sbtn {
-      min-width: 108px; padding: 9px 18px; font-size: 14px; cursor: pointer;
-      border-radius: 8px; border: 1px solid rgba(255,255,255,.25);
-      background: rgba(60,66,110,.35); color: #eef1ff;
-      transition: background .2s, border-color .2s;
-    }
-    .sbtn:hover { background: rgba(90,98,160,.5); border-color: rgba(255,255,255,.45); }
-    .sbtn.primary { background: rgba(68,88,200,.75); border-color: rgba(140,165,255,.7); }
-    .sbtn.primary:hover { background: rgba(88,110,230,.9); }
-    /* 破壞性動作（刪除資源）用紅色，避免誤按 */
-    .sbtn.danger { background: rgba(170,52,52,.8); border-color: rgba(255,150,150,.6); }
-    .sbtn.danger:hover { background: rgba(200,64,64,.95); }
 
     /* 行動裝置：放大觸控目標 */
     @media (pointer: coarse) {
@@ -870,7 +849,7 @@
     .panel-row .lbl, #expChar { color: var(--ba-surface-3); }
 
     /* ── 文字鈕（取消／確定／開始匯出）：平行四邊形 + 青色 primary ── */
-    .sbtn, .btnTxt {
+    .btnTxt {
       background: color-mix(in srgb, var(--ba-ink) 92%, var(--ba-surface) 8%);
       border: 1px solid color-mix(in srgb, var(--ba-surface) 30%, transparent);
       color: var(--ba-white);
@@ -879,17 +858,17 @@
       padding-left: calc(var(--ba-cut) + 8px);
       padding-right: calc(var(--ba-cut) + 8px);
     }
-    .sbtn:hover, .btnTxt:hover {
+    .btnTxt:hover {
       background: color-mix(in srgb, var(--ba-accent) 45%, var(--ba-ink));
       border-color: color-mix(in srgb, var(--ba-accent-2) 70%, transparent);
     }
-    .sbtn.primary, .btnTxt.primary {
+    .btnTxt.primary {
       background: var(--ba-accent);
       border-color: var(--ba-accent-2);
       color: var(--ba-white);
       box-shadow: none;
     }
-    .sbtn.primary:hover, .btnTxt.primary:hover {
+    .btnTxt.primary:hover {
       background: color-mix(in srgb, var(--ba-accent) 82%, #fff);
     }
 
@@ -1041,7 +1020,7 @@
           Combat 頁被相鄰 sprite 覆蓋（裁出含暗底）→ 以同頁乾淨的 Raius10px
           乘同一 tint 替代，tint 值仍是遊戲 mColor 直出）；
           主＝Common_Btn_Normal_B_S_Pt 光澤按鈕本尊 ─────────────────── */
-    .sbtn, .btnTxt {
+    .btnTxt {
       border-style: solid; border-color: transparent;
       border-image: var(--ba-tex-raius10btn) 10 fill / 5px stretch;
       background: transparent;
@@ -1050,19 +1029,17 @@
       clip-path: none;   /* 基礎層(v1)的平行四邊形裁切要中和——遊戲按鈕不是斜切 */
       transition: filter .15s;
     }
-    .sbtn:hover, .btnTxt:hover { filter: brightness(1.06); }
-    .sbtn:active, .btnTxt:active { transform: translateY(1px); }
-    .sbtn.primary, .btnTxt.primary {
+    .btnTxt:hover { filter: brightness(1.06); }
+    .btnTxt:active { transform: translateY(1px); }
+    .btnTxt.primary {
       border: 0; border-image: none;
       background-image: var(--ba-tex-btnpri);
       background-size: 100% 100%;
       color: #ffffff;
       text-shadow: 0 1px 1px rgba(6, 60, 110, .35);
     }
-    .sbtn.primary:hover, .btnTxt.primary:hover { filter: brightness(1.07); }
-    .sbtn.danger { color: #b3312f; }
-    .sbtn.danger:hover { filter: brightness(1.05); }
-    .sbtn:disabled, .btnTxt:disabled { opacity: .5; }
+    .btnTxt.primary:hover { filter: brightness(1.07); }
+    .btnTxt:disabled { opacity: .5; }
 
     /* 分段鈕（.segs）＝遊戲圓角語彙（去掉 v2 的斜切；遊戲選項列都是圓角） */
     .segs button {
@@ -1204,18 +1181,6 @@
     #settingsPanel .spaceDel:hover, #settingsPanel .spaceDl:hover { color: var(--ba-link); background: rgba(92,211,255,.15); }
     #setSpaceList::-webkit-scrollbar-thumb, #settingsPanel::-webkit-scrollbar-thumb { background: #b6d6e5; }
 
-
-    /* ── 確認對話框：Common_Popup_Bg 本尊（小彈窗就是它在遊戲的用途） ── */
-    #skipConfirmBox, #appConfirmBox {
-      border-style: solid; border-color: transparent;
-      border-image: var(--ba-tex-popup) 48 48 145 34 fill / 24px 24px 17px 24px stretch;
-      background: #f8f8f8;
-      color: var(--ba-panel-ink);
-      box-shadow: 0 18px 54px rgba(8,16,40,.45);
-      border-radius: 0;
-    }
-    #skipConfirmTitle, #appConfirmTitle { color: var(--ba-panel-ink); font-weight: 700; opacity: 1; }
-    #skipConfirmMsg, #appConfirmMsg { color: #506e8e; opacity: 1; }
 
 
     /* 資源狀態的語意色 */
@@ -1415,7 +1380,7 @@
       box-shadow: 0 0 0 3px rgba(109, 208, 253, .5), 0 3px 12px rgba(12, 44, 76, .28);
     }
     .btn:active { transform: scale(.93); }
-    .btn, .sbtn, .btnTxt, .segs button, .set-tabs button, .u20-x { font-family: inherit; }
+    .btn, .btnTxt, .segs button, .set-tabs button, .u20-x { font-family: inherit; }
     .btn-ico { background-color: var(--u20-ink); }
     .btn:hover .btn-ico { background-color: var(--u20-deep); }
 
@@ -1506,7 +1471,7 @@
     }
     .segs button.dis { opacity: .4; }
 
-    .sbtn, .btnTxt {
+    .btnTxt {
       border: 1.5px solid var(--u20-line); border-image: none; border-radius: 10px;
       background: #ffffff; color: var(--u20-ink);
       padding: 8px 18px; font-size: 14px; font-weight: 700; letter-spacing: .02em;
@@ -1514,19 +1479,17 @@
       clip-path: none;
       transition: background .12s, border-color .12s, transform .1s;
     }
-    .sbtn:hover, .btnTxt:hover { background: #e8f7ff; border-color: #8fd8ff; color: var(--u20-deep); filter: none; }
-    .sbtn:active, .btnTxt:active { transform: translateY(1px); }
-    .sbtn.primary, .btnTxt.primary {
+    .btnTxt:hover { background: #e8f7ff; border-color: #8fd8ff; color: var(--u20-deep); filter: none; }
+    .btnTxt:active { transform: translateY(1px); }
+    .btnTxt.primary {
       border: 0; border-image: none;
       background: linear-gradient(180deg, #8fe4ff 0%, #5ecdfb 100%);
       color: #123c5c; font-weight: 800;
       box-shadow: 0 3px 10px rgba(60, 170, 230, .35), inset 0 1px 0 rgba(255, 255, 255, .7);
       text-shadow: none;
     }
-    .sbtn.primary:hover, .btnTxt.primary:hover { filter: brightness(1.04); }
-    .sbtn.danger { color: #b3312f; border-color: #f2b6b6; background: #fff6f6; }
-    .sbtn.danger:hover { background: #ffecec; }
-    .sbtn:disabled, .btnTxt:disabled { opacity: .5; }
+    .btnTxt.primary:hover { filter: brightness(1.04); }
+    .btnTxt:disabled { opacity: .5; }
 
     /* ── 5. 側欄：BA「學生清單」語彙（標題帶＋搜尋列＋白卡列） ── */
     #sidePanel {
@@ -1751,22 +1714,11 @@
     #infoPanel .info-lines .gsep { background: linear-gradient(90deg, transparent, #b9dff2, transparent); }
     #infoPanel .info-empty { color: var(--u20-muted); opacity: 1; }
 
-    /* ── 9. 確認對話框（BA 通知彈窗：白底圓角＋標題黃底線＋藍主鈕） ──
+    /* ── 9. 確認對話框 ──
        z-index 80：舊值 60 與 #settingsPanel 同層，DOM 順序上 settingsPanel 在後 →
-       從設定頁開的確認框（例：管理空間→刪全部大廳包）整個被設定面板蓋住。 */
+       從設定頁開的確認框（例：管理空間→刪全部大廳包）整個被設定面板蓋住。
+       框體自 UI 2.5b 起＝遊戲「通知」框，樣式集中在樣式表最後的「UI 2.5b」區塊。 */
     #skipConfirm, #appConfirm { z-index: 80; }
-    #skipConfirmBox, #appConfirmBox {
-      border: 2px solid #ffffff; border-image: none; border-radius: 18px;
-      background: #ffffff; color: var(--u20-ink);
-      box-shadow: var(--u20-shadow);
-      padding: 24px 30px 20px;
-    }
-    #skipConfirmTitle, #appConfirmTitle { color: var(--u20-ink); font-weight: 800; font-size: 20px; }
-    #skipConfirmMsg, #appConfirmMsg { color: var(--u20-ink2); }
-    #skipConfirmBox::before, #appConfirmBox::before {
-      content: ""; display: block; width: 54px; height: 5px; margin: 0 auto 12px;
-      border-radius: 2px; background: var(--u20-yellow);
-    }
 
     /* ── 10. toast／REC／雜項 ── */
     #toast {
@@ -1857,7 +1809,7 @@
 
     /* ── 共用控制項 ── */
     .segs button { padding: 8px 15px; font-size: 17px; border-radius: 10px; }
-    .sbtn, .btnTxt { padding: 11px 24px; font-size: 17px; border-radius: 12px; }
+    .btnTxt { padding: 11px 24px; font-size: 17px; border-radius: 12px; }
     .ck { font-size: 18px; gap: 11px; }
     .ck input, input[type="checkbox"].ba-ck,
     #settingsPanel input[type="checkbox"], #exportPanel input[type="checkbox"] { width: 30px; height: 30px; margin: 0 4px 0 0; }
@@ -1955,12 +1907,7 @@
     #infoPanel .info-lines .line .play { width: 32px; height: 32px; }
     #infoPanel .info-empty { font-size: 17px; }
 
-    /* ── 確認框／toast／REC ── */
-    #skipConfirmBox, #appConfirmBox { padding: 28px 34px 24px; border-radius: 20px; }
-    #skipConfirmTitle, #appConfirmTitle { font-size: 26px; }
-    #skipConfirmMsg, #appConfirmMsg { font-size: 18px; margin-top: 17px; }
-    #skipConfirmBtns, #appConfirmBtns { gap: 16px; margin-top: 24px; }
-    #skipConfirmBox::before, #appConfirmBox::before { width: 64px; height: 6px; margin-bottom: 16px; }
+    /* ── toast／REC ── */
     #toast { font-size: 17px; padding: 12px 28px; bottom: calc(112px + var(--sa-b)); }
     #rotateHint { font-size: 17px; }
     #recBadge { font-size: 17px; padding: 10px 17px; gap: 10px; }
@@ -2028,7 +1975,7 @@
     }
     #setDesktopDl:hover { background: #e8f7ff; border-color: #8fd8ff; }
     #setDesktopDl svg { width: 18px; height: 18px; display: block; }
-    .btn:focus-visible, .ctl-btn:focus-visible, .sbtn:focus-visible, .btnTxt:focus-visible,
+    .btn:focus-visible, .ctl-btn:focus-visible, .btnTxt:focus-visible,
     .sb-item:focus-visible, .sb-pin:focus-visible, .spaceDel:focus-visible, .spaceDl:focus-visible,
     .segs button:focus-visible, .set-tabs button:focus-visible, .u20-x:focus-visible,
     .info-lines .line .play:focus-visible, #sbSort:focus-visible, #recStop:focus-visible,
@@ -2036,7 +1983,7 @@
       outline: 3px solid rgba(109, 208, 253, .8); outline-offset: 2px;
     }
     @media (prefers-reduced-motion: reduce) {
-      #sidePanel, #infoPanel, .btn, .ctl-btn, .sb-item, .segs button, .sbtn, .btnTxt,
+      #sidePanel, #infoPanel, .btn, .ctl-btn, .sb-item, .segs button, .btnTxt,
       #settingsPanel.open, #exportPanel.open, #settingsPanel > div[id^="setTab"] { transition: none !important; animation: none !important; }
     }
 
@@ -2076,7 +2023,7 @@
     /* ════════════ UI 2.5（2026-12-19）：學遊戲「選擇值日生」彈窗（原左側欄改置中彈窗） ════════════
        真值：八班實玩量測規格 GAME_UI_SPEC.md §3–§4（1920×1040）＋UICharacterSelectPopup prefab。
        --gu：遊戲 UI 畫布 2960×1665 NGUI 單位＝1920×1080（可視 1040）⇒ 1 單位＝min(100vw/2960, 100vh/1600)。
-       面板 1657×1356（實測 px (424,80,1072,866)）；直向分帶：標題帶 80–165、工具列 166–249、
+       面板本體 1653×1335（實測 px (424,80,1072,866)）＋底部陰影 23＝1358；直向分帶：標題帶 80–165、工具列 166–249、
        灰內容區 249–747、底部區 748–946；面板下緣 947–960 是 Common_Popup_Bg 自己的陰影（原生比例 9 宮格）。 */
     :root { --gu: min(0.0337838vw, 0.0625vh); }
 
@@ -2084,7 +2031,8 @@
       position: fixed; inset: 0; z-index: 60; display: none;
       align-items: center; justify-content: center; font-family: inherit; -webkit-app-region: no-drag;
     }
-    #sidePanel button, #spHelpPop button, #spFilterPop button, #lobbyArrows button { font-family: inherit; }
+    #sidePanel button, #spHelpPop button, #spFilterPop button, #lobbyArrows button,
+    #skipConfirm button, #appConfirm button { font-family: inherit; }
     #sidePanel {
       width: auto; min-width: 0; max-width: none; padding: 0; margin: 0;
       background: none; border: 0; box-shadow: none; transform: none; color: var(--u20-ink);
@@ -2103,56 +2051,63 @@
 
     /* ── 外框：Common_Popup_Bg 原生比例 9 宮格（slice 48/48/34/34 ＝ 48 單位）；底部 23 單位是陰影帶 ── */
     #sidePanel .sp-frame, #spHelpPop .sp-frame, #spFilterPop .sp-frame {
-      position: relative; width: calc(1657 * var(--gu)); height: calc(1379 * var(--gu));
-      --xr: calc(25 * var(--gu));
+      position: relative; width: calc(1653 * var(--gu)); height: calc(1358 * var(--gu));
+      --xr: calc(21 * var(--gu));
       color: var(--u20-ink); animation: spFrameIn .5s cubic-bezier(.2, .85, .3, 1) both;
     }
     .sp-bg {
       position: absolute; inset: 0; pointer-events: none;
       border-style: solid; border-color: transparent; border-radius: calc(34 * var(--gu)); background: #ffffff;
+      background-clip: padding-box;   /* 白底只填本體：底部陰影帶是半透明深色，底下墊白會變成淺灰（遊戲實測 #1c202c→#676767） */
       border-image: var(--ba-tex-popup) 48 48 34 34 fill
         / calc(48 * var(--gu)) calc(34 * var(--gu)) calc(34 * var(--gu)) calc(48 * var(--gu)) stretch;
     }
     .sp-inner {
       --band: calc(133 * var(--gu)); --foot: 0px;
+      --bandbg: #f7fafb;   /* 標題帶底色：值日生實測 (247,250,251)；通知框另設 #f0f3f4 */
       position: absolute; left: 0; top: 0; width: 100%; height: calc(100% - 23 * var(--gu));
       overflow: hidden; border-radius: calc(34 * var(--gu));
       display: flex; flex-direction: column;
-      /* 紙面色畫在這一層（標題帶 #f3f7fa／本體白／主彈窗底部區 #f7f7f6），各色帶本身透明 → 幾何裝飾透得上來 */
-      background: linear-gradient(180deg, #f3f7fa 0, #f3f7fa var(--band), #ffffff var(--band),
-        #ffffff calc(100% - var(--foot)), #f7f7f6 calc(100% - var(--foot)), #f7f7f6 100%);
+      /* 紙面色畫在這一層（標題帶／本體／主彈窗底部區 #f7f7f6），各色帶本身透明 → 幾何裝飾透得上來 */
+      background: linear-gradient(180deg, var(--bandbg) 0, var(--bandbg) var(--band), var(--bodybg, #ffffff) var(--band),
+        var(--bodybg, #ffffff) calc(100% - var(--foot)), #f7f7f6 calc(100% - var(--foot)), #f7f7f6 100%);
     }
-    #sidePanel .sp-inner { --foot: calc(324 * var(--gu)); }
+    #sidePanel .sp-inner { --foot: calc(303 * var(--gu)); }
     #spFilterPop .sp-inner { --band: calc(140 * var(--gu)); }
     .sp-deco { position: absolute; pointer-events: none; }
+    /* 貼圖原樣是「左透明、右邊實」：遊戲在左上角是鏡像畫的（深色三角貼齊面板左緣，實測強度段約 146px、淡出到 x≈760）
+       → scaleX(-1) 就地鏡像；寬 380 讓實色段（貼圖右側 58%）≈220 單位 */
     .sp-deco.top {
-      left: 0; top: 0; width: calc(570 * var(--gu)); height: calc(132 * var(--gu));
+      left: 0; top: 0; width: calc(380 * var(--gu)); height: calc(132 * var(--gu)); transform: scaleX(-1);
       background: var(--ba-tex-angle) left top / 100% 100% no-repeat;
     }
+    /* 右下幾何裝飾：貼圖原樣是「左實右透明」，遊戲是水平鏡像、貼齊本體右下角（用遊戲截圖的著色程度 b−r 對 4 種方向 × 尺寸擬合，
+       鏡向的誤差只有其他方向的一半：值日生 540×281px、通知框 460×240px）。原本人眼看的 1490×692 單位太大、尾巴拖到左半。 */
     .sp-deco.bottom {
-      right: 0; bottom: calc(23 * var(--gu)); width: calc(1490 * var(--gu)); height: calc(692 * var(--gu));
-      background: var(--ba-tex-dots) right bottom / 100% 100% no-repeat; opacity: .9;
+      right: 0; bottom: calc(23 * var(--gu)); width: calc(833 * var(--gu)); height: calc(433 * var(--gu)); transform: scaleX(-1);
+      background: var(--ba-tex-dots) right bottom / 100% 100% no-repeat;
     }
 
     /* ── 標題帶：底色 #f3f7fa（實測 y=80–165）；標題 #2c4563 字級 74；標題下黃點線 #fdee60（y=158–165）；
           「?」鈕緊接標題右側 (1058,100,52,50)；✕ 中心 (1449,126) ── */
-    #sidePanel .sp-titleband, #spHelpPop .sp-titleband, #spFilterPop .sp-titleband {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-titleband {
       position: relative; z-index: 1; flex: none; height: calc(133 * var(--gu)); background: none; box-sizing: border-box;
     }
     #sidePanel .sp-titlewrap {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
       display: flex; align-items: center; gap: calc(23 * var(--gu)); white-space: nowrap;
     }
-    #sidePanel .sp-title, #spHelpPop .sp-title, #spFilterPop .sp-title {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-title {
       position: relative; display: block; padding: 0; border: 0; white-space: nowrap;
       font-size: max(18px, calc(74 * var(--gu))); font-weight: 900; line-height: 1;
       letter-spacing: calc(-1 * var(--gu)); color: #2c4563;
     }
-    #sidePanel .sp-title::after, #spHelpPop .sp-title::after, #spFilterPop .sp-title::after {
-      content: ''; position: absolute; left: 0; right: 0; bottom: calc(-24 * var(--gu));
-      height: calc(9 * var(--gu)); background: #fdee60; border-radius: calc(4 * var(--gu));
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-title::after {
+      /* 上緣＝標題盒中心往下 --line（實測換算：值日生 120 單位、通知 119.5）；寬＝標題盒寬再各往外 --line-x */
+      content: ''; position: absolute; left: calc(-1 * var(--line-x, 0px)); right: calc(-1 * var(--line-x, 0px));
+      top: calc(50% + var(--line, calc(52 * var(--gu)))); height: calc(9 * var(--gu)); background: #fdee60; border-radius: calc(4 * var(--gu));
     }
-    #spHelpPop .sp-title-solo, #spFilterPop .sp-title-solo {
+    :is(#spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-title-solo {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
     }
     #sidePanel #spHelp {
@@ -2162,57 +2117,59 @@
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
     #sidePanel #spHelp:hover { background: #1f3a5c; filter: none; }
-    #sidePanel .sp-xbtn, #spHelpPop .sp-xbtn, #spFilterPop .sp-xbtn {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-xbtn {
       position: absolute; right: var(--xr, calc(25 * var(--gu))); top: calc(68 * var(--gu)); transform: translateY(-50%);
       width: calc(110 * var(--gu)); height: calc(110 * var(--gu)); padding: 0; margin: 0;
       display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 0;
       color: #1f3a5c; cursor: pointer; box-shadow: none; filter: none;
     }
-    #sidePanel .sp-xbtn svg, #spHelpPop .sp-xbtn svg, #spFilterPop .sp-xbtn svg { width: calc(58 * var(--gu)); height: calc(58 * var(--gu)); }
-    #sidePanel .sp-xbtn:hover, #spHelpPop .sp-xbtn:hover, #spFilterPop .sp-xbtn:hover { color: #005e87; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-xbtn svg { width: calc(92 * var(--gu)); height: calc(92 * var(--gu)); }   /* 墨框實測 38px＝58 單位；path 只佔 14/24 → 盒 92、描邊 1.7 */
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-xbtn:hover { color: #005e87; }
 
     /* ── 斜切盒（工具列四顆／全部重置）：平行四邊形 skewX(-9deg)，白底、細描邊、底部硬陰影（實測 y=235–242 #dbdbdb） ── */
     #sidePanel .sp-skew, #spFilterPop .sp-skew {
       position: relative; flex: none; height: calc(90 * var(--gu)); padding: 0; margin: 0; border: 0;
-      background: #fdfdfd; color: var(--u20-ink); overflow: hidden; transform: skewX(-9deg); cursor: pointer;
-      box-shadow: inset 0 0 0 calc(2 * var(--gu)) #c9ccce, 0 calc(9 * var(--gu)) 0 rgba(120, 124, 128, .55);
+      background: #f4f4f3; color: var(--u20-ink); overflow: hidden; transform: skewX(-12deg); cursor: pointer;
+      box-shadow: inset 0 0 0 calc(2 * var(--gu)) #c3c5c7, 0 calc(9 * var(--gu)) 0 rgba(120, 124, 128, .55);
     }
     #sidePanel .sp-skew > .sp-in, #spFilterPop .sp-skew > .sp-in {
       display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--gu));
-      width: 100%; height: 100%; transform: skewX(9deg);
+      width: 100%; height: 100%; transform: skewX(12deg);
     }
     #sidePanel .sp-skew:hover, #spFilterPop .sp-skew:hover { filter: brightness(1.03); }
 
-    /* ── 工具列：帶 166–249（#f7f7f6）；盒 y=176–234；「選擇中 3/10」x=455 起 ── */
+    /* ── 工具列：帶 166–249（#f7f7f6）；盒 y=176–234；「選擇中 3/10」墨框 (455,190,165,35) ⇒ 左 48、中心 y 197（距外框頂） ── */
     #sidePanel .sp-toolbar {
       position: relative; z-index: 1; flex: none; height: calc(129 * var(--gu)); background: #f7f7f6; box-sizing: border-box;
-      display: flex; align-items: flex-start; padding: calc(15 * var(--gu)) calc(23 * var(--gu)) 0 calc(45 * var(--gu));
+      display: flex; align-items: flex-start; padding: calc(15 * var(--gu)) calc(35 * var(--gu)) 0 calc(45 * var(--gu));
     }
     #sidePanel .sp-count {
-      position: absolute; left: calc(45 * var(--gu)); top: calc(52 * var(--gu)); transform: translateY(-50%);
+      position: absolute; left: calc(45 * var(--gu)); top: calc(64 * var(--gu)); transform: translateY(-50%);
       font-size: max(13px, calc(48 * var(--gu))); font-weight: 800; line-height: 1.2; color: #456589; white-space: nowrap;
     }
     #sidePanel .sp-count b { color: #153757; }
-    #sidePanel .sp-tools { display: flex; gap: calc(8 * var(--gu)); margin-left: auto; }
-    #sidePanel #spRandom { width: calc(294 * var(--gu)); }
+    /* 四盒（中線 x，實測）：全部隨機 801–989、搜尋 1006–1071、下拉 1084–1353、排序 1362–1473；右緣留 22px ⇒ 單位：
+       290／100／415／172 寬，間距 27／21／13，右距 35 */
+    #sidePanel .sp-tools { display: flex; gap: 0; margin-left: auto; }
+    #sidePanel #spRandom { width: calc(290 * var(--gu)); }
     #sidePanel .sp-random-txt { font-size: max(12px, calc(40 * var(--gu))); font-weight: 800; color: #484e52; white-space: nowrap; }
     #sidePanel #spSw {
-      padding: 0 calc(12 * var(--gu)); border-radius: calc(8 * var(--gu)); background: #a9a9a9; color: #ffffff;
+      padding: 0 calc(12 * var(--gu)); border-radius: calc(8 * var(--gu)); background: #bdbfc1; color: #ffffff;
       font-size: max(11px, calc(36 * var(--gu))); font-weight: 900; font-style: italic; line-height: calc(58 * var(--gu));
     }
     #sidePanel #spRandom[aria-pressed="true"] #spSw { background: #0780ff; }
-    #sidePanel #spSearchBtn { width: calc(120 * var(--gu)); color: #466398; }
+    #sidePanel #spSearchBtn { width: calc(100 * var(--gu)); margin-left: calc(27 * var(--gu)); color: #466398; }
     #sidePanel #spSearchBtn.on {
       background: #188cff; color: #ffffff;
       box-shadow: inset 0 0 0 calc(2 * var(--gu)) #0f7be6, 0 calc(9 * var(--gu)) 0 rgba(60, 130, 220, .55);
     }
     #sidePanel .sp-ico { width: calc(62 * var(--gu)); height: calc(62 * var(--gu)); display: block; }
-    #sidePanel #sbSort { width: calc(439 * var(--gu)); }
+    #sidePanel #sbSort { width: calc(415 * var(--gu)); margin-left: calc(21 * var(--gu)); }
     #sidePanel .sp-funnel {
-      position: absolute; left: 0; top: 0; width: calc(100 * var(--gu)); height: 100%;
+      position: absolute; left: 0; top: 0; width: calc(73 * var(--gu)); height: 100%;
       background: #0080ff; display: flex; align-items: center; justify-content: center;
     }
-    #sidePanel .sp-funnel svg { width: calc(58 * var(--gu)); height: calc(58 * var(--gu)); color: #ffffff; }
+    #sidePanel .sp-funnel svg { width: calc(36 * var(--gu)); height: calc(40 * var(--gu)); color: #ffffff; }   /* 漏斗約 22×26px（3 倍放大實看） */
     #sidePanel #sbSort::before {  /* 頂部藍線 */
       content: ''; position: absolute; left: 0; right: 0; top: 0; height: calc(4 * var(--gu)); background: #0080ff;
     }
@@ -2220,17 +2177,17 @@
       position: absolute; right: 0; top: 0; width: calc(46 * var(--gu)); height: calc(46 * var(--gu));
       background: #0080ff; clip-path: polygon(100% 0, 0 0, 100% 100%);
     }
-    #sidePanel #spSortLabel { font-size: max(13px, calc(44 * var(--gu))); font-weight: 700; color: #1c3550; white-space: nowrap; }
-    #sidePanel #spOrder { width: calc(191 * var(--gu)); color: #3e444a; }
-    #sidePanel #spOrder .sp-ico { width: calc(118 * var(--gu)); height: calc(62 * var(--gu)); }
-    #sidePanel .sp-order-lines { stroke: currentColor; stroke-width: 2.6; fill: none; }
-    #sidePanel .sp-order-arrow { stroke: #456b8b; stroke-width: 2.6; fill: none; transform-origin: 12px 12px; }
+    #sidePanel #spSortLabel { font-size: max(13px, calc(44 * var(--gu))); font-weight: 500; color: #2d3238; white-space: nowrap; }
+    #sidePanel #spOrder { width: calc(172 * var(--gu)); margin-left: calc(13 * var(--gu)); color: #3e444a; }
+    #sidePanel #spOrder .sp-ico { width: calc(69 * var(--gu)); height: calc(52 * var(--gu)); }   /* 圖示實測 (1384,188,41,34) */
+    #sidePanel .sp-order-lines { stroke: #2f3338; stroke-width: 4.4; fill: none; }
+    #sidePanel .sp-order-arrow { stroke: #456b8b; stroke-width: 3.6; fill: #456b8b; transform-origin: 34px 17px; }
     #sidePanel #spOrder.desc .sp-order-arrow { transform: scaleY(-1); }
 
     /* ── 灰色可捲區：(438,249,1046,499) #d3d4d1；捲軸底 #b9b9b7、滑塊 #989898（prefab） ── */
     #sidePanel .sp-gridwrap {
       position: relative; z-index: 1; flex: 1 1 auto; min-height: 0;
-      margin: 0 calc(23 * var(--gu)) 0 calc(20 * var(--gu));
+      margin: 0 calc(18.5 * var(--gu)) 0 calc(21.5 * var(--gu));
       background: #d3d4d1; border-radius: calc(14 * var(--gu));
       display: flex; flex-direction: column; overflow: hidden;
     }
@@ -2351,38 +2308,51 @@
     #sidePanel .sp-card .sp-plate > span.s2 { font-size: max(10px, calc(26 * var(--gu))); letter-spacing: calc(-1 * var(--gu)); }
     #sidePanel .sp-card .sp-plate > span.s3 { font-size: max(10px, calc(22 * var(--gu))); letter-spacing: calc(-1 * var(--gu)); }
 
-    /* ── 底部區 748–946（#f7f7f6）＋右下幾何裝飾；按鈕可見寬 512×176（prefab 520×180 扣透明邊；實測 604–936／984–1316）、
-          中心 (770,843)／(1148,843)、間距 74；
-          斜切 skewX(-10deg)；取消 #d3e8f0、確認 #77ddff＋Common_Btn_Normal_B_S_Pt 圖樣、停用 #d6d6d6 字 #828282（prefab） ── */
+    /* ── 底部區 748–946（#f7f7f6）＋右下幾何裝飾；按鈕本體 512×160（中線實測 603–935／984–1316、y 787–892）、
+          上緣距外框頂 1090、間距 74（「取消」墨框 87×43 ⇒ 字級 68）；
+          斜切 skewX(-12deg)；取消 #d3e8f0、確認 #77ddff＋Common_Btn_Normal_B_S_Pt 圖樣、停用 #d6d6d6 字 #828282（prefab） ── */
     #sidePanel .sp-footer {
-      position: relative; z-index: 1; flex: none; height: calc(324 * var(--gu)); background: none; box-sizing: border-box;
-      display: flex; align-items: flex-start; justify-content: center; gap: calc(74 * var(--gu)); padding: calc(60 * var(--gu)) 0 0;
+      position: relative; z-index: 1; flex: none; height: calc(303 * var(--gu)); background: none; box-sizing: border-box;
+      display: flex; align-items: flex-start; justify-content: center; gap: calc(74 * var(--gu)); padding: calc(58 * var(--gu)) 0 0;
     }
-    #sidePanel .sp-bigbtn, #spFilterPop .sp-bigbtn {
-      position: relative; flex: none; width: calc(512 * var(--gu)); height: calc(176 * var(--gu)); padding: 0; margin: 0; border: 0;
-      border-radius: calc(18 * var(--gu)); transform: skewX(-10deg); overflow: hidden;
-      font-size: max(15px, calc(72 * var(--gu))); font-weight: 900; color: #2d4664; letter-spacing: calc(2 * var(--gu)); cursor: pointer;
+    /* 大按鈕：底與圖樣畫在 ::before（skewX(-10deg) 斜切、描邊、底部硬陰影），文字本身不斜；
+       JS 直接寫 button.textContent 也不會壞掉結構。確認 #77ddff＋Common_Btn_Normal_B_S_Pt（85%）、取消 #d3e8f0（圖樣 34%）、
+       停用 #d6d6d6 字 #828282（prefab Btn_Disable）；danger 借遊戲黃色行動鈕 #f5e94b（領取／使用那一型） */
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn {
+      position: relative; isolation: isolate; flex: none; width: calc(512 * var(--gu)); height: calc(160 * var(--gu));
+      padding: 0; margin: 0; border: 0; border-radius: calc(18 * var(--gu)); background: none; box-shadow: none;
+      overflow: visible; transform: none; filter: none; opacity: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-family: inherit; font-size: max(15px, calc(68 * var(--gu))); font-weight: 900; color: #2d4664;
+      letter-spacing: calc(2 * var(--gu)); cursor: pointer;
     }
-    #sidePanel .sp-bigbtn > .sp-in, #spFilterPop .sp-bigbtn > .sp-in {
-      position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; transform: skewX(10deg);
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn > .sp-in { transform: none; }
+    /* 值日生彈窗的按鈕文字比盒中心高約 3px（實測「取消」墨心 836.5、按鈕本體中心 839.5）；通知框則在中心，不偏 */
+    #sidePanel .sp-bigbtn, #spFilterPop .sp-bigbtn { padding-bottom: calc(8 * var(--gu)); }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn::before {
+      content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-12deg); border-radius: calc(18 * var(--gu));
+      background-color: #77ddff;
+      background-image: linear-gradient(rgba(119, 221, 255, .15), rgba(119, 221, 255, .15)), var(--ba-tex-btnpri);
+      background-size: 100% 100%, 100% 100%; background-position: center;
+      box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #4fb5dd, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(60, 72, 84, .38);
     }
-    #sidePanel .sp-bigbtn::before, #spFilterPop .sp-bigbtn::before {
-      content: ''; position: absolute; inset: 0; background: var(--ba-tex-btnpri) center / 100% 100% no-repeat;
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn.cancel::before {
+      background-color: #d3e8f0;
+      background-image: linear-gradient(rgba(211, 232, 240, .78), rgba(211, 232, 240, .78)), var(--ba-tex-btnpri);
+      box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #b9d0da, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(60, 72, 84, .38);
     }
-    #sidePanel .sp-bigbtn.cancel, #spFilterPop .sp-bigbtn.cancel {
-      background: #d3e8f0; box-shadow: inset 0 0 0 calc(2 * var(--gu)) #4f6a7c, 0 calc(8 * var(--gu)) 0 rgba(70, 82, 92, .5);
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn.danger { color: #5a3a00; }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn.danger::before {
+      background-color: #f5e94b; background-image: none;
+      box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #d9b93a, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(120, 100, 30, .38);
     }
-    #sidePanel .sp-bigbtn.cancel::before, #spFilterPop .sp-bigbtn.cancel::before { opacity: .34; }
-    #sidePanel .sp-bigbtn.ok, #spFilterPop .sp-bigbtn.ok {
-      background: #77ddff; box-shadow: inset 0 0 0 calc(2 * var(--gu)) #3f86b4, 0 calc(8 * var(--gu)) 0 rgba(50, 112, 150, .5);
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn:not(:disabled):hover::before { filter: brightness(1.05); }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn:disabled { color: #828282; cursor: default; }
+    :is(#sidePanel, #spFilterPop, #appConfirmBox, #skipConfirmBox, #exportPanel) .sp-bigbtn:disabled::before {
+      background-color: #d6d6d6;
+      background-image: linear-gradient(rgba(214, 214, 214, .84), rgba(214, 214, 214, .84)), var(--ba-tex-btnpri);
+      box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #bcbcbc, 0 calc(2 * var(--gu)) calc(7 * var(--gu)) rgba(60, 72, 84, .3);
     }
-    #sidePanel .sp-bigbtn.ok::before, #spFilterPop .sp-bigbtn.ok::before { opacity: .85; }
-    #sidePanel .sp-bigbtn:not(:disabled):hover, #spFilterPop .sp-bigbtn:not(:disabled):hover { filter: brightness(1.05); }
-    #sidePanel .sp-bigbtn:disabled, #spFilterPop .sp-bigbtn:disabled {
-      background: #d6d6d6; color: #828282; cursor: default; opacity: 1;
-      box-shadow: inset 0 0 0 calc(2 * var(--gu)) #b9b9b9, 0 calc(8 * var(--gu)) 0 rgba(90, 90, 90, .35);
-    }
-    #sidePanel .sp-bigbtn:disabled::before, #spFilterPop .sp-bigbtn:disabled::before { opacity: .16; }
 
     /* ── 附屬彈窗共同：壓在主彈窗上、再加深一層遮罩 ── */
     #spHelpPop.open, #spFilterPop.open { display: flex; }
@@ -2488,14 +2458,58 @@
     #lobbyArrows .la-btn:hover { opacity: 1; }
 
     /* 窄視窗（長寬比 ≤ 6:5；遊戲沒有這種比例）：照 2960 寬畫布換算會讓彈窗只佔 56% 寬、字小到名字被截斷，
-       改成主彈窗吃滿 94% 寬度（仍受高度上限 1600 單位約束）、說明彈窗 93%；顯示設定本來就是 94% 寬，不變。 */
+       改成主彈窗吃滿 94% 寬度（仍受高度上限 1600 單位約束）、說明彈窗 93%；顯示設定本來就是 94% 寬，不變。
+       換算：0.94×100vw÷1653＝0.0569vw、0.93×100vw÷1900＝0.0489vw。（2026-12-19 更正：d14cbaf 誤寫成 0.00057vw，
+       少乘 100，窄視窗的面板只剩 6.8px 寬。） */
     @media (max-aspect-ratio: 6/5) {
-      #sidePanel .sp-frame { --gu: min(0.0005673vw, 0.0625vh); }
-      #spHelpPop .sp-frame { --gu: min(0.00049vw, 0.0625vh); }
+      #sidePanel .sp-frame { --gu: min(0.0569vw, 0.0625vh); }
+      #spHelpPop .sp-frame { --gu: min(0.0489vw, 0.0625vh); }
+    }
+    /* ════ UI 2.5b：確認框＝遊戲「通知」框（GAME_UI_SPEC §7.1；實測 px (540,184,838,666)＝1292×1027 單位＋底部陰影 23）══════
+       結束確認（是否結束？）、關卡鎖定通知、貼紙簿新貼紙通知都是同一型：標題「通知」（墨框 (915,205,86,42)）＋黃底線 (908,260,100,7)、
+       右上 ✕（墨框 (1310,209,37,37)，中心距右緣 77 單位＝--xr 22＋半顆鈕 55）、本文置中（墨框中心 y=482 ⇒ 距外框頂 460；
+       字高約 40px＝62 單位、深灰 #3c4450）、底部取消／確認外框 364×104（中心 772,734／1148,734）⇒ 扣掉 12° 斜切的外擴 22px ＝ 527×160、間距 55、上緣距外框頂 774。
+       開啟＝遮罩＋面板同步淡入、無縮放（約一幀）；關閉一幀內消失。標題盒中心放 64：Player 字型的墨心落在盒中心下方約 1.5 單位，
+       對到遊戲墨心 65.5；雙鈕外框之間 14px、各再加斜切外擴 11px ⇒ 元素間距 36px＝55 單位。破壞性確認（刪除）的確認鍵借遊戲黃色行動鈕 #f5e94b（.sp-bigbtn.danger）。 */
+    #skipConfirmBox, #appConfirmBox {
+      position: relative; width: calc(1292 * var(--gu)); height: calc(1050 * var(--gu));
+      max-width: calc(100vw - 16px);
+      padding: 0; margin: 0; border: 0; border-image: none; border-radius: 0; background: none; box-shadow: none;
+      color: var(--u20-ink); text-align: left;
+      --xr: calc(22 * var(--gu));
+      animation: spFadeIn .12s ease-out both;
+    }
+    .sp-inner.dlg { --band: calc(133 * var(--gu)); --foot: 0px; --bandbg: #f0f3f4; --bodybg: #f0f0ef; }   /* 實測：帶 (240,243,244)、本體 (240,240,239) */
+    #skipConfirmBox .sp-deco.bottom, #appConfirmBox .sp-deco.bottom { width: calc(709 * var(--gu)); height: calc(370 * var(--gu)); }
+    #skipConfirmBox .sp-title-solo, #appConfirmBox .sp-title-solo { top: calc(64 * var(--gu)); }
+    #skipConfirmBox .sp-title, #appConfirmBox .sp-title {   /* 標題字級 70：遊戲「通知」墨框 86×42，比值日生標題小一號 */
+      font-size: max(18px, calc(70 * var(--gu))); --line: calc(56 * var(--gu)); --line-x: calc(6.5 * var(--gu));
+    }
+    #skipConfirmBox #skipConfirmMsg, #appConfirmBox #appConfirmMsg {
+      position: absolute; left: 6%; right: 6%; top: calc(460 * var(--gu)); transform: translateY(-50%);
+      text-align: center; white-space: pre-line; overflow-wrap: anywhere;
+      font-size: max(14px, calc(62 * var(--gu))); font-weight: 700; line-height: 1.5; color: #3c4450; opacity: 1;
+    }
+    #skipConfirmBtns, #appConfirmBtns {
+      position: absolute; left: 0; right: 0; top: calc(774 * var(--gu));
+      display: flex; justify-content: center; gap: calc(55 * var(--gu)); margin: 0;
+    }
+    #skipConfirmBtns .sp-bigbtn, #appConfirmBtns .sp-bigbtn {
+      width: calc(527 * var(--gu)); height: calc(160 * var(--gu));
+    }
+    /* 鍵盤焦點：遊戲沒有這種狀態，沿用全 app 的淺藍焦點環（.btn:focus-visible 那組的顏色），單位化。
+       大按鈕的形狀畫在 ::before（斜切），焦點環也畫在 ::before 上才會貼著斜切形狀，而不是沒變形的外框矩形。 */
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) button:focus-visible {
+      outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
+    }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-bigbtn:focus-visible { outline: none; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-bigbtn:focus-visible::before {
+      outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
     }
     @media (prefers-reduced-motion: reduce) {
       #sidePanel::before, #sidePanel .sp-frame, #sidePanel #sbList, #sidePanel .sp-searchrow,
-      #spHelpPop .sp-frame, #spHelpPop .sp-helppage, #spFilterPop .sp-frame { animation: none; }
+      #spHelpPop .sp-frame, #spHelpPop .sp-helppage, #spFilterPop .sp-frame,
+      #skipConfirmBox, #appConfirmBox { animation: none; }
     }
 </style>
   <script>
@@ -2582,15 +2596,15 @@
             <span id="spTitle" class="sp-title" data-i18n="picker.title">選擇值日生</span>
             <button id="spHelp" class="sp-help" type="button" data-i18n-title="picker.help" data-i18n-aria-label="picker.help" title="說明" aria-label="說明">?</button>
           </div>
-          <button id="sbClose" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+          <button id="sbClose" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
         </div>
         <div class="sp-toolbar">
           <span id="spCountWrap" class="sp-count" aria-live="polite"></span>
           <div class="sp-tools">
             <button id="spRandom" class="sp-skew" type="button" aria-pressed="false"><span class="sp-in"><span class="sp-random-txt" data-i18n="picker.randomAll">全部隨機</span><span id="spSw" class="sp-sw">OFF</span></span></button>
-            <button id="spSearchBtn" class="sp-skew" type="button" aria-pressed="false" data-i18n-title="picker.search" data-i18n-aria-label="a11y.searchStudents" title="搜尋" aria-label="搜尋"><span class="sp-in"><svg class="sp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.2" cy="10.2" r="6.6"/><path d="M15.2 15.2 21 21"/></svg></span></button>
-            <button id="sbSort" class="sp-skew sp-sortbtn" type="button" data-i18n-title="picker.displayTitle" title="顯示設定"><span class="sp-funnel" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.5 3.5h19l-7.4 8.9v7.3l-4.2 2.4v-9.7z"/></svg></span><span class="sp-in"><span id="spSortLabel">名字</span></span><i class="sp-caret" aria-hidden="true"></i></button>
-            <button id="spOrder" class="sp-skew" type="button" data-i18n-title="picker.orderAsc" data-i18n-aria-label="picker.orderAsc" title="遞增" aria-label="遞增"><span class="sp-in"><svg class="sp-ico" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="sp-order-lines" d="M3.5 6h11M3.5 12h11M3.5 18h11"/><path class="sp-order-arrow" d="M19.6 5v14M16.2 15.6l3.4 3.5 3.4-3.5"/></svg></span></button>
+            <button id="spSearchBtn" class="sp-skew" type="button" aria-pressed="false" data-i18n-title="picker.search" data-i18n-aria-label="a11y.searchStudents" title="搜尋" aria-label="搜尋"><span class="sp-in"><svg class="sp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.2" cy="10.2" r="6.6"/><path d="M14.9 14.9 19.6 19.6"/></svg></span></button>
+            <button id="sbSort" class="sp-skew sp-sortbtn" type="button" data-i18n-title="picker.displayTitle" title="顯示設定"><span class="sp-funnel" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 3.5h20l-7.2 9.2v4.2l-5.6 3.3v-7.5z"/></svg></span><span class="sp-in"><span id="spSortLabel">名字</span></span><i class="sp-caret" aria-hidden="true"></i></button>
+            <button id="spOrder" class="sp-skew" type="button" data-i18n-title="picker.orderAsc" data-i18n-aria-label="picker.orderAsc" title="遞增" aria-label="遞增"><span class="sp-in"><svg class="sp-ico" viewBox="0 0 45 34" fill="none" stroke-linecap="butt" aria-hidden="true"><path class="sp-order-lines" d="M0 2.2h24M0 11.4h24M0 20.6h24"/><path class="sp-order-arrow" d="M34 0v19M25 18.5h18l-9 15.5z"/></svg></span></button>
           </div>
         </div>
         <div class="sp-gridwrap">
@@ -2615,7 +2629,7 @@
       <i class="sp-bg" aria-hidden="true"></i>
       <div class="sp-inner">
         <i class="sp-deco top" aria-hidden="true"></i><i class="sp-deco bottom" aria-hidden="true"></i>
-        <div class="sp-titleband"><span id="spHelpTitle" class="sp-title sp-title-solo" data-i18n="picker.help">說明</span><button id="spHelpClose" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button></div>
+        <div class="sp-titleband"><span id="spHelpTitle" class="sp-title sp-title-solo" data-i18n="picker.help">說明</span><button id="spHelpClose" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button></div>
         <div id="spHelpPages" class="sp-helppages"></div>
         <div id="spHelpDots" class="sp-pagedots" aria-hidden="true"></div>
       </div>
@@ -2629,7 +2643,7 @@
       <i class="sp-bg" aria-hidden="true"></i>
       <div class="sp-inner">
         <i class="sp-deco top" aria-hidden="true"></i><i class="sp-deco bottom" aria-hidden="true"></i>
-        <div class="sp-titleband"><span id="spFilterTitle" class="sp-title sp-title-solo" data-i18n="picker.displayTitle">顯示設定</span><button id="spFilterClose" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button></div>
+        <div class="sp-titleband"><span id="spFilterTitle" class="sp-title sp-title-solo" data-i18n="picker.displayTitle">顯示設定</span><button id="spFilterClose" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button></div>
         <div class="sp-filterbody">
           <div class="sp-ftabs" role="tablist">
             <button id="spTabFilter" class="sp-ftab" type="button" role="tab" data-i18n="picker.filterTab">篩選</button>
@@ -2689,13 +2703,22 @@
 
   <!-- skip confirmation popup — mirrors the game's UIPopup_System flow
        (UILobby.OnClickMemoryLobbySkip shows a confirm before MemoryLobbySkip) -->
+  <!-- UI 2.5b：確認框＝遊戲「通知」框 (540,184,838,666)：標題「通知」＋黃點線＋右上 ✕、本文置中、底部取消／確認 -->
   <div id="skipConfirm">
     <div id="skipConfirmBox">
-      <div id="skipConfirmTitle" data-i18n="skip.title">紀念大廳的開始動畫</div>
-      <div id="skipConfirmMsg" data-i18n="skip.confirm">是否跳過？</div>
-      <div id="skipConfirmBtns">
-        <button id="skipNo" class="sbtn" data-i18n="skip.cancel">取消</button>
-        <button id="skipYes" class="sbtn primary" data-i18n="skip.ok">確定</button>
+      <i class="sp-bg" aria-hidden="true"></i>
+      <div class="sp-inner dlg">
+        <i class="sp-deco top" aria-hidden="true"></i>
+        <i class="sp-deco bottom" aria-hidden="true"></i>
+        <div class="sp-titleband">
+          <span id="skipConfirmTitle" class="sp-title sp-title-solo" data-i18n="dlg.notify">通知</span>
+          <button id="skipX" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+        </div>
+        <div id="skipConfirmMsg" data-i18n="skip.confirm">是否跳過開場動畫？</div>
+        <div id="skipConfirmBtns" class="dlg-btns">
+          <button id="skipNo" class="sp-bigbtn cancel" type="button" data-i18n="dlg.cancel">取消</button>
+          <button id="skipYes" class="sp-bigbtn ok" type="button" data-i18n="dlg.ok">確認</button>
+        </div>
       </div>
     </div>
   </div>
@@ -2704,11 +2727,19 @@
        語言，與 app 選的語言常常不一致，且會凍結動畫） -->
   <div id="appConfirm" role="dialog" aria-modal="true" aria-hidden="true">
     <div id="appConfirmBox">
-      <div id="appConfirmTitle"></div>
-      <div id="appConfirmMsg"></div>
-      <div id="appConfirmBtns">
-        <button id="appConfirmNo" class="sbtn"></button>
-        <button id="appConfirmYes" class="sbtn primary"></button>
+      <i class="sp-bg" aria-hidden="true"></i>
+      <div class="sp-inner dlg">
+        <i class="sp-deco top" aria-hidden="true"></i>
+        <i class="sp-deco bottom" aria-hidden="true"></i>
+        <div class="sp-titleband">
+          <span id="appConfirmTitle" class="sp-title sp-title-solo"></span>
+          <button id="appConfirmX" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+        </div>
+        <div id="appConfirmMsg"></div>
+        <div id="appConfirmBtns" class="dlg-btns">
+          <button id="appConfirmNo" class="sp-bigbtn cancel" type="button"></button>
+          <button id="appConfirmYes" class="sp-bigbtn ok" type="button"></button>
+        </div>
       </div>
     </div>
   </div>
