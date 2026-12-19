@@ -629,3 +629,21 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   `#appConfirmNo` 隱藏、確認鈕「確認」、點確認關閉）。`ba_debug.ui = { toast, err }` 是為探針加的 debug 入口。
 - 驗證：1920×1040 與 720×900 全 PASS（含像素層 69/69）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
   （一次 1920 執行因 Electron GPU 程序異常 `就緒=false` 導致全盤位移，重跑即恢復正常——非程式缺陷。）
+
+## UI 2.5l（2026-12-19 晚）：音樂（音量）彈窗＝遊戲「選項→音量」分頁（P11）
+
+- **原型**：遊戲「選項」視窗的「音量」分頁（S07 025 實測：四條滑桿列 156u、每列左藍條標籤、右端「靜音」方形核選框、
+  右下「基本值」鈕 (1333,742,260,78) `#8ce3fd`）；外框沿用選項視窗 2090×1088u（標題「音訊」、✕ 79.5／61），
+  **無底部鈕**（遊戲選項視窗靠 ✕ 關）。
+- **版面**：4 張白卡（主音量／BGM／音效／語音）＋`.exp-slider` 滑桿（軌 12u `#ccd3d6`＋兩端圓 49u＋藍拇指 40u，沿用 2.5c 樣式，
+  選擇器已加 `#volPanel`）＋數值 44u；BGM 列多一顆「靜音」方形核選框（100u、`icon_check`）；基本值鈕 400×120u `#8ce3fd`。
+- **接線**：`AUDIO_VOL = {master,bgm,sfx,voice}`（0..1，`localStorage ba_vol`）；`volGain(kind)=master×kind` 乘進：
+  BGM（`bgmActiveGain()` 的 snapshot 增益後）、SFX（`playSfxClip` 的 vol、`playUiSfx` 的 UI_SFX_GAIN）、語音（新增共用
+  `_voiceGainNode` → `lipAnalyser`）；滑桿 input 即時套用＋持久化；**靜音核選 ↔ `bgmOn`**（`toggleBgm` 不變）；
+  「基本值」還原 `{1,1,1,1}` 並取消靜音。`#btnCtlBgm` 改開彈窗（不再直接靜音）；`.on/.off` 仍由 `syncVolUI()` 反映 `bgmOn`。
+- **如實記錄**：① 遊戲四條滑桿各自有獨立的「靜音」框（4 顆），Player 只有一個 `bgmOn` 開關 → 只在 BGM 列放一顆靜音框
+  （其他三列沒有獨立靜音）；② 遊戲滑桿兩端有喇叭圖示，Player 沒有（沿用匯出面板的端圓＋拇指）；③ 基本值預設值＝1.0（無遊戲資料，非量測）。
+- **探針**：`ui20_probe_main.js` 新增 `ui25l-vol`（點 `btnCtlBgm` 開窗且不切 `off`；外框 2090×1088、標題「音訊」70／130、
+  ✕ 79.5／61；4 滑桿 100；拉 BGM→40 → 標籤 40＋`ba_vol.bgm=0.4`；靜音核選↔`btnCtlBgm.off`；基本值還原 100 與 `ba_vol.bgm=1`；
+  ✕／Esc 關）＋拍 `09_vol`。
+- 驗證：1920×1040 與 720×900 全 PASS（含像素層 69/69）、console 零錯誤、Electron 歸零；gcl 99/99（重錨後）；lint OK；vite build OK。

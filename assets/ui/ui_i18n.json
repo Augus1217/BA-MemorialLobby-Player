@@ -275,7 +275,13 @@
     "exp.voiceCard": "語音",
     "info.title": "學生介紹",
     "hud.hide": "隱藏介面",
-    "hud.restore": "顯示介面"
+    "hud.restore": "顯示介面",
+    "vol.master": "主音量",
+    "vol.bgm": "BGM",
+    "vol.sfx": "音效",
+    "vol.voice": "語音",
+    "vol.mute": "靜音",
+    "vol.reset": "基本值"
   },
   "zh-CN": {
     "boot.checking": "检查更新中……",
@@ -553,7 +559,13 @@
     "exp.voiceCard": "语音",
     "info.title": "学生介绍",
     "hud.hide": "隐藏界面",
-    "hud.restore": "显示界面"
+    "hud.restore": "显示界面",
+    "vol.master": "主音量",
+    "vol.bgm": "BGM",
+    "vol.sfx": "音效",
+    "vol.voice": "语音",
+    "vol.mute": "静音",
+    "vol.reset": "默认值"
   },
   "ja": {
     "boot.checking": "確認中です……",
@@ -831,7 +843,13 @@
     "exp.voiceCard": "ボイス",
     "info.title": "生徒紹介",
     "hud.hide": "インターフェースを隠す",
-    "hud.restore": "インターフェースを表示"
+    "hud.restore": "インターフェースを表示",
+    "vol.master": "マスター音量",
+    "vol.bgm": "BGM",
+    "vol.sfx": "効果音",
+    "vol.voice": "ボイス",
+    "vol.mute": "ミュート",
+    "vol.reset": "基本値"
   },
   "en": {
     "boot.checking": "Checking for updates...",
@@ -1109,7 +1127,13 @@
     "exp.voiceCard": "Voice",
     "info.title": "Student profile",
     "hud.hide": "Hide HUD",
-    "hud.restore": "Show HUD"
+    "hud.restore": "Show HUD",
+    "vol.master": "Master",
+    "vol.bgm": "BGM",
+    "vol.sfx": "Sound effects",
+    "vol.voice": "Voice",
+    "vol.mute": "Mute",
+    "vol.reset": "Defaults"
   },
   "ko": {
     "boot.checking": "업데이트 확인 중...",
@@ -1387,6 +1411,12 @@
     "exp.voiceCard": "보이스",
     "info.title": "학생 소개",
     "hud.hide": "인터페이스 숨기기",
-    "hud.restore": "인터페이스 표시"
+    "hud.restore": "인터페이스 표시",
+    "vol.master": "마스터 볼륨",
+    "vol.bgm": "BGM",
+    "vol.sfx": "효과음",
+    "vol.voice": "보이스",
+    "vol.mute": "음소거",
+    "vol.reset": "기본값"
   }
 }

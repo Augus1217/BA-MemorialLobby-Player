@@ -827,6 +827,61 @@ app.whenReady().then(async () => {
     && p12.errOpen && p12.errMsg === '測試錯誤' && p12.errNoHidden && p12.errYes === '確認' && p12.errClosed;
   console.log('[ui20] ui25k-p12=' + JSON.stringify(p12) + ' → ' + (p12Ok ? 'PASS' : 'FAIL'));
 
+  // UI 2.5l（P11）：音量彈窗＝遊戲「選項→音量」分頁（4 滑桿＋靜音核選＋基本值；點底列不再直接靜音）
+  const vol = await js(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const narrow = innerWidth / innerHeight <= 1.2 + 1e-6;
+    const u = narrow ? Math.min(innerWidth * 0.94 / 2090, innerHeight / 1600) : Math.min(innerWidth / 2960, innerHeight / 1600);
+    const q = (s) => document.querySelector(s);
+    const r = (s) => { const el = q(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const out = {};
+    try { localStorage.removeItem('ba_vol'); } catch {}
+    document.getElementById('btnCtlBgm')?.click(); await sleep(400);
+    const vp = document.getElementById('volPanel');
+    out.open = vp?.classList.contains('open');
+    out.bgmBtnOff0 = document.getElementById('btnCtlBgm')?.classList.contains('off');
+    const frame = r('#volPanel .sp-frame'), tb = r('#volPanel .sp-titleband'), ti = r('#volPanel .sp-title'), xb = r('#volCloseX');
+    out.w = frame ? frame.w / u : 0; out.h = frame ? frame.h / u : 0;
+    out.title = q('#volPanel .sp-title')?.textContent?.trim();
+    out.titleFs = q('#volPanel .sp-title') ? parseFloat(getComputedStyle(q('#volPanel .sp-title')).fontSize) / u : 0;
+    out.bandH = tb ? tb.h / u : 0;
+    out.xR = (xb && frame) ? (frame.x + frame.w - xb.x - xb.w / 2) / u : 0;
+    out.xY = (xb && frame) ? (xb.y + xb.h / 2 - frame.y) / u : 0;
+    out.sliders = [...document.querySelectorAll('#volPanel input[type=range]')].map((el) => el.value);
+    out.muteChecked0 = document.getElementById('volMute')?.checked;
+    const bgmS = document.getElementById('volBgm');
+    bgmS.value = '40'; bgmS.dispatchEvent(new Event('input', { bubbles: true })); await sleep(80);
+    out.bgmLabel = document.getElementById('volBgmV')?.textContent;
+    out.saved = JSON.parse(localStorage.getItem('ba_vol') || 'null');
+    const mute = document.getElementById('volMute');
+    mute.checked = true; mute.dispatchEvent(new Event('change', { bubbles: true })); await sleep(80);
+    out.muteOnBtnOff = document.getElementById('btnCtlBgm')?.classList.contains('off');
+    mute.checked = false; mute.dispatchEvent(new Event('change', { bubbles: true })); await sleep(80);
+    out.muteOffBtnOff = document.getElementById('btnCtlBgm')?.classList.contains('off');
+    document.getElementById('volReset')?.click(); await sleep(80);
+    out.afterReset = [...document.querySelectorAll('#volPanel input[type=range]')].map((el) => el.value);
+    out.savedAfterReset = JSON.parse(localStorage.getItem('ba_vol') || 'null');
+    document.getElementById('volCloseX')?.click(); await sleep(250); out.xClose = !vp.classList.contains('open');
+    document.getElementById('btnCtlBgm')?.click(); await sleep(300);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(250); out.escClose = !vp.classList.contains('open');
+    return out;
+  })()`);
+  const nearV = (a, b, tol) => Math.abs(a - b) <= tol;
+  const volOk = vol.open && vol.bgmBtnOff0 === false && nearV(vol.w, 2090, 2) && nearV(vol.h, 1088, 2)
+    && vol.title === '音訊' && nearV(vol.titleFs, 70, 1) && nearV(vol.bandH, 130, 1) && nearV(vol.xR, 79.5, 2) && nearV(vol.xY, 61, 1)
+    && JSON.stringify(vol.sliders) === JSON.stringify(['100', '100', '100', '100']) && vol.muteChecked0 === false
+    && vol.bgmLabel === '40' && vol.saved && nearV(vol.saved.bgm, 0.4, 0.01)
+    && vol.muteOnBtnOff === true && vol.muteOffBtnOff === false
+    && JSON.stringify(vol.afterReset) === JSON.stringify(['100', '100', '100', '100'])
+    && vol.savedAfterReset && nearV(vol.savedAfterReset.bgm, 1, 0.001)
+    && vol.xClose && vol.escClose;
+  console.log('[ui20] ui25l-vol=' + JSON.stringify(vol) + ' → ' + (volOk ? 'PASS' : 'FAIL'));
+  await js(`document.getElementById('btnCtlBgm')?.click()`);
+  await sleep(400);
+  await shot('09_vol');
+  await js(`document.getElementById('volCloseX')?.click()`);
+  await sleep(200);
+
   // UI 2.5i（P14）：按壓回饋——所有 :active 規則的 transform 必須是 none（遊戲按壓本體不變，放開才生效）
   const p14 = await js(`(() => {
     const bad = [];
@@ -926,5 +981,5 @@ app.whenReady().then(async () => {
       if (r.stderr) console.log(r.stderr.trim()); }
   } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && volOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

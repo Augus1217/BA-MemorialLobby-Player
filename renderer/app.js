@@ -2264,7 +2264,7 @@ function playVoice(voiceId) {
   if (ctx) {
     try {
       const src = ctx.createMediaElementSource(audio);
-      src.connect(lipAnalyser);
+      src.connect(voiceGainNode(ctx));   // UI 2.5l（P11）：語音滑桿（GainNode → lipAnalyser）
     } catch (e) {
       console.warn('[lobby] media element source 失敗', e);
     }
@@ -2452,7 +2452,7 @@ function playSfxClip(name, o = {}) {
     if (o.loop) src.loop = true;
     src.playbackRate.value = (o.pitch && o.pitch > 0) ? o.pitch : 1;
     const gain = ctx.createGain();
-    const vol = o.volume != null ? o.volume : 1;
+    const vol = (o.volume != null ? o.volume : 1) * volGain('sfx');   // UI 2.5l（P11）：音效滑桿
     const when = ctx.currentTime + Math.max(0, o.delay || 0);
     const clipIn = Math.max(0, o.clipIn || 0);
     // GCL v3 row14/16/20：PlayableTrack clip 的 blend-in/out 與整軌 muted。
@@ -2626,11 +2626,30 @@ function bgmSnapshotGain(which) {
   if (!snaps || typeof snaps[which] !== 'number') return null;
   return bgmDbToGain(snaps[which]);
 }
+// UI 2.5l（P11）：音量彈窗的 4 條滑桿（0..1，localStorage ba_vol）——乘進各音源增益
+const AUDIO_VOL_DEF = { master: 1, bgm: 1, sfx: 1, voice: 1 };
+let AUDIO_VOL = { ...AUDIO_VOL_DEF };
+try {
+  const raw = JSON.parse(localStorage.getItem('ba_vol') || 'null');
+  if (raw && typeof raw === 'object') for (const k of Object.keys(AUDIO_VOL_DEF)) if (typeof raw[k] === 'number' && isFinite(raw[k])) AUDIO_VOL[k] = Math.min(1, Math.max(0, raw[k]));
+} catch {}
+function saveAudioVol() { try { localStorage.setItem('ba_vol', JSON.stringify(AUDIO_VOL)); } catch {} }
+function volGain(kind) { return (AUDIO_VOL.master ?? 1) * (AUDIO_VOL[kind] ?? 1); }
+let _voiceGainNode = null;
+function voiceGainNode(ctx) {
+  if (!_voiceGainNode) { _voiceGainNode = ctx.createGain(); _voiceGainNode.connect(lipAnalyser); }
+  _voiceGainNode.gain.value = volGain('voice');
+  return _voiceGainNode;
+}
+function applyAudioVolumes() {
+  try { if (bgmAudio) bgmApplyGain(bgmAudio, false); } catch {}
+  try { if (_voiceGainNode) _voiceGainNode.gain.value = volGain('voice'); } catch {}
+}
 // 目前的 Snapshot：intro 虛擬時鐘還在跑（進場白霧期）用 LobbySpine，否則 DefaultMix。
 function bgmActiveGain() {
   const intro = (introVirtual && introVirtualTime < introWindowEnd);
   const g = bgmSnapshotGain(intro ? 'LobbySpine' : 'DefaultMix');
-  return g != null ? g : BGM_BASE_VOLUME;
+  return (g != null ? g : BGM_BASE_VOLUME) * volGain('bgm');
 }
 // MediaElementSource + GainNode：一個 <audio> 只能 createMediaElementSource 一次，
 // 故把 node 挂在 audio element 上（_bgmGain）。headless/無 AudioContext 時退回 audio.volume。
@@ -2696,6 +2715,30 @@ function retryBgmIfSilent() {
   if (bgmAudio && !bgmAudio.paused && bgmAudio.readyState > 2) return;   // 正常播放中
   const file = bgmFilename || (currentLobby && bgmForLobby(currentLobby));
   if (file && bgmOn) setBgm(file);
+}
+
+// ---- UI 2.5l（P11）：音量彈窗（遊戲「選項→音量」分頁）----
+function syncVolUI() {
+  const v = (id, val) => { const el = document.getElementById(id); if (el) el.value = String(Math.round(val * 100)); };
+  const l = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(Math.round(val * 100)); };
+  v('volMaster', AUDIO_VOL.master); v('volBgm', AUDIO_VOL.bgm); v('volSfx', AUDIO_VOL.sfx); v('volVoice', AUDIO_VOL.voice);
+  l('volMasterV', AUDIO_VOL.master); l('volBgmV', AUDIO_VOL.bgm); l('volSfxV', AUDIO_VOL.sfx); l('volVoiceV', AUDIO_VOL.voice);
+  const mute = document.getElementById('volMute'); if (mute) mute.checked = !bgmOn;
+  btnCtlBgm?.classList.toggle('off', !bgmOn);
+}
+function toggleVolPanel(force) {
+  const vp = document.getElementById('volPanel');
+  if (!vp) return;
+  const on = typeof force === 'boolean' ? force : !vp.classList.contains('open');
+  if (on) {
+    syncVolUI();
+    try { exportPanel.classList.remove('open'); } catch {}
+    try { toggleSettingsPanel(false); } catch {}
+  }
+  vp.classList.toggle('open', on);
+  if (!on) {
+    try { const ae = document.activeElement; if (ae && ae !== document.body && vp.contains(ae)) ae.blur(); } catch {}
+  }
 }
 
 function toggleBgm() {
@@ -11474,7 +11517,27 @@ async function init() {
     // 心跳：watchdog 偵測 renderer 掛死 → 自動 reload
     setInterval(() => { try { window.ba?.wallpaperBeat?.(); } catch {} }, 2000);
   }
-  btnCtlBgm.addEventListener('click', toggleBgm);
+  btnCtlBgm.addEventListener('click', () => toggleVolPanel());   // UI 2.5l（P11）：點底列開音量彈窗（不再直接靜音）
+  // UI 2.5l（P11）：音量彈窗 wiring——4 條滑桿即時套用＋持久化、靜音核選同步 bgmOn、基本值還原預設
+  for (const [id, key] of [['volMaster', 'master'], ['volBgm', 'bgm'], ['volSfx', 'sfx'], ['volVoice', 'voice']]) {
+    document.getElementById(id)?.addEventListener('input', (e) => {
+      AUDIO_VOL[key] = Math.min(1, Math.max(0, Number(e.target.value) / 100));
+      saveAudioVol(); syncVolUI(); applyAudioVolumes();
+    });
+  }
+  document.getElementById('volMute')?.addEventListener('change', (e) => {
+    const wantOn = !e.target.checked;
+    if (wantOn !== bgmOn) toggleBgm();
+    syncVolUI();
+  });
+  document.getElementById('volReset')?.addEventListener('click', () => {
+    AUDIO_VOL = { ...AUDIO_VOL_DEF };
+    saveAudioVol(); applyAudioVolumes();
+    if (!bgmOn) toggleBgm();
+    syncVolUI();
+  });
+  document.getElementById('volCloseX')?.addEventListener('click', () => toggleVolPanel(false));
+  document.getElementById('volPanel')?.addEventListener('click', (e) => { if (e.target === document.getElementById('volPanel')) toggleVolPanel(false); });
   // Skip button mirrors the game: UILobby.OnClickMemoryLobbySkip opens a
   // UIPopup_System confirm first; MemoryLobbySkip() runs only on OK.
   const skipConfirmEl = document.getElementById('skipConfirm');
@@ -11807,6 +11870,7 @@ async function onSpaceVerify() {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && settingsPanel.classList.contains('open')) toggleSettingsPanel(false);
     if (e.key === 'Escape' && document.getElementById('rankPanel')?.classList.contains('open')) toggleRankPanel(false);
+    if (e.key === 'Escape' && document.getElementById('volPanel')?.classList.contains('open')) toggleVolPanel(false);
   });
 
   // ---- video export UI ----
@@ -16931,7 +16995,7 @@ init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__p
 // ═══════════════════════════════════════════════════════════════════════════
 var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back' };
 var UI_SFX_GAIN = Math.pow(10, -2 / 20);   // 遊戲 DefaultMix：Fx UI 0 dB 疊 Fx Bus -2 dB
-var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, rotateX: 1, rotateOk: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
+var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, rotateX: 1, rotateOk: 1, volCloseX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
 var UI_SFX_SILENT_IDS = { btnSkip: 1 };     // 遊戲 SkipButton：SoundUniqueId=""、PlaySound=0
 var uiSfxBuf = new Map();
 function uiSfxEnabled() { try { return localStorage.getItem('ba_uisound') !== '0'; } catch { return true; } }
@@ -16957,7 +17021,7 @@ function playUiSfx(kind) {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const g = ctx.createGain();
-    g.gain.value = UI_SFX_GAIN;
+    g.gain.value = UI_SFX_GAIN * volGain('sfx');   // UI 2.5l（P11）：音效滑桿
     src.connect(g).connect(ctx.destination);
     try { src.start(); } catch {}
   }).catch(() => {});
