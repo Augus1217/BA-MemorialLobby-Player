@@ -5,7 +5,7 @@
 # 期望值全部來自遊戲實玩截圖的實測（GAME_UI_SPEC.md §4、§7.1，1920×1040），寫死在這裡當常數，
 # 所以這支不需要任何遊戲素材即可重跑。
 #
-# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png>
+# 用法：python3 -I tests/ui25_pixel_check.py --picker <05_sidebar.png> --notify <07b_notify.png> --export <04_export.png>
 #       （只在 1920×1040 成立；其他尺寸印 SKIP、exit 0）
 # exit：0 全過／1 有 FAIL／3 少 Pillow 或讀不到檔
 # 只讀截圖像素，不寫檔、不上傳。
@@ -47,6 +47,20 @@ NOTIFY = [   # 通知框；遊戲截圖 S07 032_024_exit_confirm_png.png。外�
 ]
 
 
+EXPORT = [   # 匯出面板（UI 2.5c）；期望值＝遊戲「選項」視窗 S07 024/025 的實測換算（1920×1040，1 單位＝0.64865px）
+    ('band_rgb', 'rgb', (1200, 60), (240, 243, 244), 3),      # 標題帶 #f0f3f4（選項視窗實測）
+    ('body_rgb', 'rgb', (960, 845), (240, 240, 239), 3),      # 本體 #f0f0ef
+    ('card_rgb', 'rgb', (1500, 220), (255, 255, 255), 3),     # 白卡
+    ('gap_rgb', 'rgb', (900, 272), (238, 238, 237), 4),       # 卡間 #eeeeed（實測 237,237,236）
+    ('shadow_dark', 'max_chan', (960, 985), 90, None),        # 底部陰影帶
+    ('title_ink', 'bbox', (820, 50, 1100, 125), (874, 85.5, 174, 43), 6),   # 標題墨框（4 字；遊戲 2 字 88×42、墨心距頂 64.8u＝42px ⇒ 85.5）
+    ('yellow_line', 'bbox_top', (800, 110, 1120, 145), (867, 120, 186, 6), (6, 4, 8, 3)),
+    ('close_ink', 'bbox', (1540, 50, 1630, 120), (1566, 82.5, 39, 39), 4),  # ✕（遊戲 (1568,180,39,39)）
+    ('deco_br', 'blue_min', (1600, 900), 10, None),           # 右下幾何裝飾
+    ('deco_plain', 'blue_max', (500, 845), 6, None),          # 兩鈕之間不該有裝飾
+]
+
+
 def main():
     try:
         from PIL import Image
@@ -58,7 +72,7 @@ def main():
     def opt(name):
         i = args.index(name) if name in args else -1
         return args[i + 1] if i >= 0 and i + 1 < len(args) else None
-    jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify')]
+    jobs = [(opt('--picker'), PICKER, 'picker'), (opt('--notify'), NOTIFY, 'notify'), (opt('--export'), EXPORT, 'export')]
     jobs = [j for j in jobs if j[0]]
     if not jobs:
         print('[ui25px] SKIP：沒有給截圖')

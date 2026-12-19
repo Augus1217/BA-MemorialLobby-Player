@@ -203,12 +203,91 @@ app.whenReady().then(async () => {
   const closed = await js(`getComputedStyle(document.getElementById('settingsPanel')).display`);
   console.log('[ui20] #setCloseX 關閉=' + (closed === 'none' ? 'PASS' : 'FAIL(' + closed + ')'));
 
-  // 3) 匯出面板
+  // 3) 匯出面板（UI 2.5c：遊戲「選項」視窗文法＋顯示設定底部雙鈕；S07 006/024/025 實測）
   await js(`document.getElementById('btnCtlExport')?.click()`);
   await sleep(800);
   await shot('04_export');
-  await js(`document.getElementById('expCancel')?.click()`);
-  await sleep(400);
+  // 幾何（單位＝min(內寬/2960, 內高/1600)；窄視窗改 94% 寬 → min(內寬×0.94/2090, 內高/1600)）
+  const exp = await js(`(() => {
+    const narrow = innerWidth / innerHeight <= 1.2 + 1e-6;
+    const u = narrow ? Math.min(innerWidth * 0.94 / 2090, innerHeight / 1600) : Math.min(innerWidth / 2960, innerHeight / 1600);
+    const q = (s) => document.querySelector(s);
+    const r = (s) => { const el = q(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const frame = r('#exportPanel .sp-frame');
+    const cards = [...document.querySelectorAll('#exportPanel .exp-card')].filter((el) => el.offsetParent !== null);
+    const cr = cards.map((el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height }; });
+    const btns = [...document.querySelectorAll('#exportPanel #expBtns .sp-bigbtn')].map((el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
+    const ti = r('#exportPanel .sp-title'), xb = r('#expX'), tb = r('#exportPanel .sp-titleband');
+    const radio = r('#exportPanel #expClip button.on .exp-radio'), ck = r('#expVoice');
+    const fs = (s) => { const el = q(s); return el ? parseFloat(getComputedStyle(el).fontSize) / u : 0; };
+    return {
+      open: document.getElementById('exportPanel')?.classList.contains('open'),
+      w: frame ? frame.w / u : 0, h: frame ? frame.h / u : 0,
+      centeredX: frame ? Math.abs(frame.x + frame.w / 2 - innerWidth / 2) < 1.5 : false,
+      centeredY: frame ? Math.abs(frame.y + frame.h / 2 - innerHeight / 2) < 1.5 : false,
+      title: q('#exportPanel .sp-title')?.textContent?.trim(), titleFs: fs('#exportPanel .sp-title'),
+      titleY: (ti && frame) ? (ti.y + ti.h / 2 - frame.y) / u : 0,
+      bandH: tb ? tb.h / u : 0,
+      xR: (xb && frame) ? (frame.x + frame.w - xb.x - xb.w / 2) / u : 0, xY: (xb && frame) ? (xb.y + xb.h / 2 - frame.y) / u : 0,
+      char: document.getElementById('expChar')?.textContent || '',
+      cards: cards.length, cardH: cr.length ? cr[0].h / u : 0,
+      gap: cr.length > 1 ? (cr[1].top - cr[0].bottom) / u : 0,
+      headFs: fs('#exportPanel .exp-head'),
+      btns: btns.length, btnW: btns.length ? btns[0].w / u : 0, btnH: btns.length ? btns[0].h / u : 0,
+      btnGap: btns.length === 2 ? (btns[1].x - btns[0].x - btns[0].w) / u : 0,
+      btnTop: (btns.length && frame) ? (btns[0].y - frame.y) / u : 0,
+      cancelTxt: document.getElementById('expCancel')?.textContent?.trim(), startTxt: document.getElementById('expStart')?.textContent?.trim(),
+      radioW: radio ? radio.w / u : 0, ckW: ck ? ck.w / u : 0, ckChecked: !!document.getElementById('expVoice')?.checked,
+      bg: !!q('#exportPanel .sp-bg'), deco: !!q('#exportPanel .sp-deco.top') && !!q('#exportPanel .sp-deco.bottom'),
+      bgmInSettings: !!q('#settingsPanel #expBgm') && !q('#exportPanel #expBgm'),
+      slider: !!q('#exportPanel .exp-slider input[type=range]'),
+    };
+  })()`);
+  const nearE = (a, b, tol) => Math.abs(a - b) <= tol;
+  const expOk = exp.open && nearE(exp.w, 2090, 2) && nearE(exp.h, 1470, 2) && exp.centeredX && exp.centeredY
+    && exp.title === '匯出動畫' && nearE(exp.titleFs, 70, 1) && nearE(exp.titleY, 63, 1) && nearE(exp.bandH, 130, 1)
+    && nearE(exp.xR, 79.5, 2) && nearE(exp.xY, 61, 1) && !!exp.char
+    && exp.cards === 6 && nearE(exp.cardH, 156, 2) && nearE(exp.gap, 12, 2) && nearE(exp.headFs, 46, 1)
+    && exp.btns === 2 && nearE(exp.btnW, 527, 2) && nearE(exp.btnH, 160, 2) && nearE(exp.btnGap, 55, 2) && nearE(exp.btnTop, 1255, 3)
+    && exp.cancelTxt === '取消' && exp.startTxt === '開始匯出'
+    && nearE(exp.radioW, 60, 2) && nearE(exp.ckW, 100, 3) && exp.ckChecked
+    && exp.bg && exp.deco && exp.bgmInSettings && exp.slider;
+  console.log('[ui20] ui25c-export=' + JSON.stringify(exp) + ' → ' + (expOk ? 'PASS' : 'FAIL'));
+  // 互動：✕ 關、點遮罩關、Esc 關、取消關（都不啟動匯出）；Talk clip 卡只在 Talk 出現且內容可捲
+  const expIx = await js(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const open = () => document.getElementById('exportPanel')?.classList.contains('open');
+    const exporting = () => window.ba_debug?.dbgExport?.().exporting === true;
+    const clickOpen = () => { document.getElementById('btnCtlExport')?.click(); };
+    const out = {};
+    document.getElementById('expX')?.click(); await sleep(250); out.xClose = !open() && !exporting();
+    clickOpen(); await sleep(350); out.reopen1 = open();
+    document.getElementById('exportPanel').click(); await sleep(250); out.backdropClose = !open() && !exporting();
+    clickOpen(); await sleep(350);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(250); out.escClose = !open() && !exporting();
+    clickOpen(); await sleep(350);
+    document.querySelector('#expClip button[data-k="talk"]')?.click(); await sleep(250);
+    const row = document.getElementById('expTalkRow');
+    out.talkShown = !!row && getComputedStyle(row).display !== 'none';
+    const body = document.querySelector('#exportPanel .exp-body');
+    out.scrollable = !!body && body.scrollHeight > body.clientHeight + 2;
+    return out;
+  })()`);
+  await shot('04b_export_talk');   // Talk clip 卡出現（內容可捲）
+  const expIx2 = await js(`(async () => {
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const out = {};
+    const row = document.getElementById('expTalkRow');
+    document.querySelector('#expClip button[data-k="idle"]')?.click(); await sleep(200);
+    out.talkHidden = !!row && getComputedStyle(row).display === 'none';
+    document.getElementById('expCancel')?.click(); await sleep(250);
+    out.cancelClose = !document.getElementById('exportPanel')?.classList.contains('open') && window.ba_debug?.dbgExport?.().exporting !== true;
+    return out;
+  })()`);
+  Object.assign(expIx, expIx2);
+  const expIxOk = expIx.xClose && expIx.reopen1 && expIx.backdropClose && expIx.escClose && expIx.talkShown && expIx.scrollable && expIx.talkHidden && expIx.cancelClose;
+  console.log('[ui20] ui25c-export-ix=' + JSON.stringify(expIx) + ' → ' + (expIxOk ? 'PASS' : 'FAIL'));
+  await sleep(200);
 
   // 4) 選擇值日生彈窗（UI 2.5：學遊戲 UICharacterSelectPopup；原學生側欄）
   await js(`(() => { try { localStorage.removeItem('ba_duty'); localStorage.setItem('ba_dutyRandom', '0'); localStorage.removeItem('ba_sbDir'); } catch {} })()`);
@@ -448,7 +527,8 @@ app.whenReady().then(async () => {
   let pixelOk = true, pixelRan = false;
   if (W === 1920 && H === 1040) {
     const r = spawnSync('python3', ['-I', path.join(__dirname, 'ui25_pixel_check.py'),
-      '--picker', path.join(OUT, '05_sidebar' + OUT_TAG + '.png'), '--notify', path.join(OUT, '07b_notify' + OUT_TAG + '.png')], { encoding: 'utf8' });
+      '--picker', path.join(OUT, '05_sidebar' + OUT_TAG + '.png'), '--notify', path.join(OUT, '07b_notify' + OUT_TAG + '.png'),
+      '--export', path.join(OUT, '04_export' + OUT_TAG + '.png')], { encoding: 'utf8' });
     const outLines = (r.stdout || '').trim().split('\n').filter(Boolean);
     outLines.forEach((l) => console.log(l));
     if (r.status === 3 || r.error) console.log('[ui20] ui25-pixel=SKIP（' + ((r.error && r.error.message) || outLines.slice(-1)[0]) + '）');
@@ -479,7 +559,7 @@ app.whenReady().then(async () => {
       setTab: parseFloat(cs('#settingsPanel .set-tabs button', 'fontSize')) || 0,
       setHead: parseFloat(cs('#settingsPanel .set-head', 'fontSize')) || 0,
       infoLine: parseFloat(cs('#infoLines .line', 'fontSize')) || 0,
-      expLbl: parseFloat(cs('#exportPanel .panel-row .lbl', 'fontSize')) || 0,
+      expLbl: parseFloat(cs('#exportPanel .exp-head', 'fontSize')) || 0,
       dlgTitle: parseFloat(cs('#appConfirmTitle', 'fontSize')) || 0,
       selBg: (cs('#setSpaceSort', 'backgroundImage') || '').slice(0, 48),
     };
@@ -488,7 +568,7 @@ app.whenReady().then(async () => {
   const polishOk = polish.svgs && polish.noGlyph && polish.titleHidden
     && polish.navFont >= (desk ? 16 : 11)
     && polish.sbItem >= (desk ? 17 : 11) && polish.setLbl >= 16      // 卡名字級照遊戲單位縮放：1920 寬 23px、1600 寬 19px、窄窗下限 11px && polish.setTab >= (desk ? 20 : 16)
-    && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= 15.5 && polish.expLbl >= 15.5 && polish.dlgTitle >= (desk ? 22 : 16)
+    && polish.setHead >= (desk ? 23 : 19) && polish.infoLine >= 15.5 && polish.expLbl >= (desk ? 22 : 12) && polish.dlgTitle >= (desk ? 22 : 16)
     && /^url\(/.test(polish.selBg || '');
   console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
 
@@ -539,5 +619,5 @@ app.whenReady().then(async () => {
     && (desk ? (fog.floating >= 7 && fog.floatAbove >= 24 && fog.radius <= 14) : true);
   console.log('[ui20] ui22-fogbar=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && pixelOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && pixelOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

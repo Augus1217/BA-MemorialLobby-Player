@@ -947,6 +947,7 @@
       --ba-tex-raius20: url("assets/ui/raius20.png");
       --ba-tex-titlebg: url("assets/ui/title_bg.png");
       --ba-tex-radioon: url("assets/ui/radio_on.png");
+      --ba-tex-check: url("assets/ui/icon_check.png");
       --ba-tex-radiobg: url("assets/ui/radio_bg.png");
       --ba-tex-dotline: url("assets/ui/dotline.png");
       --ba-tex-slide: url("assets/ui/slide_bg.png");
@@ -2090,24 +2091,24 @@
 
     /* ── 標題帶：底色 #f3f7fa（實測 y=80–165）；標題 #2c4563 字級 74；標題下黃點線 #fdee60（y=158–165）；
           「?」鈕緊接標題右側 (1058,100,52,50)；✕ 中心 (1449,126) ── */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-titleband {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) .sp-titleband {
       position: relative; z-index: 1; flex: none; height: calc(133 * var(--gu)); background: none; box-sizing: border-box;
     }
     #sidePanel .sp-titlewrap {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
       display: flex; align-items: center; gap: calc(23 * var(--gu)); white-space: nowrap;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-title {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) .sp-title {
       position: relative; display: block; padding: 0; border: 0; white-space: nowrap;
       font-size: max(18px, calc(74 * var(--gu))); font-weight: 900; line-height: 1;
       letter-spacing: calc(-1 * var(--gu)); color: #2c4563;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-title::after {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) .sp-title::after {
       /* 上緣＝標題盒中心往下 --line（實測換算：值日生 120 單位、通知 119.5）；寬＝標題盒寬再各往外 --line-x */
       content: ''; position: absolute; left: calc(-1 * var(--line-x, 0px)); right: calc(-1 * var(--line-x, 0px));
       top: calc(50% + var(--line, calc(52 * var(--gu)))); height: calc(9 * var(--gu)); background: #fdee60; border-radius: calc(4 * var(--gu));
     }
-    :is(#spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-title-solo {
+    :is(#spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) .sp-title-solo {
       position: absolute; left: 50%; top: calc(68 * var(--gu)); transform: translate(-50%, -50%);
     }
     #sidePanel #spHelp {
@@ -2117,14 +2118,14 @@
       display: flex; align-items: center; justify-content: center; cursor: pointer;
     }
     #sidePanel #spHelp:hover { background: #1f3a5c; filter: none; }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-xbtn {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) .sp-xbtn {
       position: absolute; right: var(--xr, calc(25 * var(--gu))); top: calc(68 * var(--gu)); transform: translateY(-50%);
       width: calc(110 * var(--gu)); height: calc(110 * var(--gu)); padding: 0; margin: 0;
       display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 0;
       color: #1f3a5c; cursor: pointer; box-shadow: none; filter: none;
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-xbtn svg { width: calc(92 * var(--gu)); height: calc(92 * var(--gu)); }   /* 墨框實測 38px＝58 單位；path 只佔 14/24 → 盒 92、描邊 1.7 */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-xbtn:hover { color: #005e87; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) .sp-xbtn svg { width: calc(92 * var(--gu)); height: calc(92 * var(--gu)); }   /* 墨框實測 38px＝58 單位；path 只佔 14/24 → 盒 92、描邊 1.7 */
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) .sp-xbtn:hover { color: #005e87; }
 
     /* ── 斜切盒（工具列四顆／全部重置）：平行四邊形 skewX(-9deg)，白底、細描邊、底部硬陰影（實測 y=235–242 #dbdbdb） ── */
     #sidePanel .sp-skew, #spFilterPop .sp-skew {
@@ -2464,6 +2465,7 @@
     @media (max-aspect-ratio: 6/5) {
       #sidePanel .sp-frame { --gu: min(0.0569vw, 0.0625vh); }
       #spHelpPop .sp-frame { --gu: min(0.0489vw, 0.0625vh); }
+      #exportPanel .sp-frame { --gu: min(0.045vw, 0.0625vh); }
     }
     /* ════ UI 2.5b：確認框＝遊戲「通知」框（GAME_UI_SPEC §7.1；實測 px (540,184,838,666)＝1292×1027 單位＋底部陰影 23）══════
        結束確認（是否結束？）、關卡鎖定通知、貼紙簿新貼紙通知都是同一型：標題「通知」（墨框 (915,205,86,42)）＋黃底線 (908,260,100,7)、
@@ -2499,18 +2501,154 @@
     }
     /* 鍵盤焦點：遊戲沒有這種狀態，沿用全 app 的淺藍焦點環（.btn:focus-visible 那組的顏色），單位化。
        大按鈕的形狀畫在 ::before（斜切），焦點環也畫在 ::before 上才會貼著斜切形狀，而不是沒變形的外框矩形。 */
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) button:focus-visible {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) button:focus-visible {
       outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
     }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-bigbtn:focus-visible { outline: none; }
-    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox) .sp-bigbtn:focus-visible::before {
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) .sp-bigbtn:focus-visible { outline: none; }
+    :is(#sidePanel, #spHelpPop, #spFilterPop, #skipConfirmBox, #appConfirmBox, #exportPanel) .sp-bigbtn:focus-visible::before {
       outline: max(2px, calc(3 * var(--gu))) solid rgba(109, 208, 253, .9); outline-offset: max(2px, calc(2 * var(--gu)));
     }
     @media (prefers-reduced-motion: reduce) {
       #sidePanel::before, #sidePanel .sp-frame, #sidePanel #sbList, #sidePanel .sp-searchrow,
       #spHelpPop .sp-frame, #spHelpPop .sp-helppage, #spFilterPop .sp-frame,
-      #skipConfirmBox, #appConfirmBox { animation: none; }
+      #skipConfirmBox, #appConfirmBox, #exportPanel, #exportPanel .sp-frame { animation: none; }
     }
+
+    /* ════ UI 2.5c：匯出面板＝遊戲「選項」視窗文法（GAME_UI_SPEC §8；S07 006/024/025 實測，1920×1040，1 單位＝0.64865px）══════
+       外框 2090×1447 單位（＋底部陰影 23）：寬＝選項視窗外框 1356px；標題帶 130u（#f0f3f4＋分隔線 5u #dcdddd）、標題 70u（墨心 64.8u ⇒ 盒中心 63u）、
+       黃底線 56u／6.5u、✕ 中心距右 79.4u／距頂 61u。內容＝白色面板（邊 2u #c2ced9、圓角 10u、內距 12u）內一層 #eeeeed 捲動區
+       （內距 14u、列距 12u）＋白卡列 156u（＝音量列 101px；圓角 6u、邊 2u #cdd0d4）：每列左藍條標籤（條 6×43u #5cd3ff、左 41.6u；
+       字 46u 700 #4e6a8a、左 60u、欄寬 359u）＋右控制項。單選鈕＝遊戲 radio_bg／radio_on（60u，選中內圈 40u）；勾選框＝音量列方形框 100u
+       （邊 3u #abacac）＋選中 icon_check 74u；滑桿＝軌 12u #ccd3d6＋兩端圓 49u＋藍拇指 40u。底部雙鈕同值日生彈窗（.sp-bigbtn 527×160、
+       間距 55u，上緣距外框頂 1190u）。「匯出 BGM」移到設定→音訊（原本第三顆鈕破壞文法）。 */
+    #exportPanel {
+      position: fixed; inset: 0; z-index: 60; left: 0; top: 0; transform: none;
+      display: none; align-items: center; justify-content: center;
+      width: auto; max-width: none; max-height: none; height: auto;
+      padding: 0; margin: 0; overflow: hidden;
+      border: 0; border-image: none; border-radius: 0;
+      background: rgba(0, 0, 0, .55); box-shadow: none;
+      color: var(--u20-ink); font-size: 15px;
+    }
+    #exportPanel.open { display: flex; animation: spFadeIn .12s ease-out both; }
+    #exportPanel .sp-frame {
+      position: relative; width: calc(2090 * var(--gu)); height: calc(1470 * var(--gu));
+      max-width: calc(100vw - 16px); --xr: calc(24.5 * var(--gu));
+      color: var(--u20-ink); animation: spFrameIn .5s cubic-bezier(.2, .85, .3, 1) both;
+    }
+    #exportPanel .sp-inner.exp { --band: calc(130 * var(--gu)); --foot: 0px; --bandbg: #f0f3f4; --bodybg: #f0f0ef; }
+    #exportPanel .sp-titleband { height: calc(130 * var(--gu)); box-shadow: inset 0 calc(-5 * var(--gu)) 0 #dcdddd; }
+    #exportPanel .sp-title-solo { top: calc(63 * var(--gu)); }
+    #exportPanel .sp-title { font-size: max(18px, calc(70 * var(--gu))); --line: calc(56 * var(--gu)); --line-x: calc(6.5 * var(--gu)); }
+    #exportPanel .sp-xbtn { top: calc(61 * var(--gu)); }
+    #expChar {
+      position: absolute; right: calc(150 * var(--gu)); top: calc(63 * var(--gu)); transform: translateY(-50%);
+      font-size: max(12px, calc(40 * var(--gu))); font-weight: 700; color: #456589; white-space: nowrap; pointer-events: none;
+    }
+    #exportPanel .exp-body {
+      position: relative; z-index: 1;   /* 壓在幾何裝飾之上（.sp-deco 是 positioned，靜態元素會被它蓋過） */
+      flex: 1 1 auto; min-height: 0; box-sizing: border-box;
+      margin: calc(34 * var(--gu)) calc(35.5 * var(--gu)) 0; padding: calc(12 * var(--gu));
+      background: #ffffff; border: calc(2 * var(--gu)) solid #c2ced9; border-radius: calc(10 * var(--gu));
+      overflow: hidden auto; display: flex; flex-direction: column;
+    }
+    #exportPanel .exp-body::-webkit-scrollbar { width: 8px; }
+    #exportPanel .exp-body::-webkit-scrollbar-thumb { background: #b9dff2; border-radius: 4px; }
+    #exportPanel .exp-cards {
+      flex: 1 1 auto; display: flex; flex-direction: column; gap: calc(12 * var(--gu));
+      padding: calc(14 * var(--gu)); background: #eeeeed; border-radius: calc(6 * var(--gu));
+    }
+    #exportPanel .exp-card {
+      flex: none; height: calc(156 * var(--gu)); box-sizing: border-box;
+      display: flex; align-items: center;
+      background: #ffffff; border: calc(2 * var(--gu)) solid #cdd0d4; border-radius: calc(6 * var(--gu));
+    }
+    #exportPanel .exp-head {
+      position: relative; flex: none; width: calc(359 * var(--gu)); box-sizing: border-box;
+      padding-left: calc(60 * var(--gu)); font-size: max(12px, calc(46 * var(--gu))); font-weight: 700;
+      line-height: 1; color: #4e6a8a; white-space: nowrap;
+    }
+    #exportPanel .exp-head::before {
+      content: ''; position: absolute; left: calc(41.6 * var(--gu)); top: 50%; transform: translateY(-50%);
+      width: calc(6 * var(--gu)); height: calc(43 * var(--gu)); background: #5cd3ff; border-radius: calc(1 * var(--gu));
+    }
+    #exportPanel .exp-ctl {
+      flex: 1 1 auto; min-width: 0; height: 100%; box-sizing: border-box;
+      display: flex; align-items: center; padding-right: calc(56 * var(--gu));
+    }
+    /* 單選列（動畫／比例／格式）：遊戲選項視窗的 radio＋標籤；選中 #2c4563、未選 #babdc1 */
+    #exportPanel .exp-opts button {
+      display: inline-flex; align-items: center; gap: calc(26 * var(--gu));
+      flex: none; width: calc(380 * var(--gu)); height: 100%; padding: 0; margin: 0;
+      background: none; border: 0; border-radius: 0; box-shadow: none; filter: none; opacity: 1;
+      font-family: inherit; font-size: max(12px, calc(46 * var(--gu))); font-weight: 700; line-height: 1;
+      letter-spacing: 0; color: #babdc1; text-align: left; cursor: pointer;
+    }
+    #exportPanel #expRatio button { width: calc(280 * var(--gu)); }
+    #exportPanel .exp-opts button.on { color: #2c4563; }
+    #exportPanel .exp-opts button.dis { opacity: .45; pointer-events: none; }
+    #exportPanel .exp-radio {
+      position: relative; flex: none; width: calc(60 * var(--gu)); height: calc(60 * var(--gu));
+      background: var(--ba-tex-radiobg) center / 100% 100% no-repeat;
+    }
+    #exportPanel .exp-opts button.on .exp-radio::after {
+      content: ''; position: absolute; left: 50%; top: 50%; width: calc(40 * var(--gu)); height: calc(40 * var(--gu));
+      transform: translate(-50%, -50%); background: var(--ba-tex-radioon) center / 100% 100% no-repeat;
+    }
+    /* 輸入框／下拉：白底圓角 */
+    #exportPanel input[type="number"], #exportPanel select {
+      box-sizing: border-box; height: calc(90 * var(--gu)); padding: 0 calc(18 * var(--gu));
+      border: max(1.5px, calc(2 * var(--gu))) solid #c9ccd1; border-image: none; border-radius: calc(8 * var(--gu));
+      background: #ffffff; color: #2c4563; font-family: inherit; font-size: max(12px, calc(44 * var(--gu)));
+      font-weight: 700; box-shadow: none;
+    }
+    #exportPanel input[type="number"]:focus, #exportPanel select:focus {
+      outline: none; border-color: var(--u20-accent); box-shadow: 0 0 0 3px rgba(109, 208, 253, .3);
+    }
+    #exportPanel #expCustomW, #exportPanel #expCustomH { width: calc(300 * var(--gu)); }
+    #exportPanel #expFpsN { width: calc(200 * var(--gu)); flex: none; }
+    #exportPanel #expTalkSel { width: calc(900 * var(--gu)); }
+    #exportPanel .exp-x { font-size: max(12px, calc(44 * var(--gu))); font-weight: 700; color: #456589; margin: 0 calc(24 * var(--gu)); }
+    /* 幀率滑桿：軌 12u #ccd3d6、兩端圓 49u、藍拇指 40u（radio_on 貼圖） */
+    #exportPanel .exp-slider { position: relative; flex: 1 1 auto; min-width: 0; height: calc(54 * var(--gu)); display: flex; align-items: center; margin-right: calc(40 * var(--gu)); }
+    #exportPanel .exp-slider::before {
+      content: ''; position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+      height: calc(12 * var(--gu)); background: #ccd3d6; border-radius: calc(6 * var(--gu));
+    }
+    #exportPanel .exp-slider::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background:
+        radial-gradient(circle calc(24.5 * var(--gu)) at calc(24.5 * var(--gu)) 50%, #ccd3d6 98%, transparent 100%),
+        radial-gradient(circle calc(24.5 * var(--gu)) at calc(100% - 24.5 * var(--gu)) 50%, #ccd3d6 98%, transparent 100%);
+    }
+    #exportPanel .exp-slider input[type="range"] {
+      position: relative; z-index: 1; flex: 1 1 auto; width: 100%; height: calc(54 * var(--gu));
+      margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+      -webkit-appearance: none; appearance: none; outline: none;
+    }
+    #exportPanel .exp-slider input[type="range"]::-webkit-slider-runnable-track { height: calc(54 * var(--gu)); background: transparent; }
+    #exportPanel .exp-slider input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; width: calc(40 * var(--gu)); height: calc(40 * var(--gu)); border-radius: 50%;
+      background: var(--ba-tex-radioon) center / 100% 100% no-repeat; border: 0; box-shadow: none; cursor: pointer;
+    }
+    /* 勾選框（語音／對話框）：遊戲音量列方形框（100u、邊 3u #abacac）＋選中 icon_check */
+    #exportPanel .ck { font-size: max(12px, calc(46 * var(--gu))); font-weight: 700; color: #2c4563; }
+    #exportPanel .ck + .ck { margin-left: calc(70 * var(--gu)); }
+    #exportPanel .ck input[type="checkbox"] {
+      box-sizing: border-box; width: calc(100 * var(--gu)); height: calc(100 * var(--gu));
+      margin: 0 calc(26 * var(--gu)) 0 0; border: max(2px, calc(3 * var(--gu))) solid #abacac; border-radius: calc(5 * var(--gu));
+      background: #ffffff; background-image: none; cursor: pointer;
+    }
+    #exportPanel .ck input[type="checkbox"]:checked {
+      background-image: var(--ba-tex-check); background-size: calc(74 * var(--gu)) calc(72 * var(--gu));
+      background-position: center; background-repeat: no-repeat;
+    }
+    #exportPanel #expBtns {
+      position: relative; z-index: 1;
+      flex: none; display: flex; justify-content: center; gap: calc(55 * var(--gu));
+      margin: calc(30 * var(--gu)) 0 calc(32 * var(--gu));
+    }
+    #exportPanel #expBtns .sp-bigbtn { width: calc(527 * var(--gu)); height: calc(160 * var(--gu)); }
 </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -2744,45 +2882,80 @@
     </div>
   </div>
 
-  <div id="exportPanel">
-    <div class="panel-title" data-i18n="exp.title">匯出動畫 <span id="expChar"></span></div>
-    <div class="panel-row"><span class="lbl" data-i18n="exp.anim">動畫</span>
-      <div class="segs" id="expClip">
-        <button data-k="start">Start_Idle</button><button data-k="idle" class="on">Idle</button><button data-k="talk">Talk</button>
+  <!-- UI 2.5c：匯出面板＝遊戲「選項」視窗文法（GAME_UI_SPEC §8；S07 006/024/025 實測）：Common_Popup_Bg 外框＋標題帶 ✕＋
+       白卡列（每列一設定：左藍條標籤、右控制項；單選鈕／滑桿／方形勾選框皆遊戲樣式）＋底部「取消／開始匯出」大鈕（同值日生彈窗） -->
+  <div id="exportPanel" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="sp-frame">
+      <i class="sp-bg" aria-hidden="true"></i>
+      <div class="sp-inner exp">
+        <i class="sp-deco top" aria-hidden="true"></i>
+        <i class="sp-deco bottom" aria-hidden="true"></i>
+        <div class="sp-titleband">
+          <span class="sp-title sp-title-solo" data-i18n="exp.title">匯出動畫</span>
+          <span id="expChar"></span>
+          <button id="expX" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
+        </div>
+        <div class="exp-body">
+          <div class="exp-cards">
+            <div class="exp-card">
+              <div class="exp-head"><span data-i18n="exp.anim">動畫</span></div>
+              <div class="exp-ctl exp-opts" id="expClip">
+                <button type="button" data-k="start"><i class="exp-radio" aria-hidden="true"></i><span>Start_Idle</span></button>
+                <button type="button" data-k="idle" class="on"><i class="exp-radio" aria-hidden="true"></i><span>Idle</span></button>
+                <button type="button" data-k="talk"><i class="exp-radio" aria-hidden="true"></i><span>Talk</span></button>
+              </div>
+            </div>
+            <div class="exp-card" id="expTalkRow" style="display:none">
+              <div class="exp-head"><span data-i18n="exp.talkClip">Talk clip</span></div>
+              <div class="exp-ctl"><select id="expTalkSel"></select></div>
+            </div>
+            <div class="exp-card">
+              <div class="exp-head"><span data-i18n="exp.ratio">比例</span></div>
+              <div class="exp-ctl exp-opts" id="expRatio">
+                <button type="button" data-ratio="16:9" class="on"><i class="exp-radio" aria-hidden="true"></i><span>16:9</span></button>
+                <button type="button" data-ratio="16:10"><i class="exp-radio" aria-hidden="true"></i><span>16:10</span></button>
+                <button type="button" data-ratio="4:3"><i class="exp-radio" aria-hidden="true"></i><span>4:3</span></button>
+                <button type="button" data-ratio="3:2"><i class="exp-radio" aria-hidden="true"></i><span>3:2</span></button>
+                <button type="button" data-ratio="21:9"><i class="exp-radio" aria-hidden="true"></i><span>21:9</span></button>
+                <button type="button" data-ratio="1:1"><i class="exp-radio" aria-hidden="true"></i><span>1:1</span></button>
+              </div>
+            </div>
+            <div class="exp-card">
+              <div class="exp-head"><span data-i18n="exp.res">解析度</span></div>
+              <div class="exp-ctl exp-res">
+                <input type="number" id="expCustomW" min="64" max="7680" value="1920" data-i18n-aria-label="a11y.width" />
+                <span class="exp-x">×</span>
+                <input type="number" id="expCustomH" min="64" max="4320" value="1080" data-i18n-aria-label="a11y.height" />
+              </div>
+            </div>
+            <div class="exp-card">
+              <div class="exp-head"><span data-i18n="exp.fps">幀率</span></div>
+              <div class="exp-ctl exp-fps">
+                <div class="exp-slider"><input type="range" id="expFpsR" data-i18n-aria-label="a11y.fps" min="10" max="60" step="1" value="30" /></div>
+                <input type="number" id="expFpsN" data-i18n-aria-label="a11y.fps" min="10" max="60" step="1" value="30" />
+              </div>
+            </div>
+            <div class="exp-card">
+              <div class="exp-head"><span data-i18n="exp.fmt">格式</span></div>
+              <div class="exp-ctl exp-opts" id="expFmt">
+                <button type="button" data-fmt="mp4" class="on"><i class="exp-radio" aria-hidden="true"></i><span>MP4</span></button>
+                <button type="button" data-fmt="webm"><i class="exp-radio" aria-hidden="true"></i><span>WebM</span></button>
+              </div>
+            </div>
+            <div class="exp-card">
+              <div class="exp-head"><span data-i18n="exp.voiceCard">語音</span></div>
+              <div class="exp-ctl exp-ck">
+                <label class="ck"><input type="checkbox" id="expVoice" checked /> <span data-i18n="exp.voice">包含語音</span></label>
+                <label class="ck" id="expDialogCk"><input type="checkbox" id="expDialog" /> <span data-i18n="exp.dialog">包含對話框</span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="expBtns" class="dlg-btns">
+          <button id="expCancel" class="sp-bigbtn cancel" type="button" data-i18n="exp.cancel">取消</button>
+          <button id="expStart" class="sp-bigbtn ok" type="button" data-i18n="exp.start">開始匯出</button>
+        </div>
       </div>
-    </div>
-    <div class="panel-row" id="expTalkRow" style="display:none">
-      <span class="lbl" data-i18n="exp.talkClip">Talk clip</span>
-      <select id="expTalkSel"></select>
-    </div>
-    <div class="panel-row"><span class="lbl" data-i18n="exp.ratio">比例</span>
-      <div class="segs" id="expRatio">
-        <button data-ratio="16:9" class="on">16:9</button><button data-ratio="16:10">16:10</button><button data-ratio="4:3">4:3</button><button data-ratio="3:2">3:2</button><button data-ratio="21:9">21:9</button><button data-ratio="1:1">1:1</button>
-      </div>
-    </div>
-    <div class="panel-row" id="expCustomRow">
-      <span class="lbl" data-i18n="exp.res">解析度</span>
-      <input type="number" id="expCustomW" min="64" max="7680" value="1920" data-i18n-aria-label="a11y.width" />
-      <span class="lbl">×</span>
-      <input type="number" id="expCustomH" min="64" max="4320" value="1080" data-i18n-aria-label="a11y.height" />
-    </div>
-    <div class="panel-row"><span class="lbl" data-i18n="exp.fps">幀率</span>
-      <input type="range" id="expFpsR" data-i18n-aria-label="a11y.fps" min="10" max="60" step="1" value="30" style="flex:1; min-width:120px; accent-color:#7f8ac0;" />
-      <input type="number" id="expFpsN" data-i18n-aria-label="a11y.fps" min="10" max="60" step="1" value="30" style="width:64px; flex:none;" />
-    </div>
-    <div class="panel-row"><span class="lbl" data-i18n="exp.fmt">格式</span>
-      <div class="segs" id="expFmt">
-        <button data-fmt="mp4" class="on">MP4</button><button data-fmt="webm">WebM</button>
-      </div>
-    </div>
-    <div class="panel-row" id="expVoiceRow">
-      <label class="ck"><input type="checkbox" id="expVoice" checked /> <span data-i18n="exp.voice">包含語音</span></label>
-      <label class="ck" id="expDialogCk"><input type="checkbox" id="expDialog" /> <span data-i18n="exp.dialog">包含對話框</span></label>
-    </div>
-    <div class="panel-btns">
-      <button id="expBgm" class="btnTxt" data-i18n="exp.bgm">匯出 BGM</button>
-      <button id="expCancel" class="btnTxt" data-i18n="exp.cancel">取消</button>
-      <button id="expStart" class="btnTxt primary" data-i18n="exp.start">開始匯出</button>
     </div>
   </div>
 
@@ -2866,6 +3039,13 @@
       </div>
     </div>
 
+    <div class="set-section">
+      <div class="set-head" data-i18n="set.audio">音訊</div>
+      <div class="panel-row">
+        <span class="lbl" data-i18n="exp.bgmDesc">目前大廳的背景音樂</span>
+        <button id="expBgm" class="btnTxt" data-i18n="exp.bgm">匯出 BGM</button>
+      </div>
+    </div>
     </div><!-- /setTabMain -->
 
     <div id="setTabWall" style="display:none;">

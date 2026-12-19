@@ -11751,8 +11751,10 @@ async function onSpaceVerify() {
   // ---- video export UI ----
   btnCtlExport.addEventListener('click', openExportPanel);
   expCancel.addEventListener('click', closeExportPanel);
+  document.getElementById('expX')?.addEventListener('click', closeExportPanel);
+  exportPanel.addEventListener('click', (e) => { if (e.target === exportPanel) closeExportPanel(); });   // 點背景遮罩＝取消（GAME_UI_SPEC §3.3）
   expStart.addEventListener('click', () => { closeExportPanel(); startAnimExport(); });
-  expBgm.addEventListener('click', () => { closeExportPanel(); exportBgm(); });
+  expBgm.addEventListener('click', () => { exportBgm(); });   // UI 2.5c：移到設定→音訊
   recStop.addEventListener('click', () => { if (animActive) stopAnimExport(true); });
 
   // ---- settings panel wiring ----
@@ -12030,7 +12032,7 @@ if (BA_DEBUG.probe) {
       krPacks: Object.keys(_assetInfo?.packages ?? {}).filter(k => k.startsWith('voice/KR_')).length,
       krKeep: (() => { let n = 0; if (!_assetInfo?.packages) return -1; for (const g of buildSidebarGroups()) if (groupHasKrVoice(g.core)) n++; return n; })(),
       loadingText: loadingText?.textContent,
-      expTitle: document.querySelector('#exportPanel .panel-title')?.childNodes[0]?.textContent?.trim(),
+      expTitle: document.querySelector('#exportPanel .sp-title')?.textContent?.trim(),
       resWin: document.querySelector('[data-r="win"]')?.textContent,
       voiceCk: document.querySelector('label.ck span[data-i18n="exp.voice"]')?.textContent,
       searchPh: sbSearch.placeholder,
@@ -16868,7 +16870,7 @@ init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__p
 // ═══════════════════════════════════════════════════════════════════════════
 var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back' };
 var UI_SFX_GAIN = Math.pow(10, -2 / 20);   // 遊戲 DefaultMix：Fx UI 0 dB 疊 Fx Bus -2 dB
-var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
+var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
 var UI_SFX_SILENT_IDS = { btnSkip: 1 };     // 遊戲 SkipButton：SoundUniqueId=""、PlaySound=0
 var uiSfxBuf = new Map();
 function uiSfxEnabled() { try { return localStorage.getItem('ba_uisound') !== '0'; } catch { return true; } }
