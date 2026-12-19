@@ -581,20 +581,6 @@ app.whenReady().then(async () => {
   await js(`document.getElementById('skipConfirm')?.classList.remove('show')`);
   await sleep(200);
   console.log('[ui20] 通知框同文截圖=' + (notifyShown ? 'PASS' : 'FAIL(缺 #appConfirm)'));
-  // 像素層回歸（tests/ui25_pixel_check.py）：墨框、黃線、陰影帶顏色、幾何裝飾方向。期望值是遊戲在 1920×1040 的實測，
-  // 只有這個尺寸才跑；沒有 Pillow 時印 SKIP、不計入閘門（有跑就必須全過）。
-  let pixelOk = true, pixelRan = false;
-  if (W === 1920 && H === 1040) {
-    const r = spawnSync('python3', ['-I', path.join(__dirname, 'ui25_pixel_check.py'),
-      '--picker', path.join(OUT, '05_sidebar' + OUT_TAG + '.png'), '--notify', path.join(OUT, '07b_notify' + OUT_TAG + '.png'),
-      '--export', path.join(OUT, '04_export' + OUT_TAG + '.png'), '--info', path.join(OUT, '06_info' + OUT_TAG + '.png'),
-      '--hud', path.join(OUT, '01_hud' + OUT_TAG + '.png'), '--hud-hidden', path.join(OUT, '01b_hud_manual' + OUT_TAG + '.png')], { encoding: 'utf8' });
-    const outLines = (r.stdout || '').trim().split('\n').filter(Boolean);
-    outLines.forEach((l) => console.log(l));
-    if (r.status === 3 || r.error) console.log('[ui20] ui25-pixel=SKIP（' + ((r.error && r.error.message) || outLines.slice(-1)[0]) + '）');
-    else { pixelRan = true; pixelOk = r.status === 0; console.log('[ui20] ui25-pixel → ' + (pixelOk ? 'PASS' : 'FAIL'));
-      if (r.stderr) console.log(r.stderr.trim()); }
-  } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   await js(`document.getElementById('setCloseX')?.click()`);
   await sleep(300);
 
@@ -679,6 +665,21 @@ app.whenReady().then(async () => {
     && (desk ? (fog.floating >= 7 && fog.floatAbove >= 24 && fog.radius <= 14) : true);
   console.log('[ui20] ui22-fogbar=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
 
+  // UI 2.5f（P01／P02）：HUD 頂部按鈕直徑 clamp(42, 2.6vw, 56)、間距 clamp(8, 0.6vw, 14)、右 1.7vw／上 0.4vh、圓形；底列 5.7vh 條高
+  const hudTop = await js(`(() => {
+    const b = document.getElementById('btnInfo').getBoundingClientRect(), s = document.getElementById('btnSkip').getBoundingClientRect();
+    const cs = getComputedStyle(document.getElementById('hudTopBtns'));
+    const nav = document.getElementById('hudNav').getBoundingClientRect();
+    return { d: b.width, d2: b.height, d3: s.width, gap: parseFloat(cs.columnGap || cs.gap || cs.gapSize || 0),
+      right: (innerWidth - Math.max(b.right, s.right)) / innerWidth * 100, top: Math.min(b.top, s.top) / innerHeight * 100,
+      radius: getComputedStyle(document.getElementById('btnInfo')).borderRadius, barH: nav.height / innerHeight * 100 };
+  })()`);
+  const expD = Math.min(56, Math.max(42, W * 0.026)), expGap = Math.min(14, Math.max(8, W * 0.006));
+  const hudTopOk = Math.abs(hudTop.d - expD) <= 1 && Math.abs(hudTop.d2 - expD) <= 1 && Math.abs(hudTop.d3 - expD) <= 1
+    && Math.abs(hudTop.gap - expGap) <= 0.6 && Math.abs(hudTop.right - 1.7) <= 0.35 && Math.abs(hudTop.top - 0.4) <= 0.25
+    && hudTop.radius === '50%' && (W <= 760 || Math.abs(hudTop.barH - 5.7) <= 0.6);   // ≤760px 的媒體查詢把底列縮到 44px（既有小螢幕規則）
+  console.log('[ui20] ui25f-hudtop=' + JSON.stringify(hudTop) + ' expD=' + expD.toFixed(1) + ' expGap=' + expGap.toFixed(1) + ' → ' + (hudTopOk ? 'PASS' : 'FAIL'));
+
   // UI 2.5e（P15）：HUD 兩態隱藏（GAME_UI_SPEC §2.7／§2.8／§10.5）
   // ① 閒置自動態：>70s（實測下界）→ 75s；#hud.idle 全 HUD 淡出 0.6s，單點畫面即回。
   // ② 手動 ⤡ 態：⤡ 4.9vw×5.58vh 右上、還原鈕 5.2vw×5.4vh 右上；單點不還原、連點兩下才還原、點畫面不還原。
@@ -733,6 +734,20 @@ app.whenReady().then(async () => {
     && !!p15.restoreBtn && nearP(p15.restoreBtn.w, 4.80, 0.3) && nearP(p15.restoreBtn.h, 5.4, 0.4) && nearP(p15.restoreBtn.right, 1.77, 0.3) && nearP(p15.restoreBtn.top, 2.5, 0.5)
     && p15.manualClickScreen && p15.singleClickHidden && p15.dblRestored;
   console.log('[ui20] ui25e-hudhide=' + JSON.stringify(p15) + ' → ' + (p15Ok ? 'PASS' : 'FAIL'));
+  // 像素層回歸（tests/ui25_pixel_check.py）：墨框、黃線、陰影帶顏色、幾何裝飾方向。期望值是遊戲在 1920×1040 的實測，
+  // 只有這個尺寸才跑；沒有 Pillow 時印 SKIP、不計入閘門（有跑就必須全過）。
+  let pixelOk = true, pixelRan = false;
+  if (W === 1920 && H === 1040) {
+    const r = spawnSync('python3', ['-I', path.join(__dirname, 'ui25_pixel_check.py'),
+      '--picker', path.join(OUT, '05_sidebar' + OUT_TAG + '.png'), '--notify', path.join(OUT, '07b_notify' + OUT_TAG + '.png'),
+      '--export', path.join(OUT, '04_export' + OUT_TAG + '.png'), '--info', path.join(OUT, '06_info' + OUT_TAG + '.png'),
+      '--hud', path.join(OUT, '01_hud' + OUT_TAG + '.png'), '--hud-hidden', path.join(OUT, '01b_hud_manual' + OUT_TAG + '.png')], { encoding: 'utf8' });
+    const outLines = (r.stdout || '').trim().split('\n').filter(Boolean);
+    outLines.forEach((l) => console.log(l));
+    if (r.status === 3 || r.error) console.log('[ui20] ui25-pixel=SKIP（' + ((r.error && r.error.message) || outLines.slice(-1)[0]) + '）');
+    else { pixelRan = true; pixelOk = r.status === 0; console.log('[ui20] ui25-pixel → ' + (pixelOk ? 'PASS' : 'FAIL'));
+      if (r.stderr) console.log(r.stderr.trim()); }
+  } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && pixelOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && pixelOk && grid === 'grid' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

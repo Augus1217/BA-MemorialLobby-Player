@@ -1333,10 +1333,10 @@
     /* ── 1. HUD 頂部：右上白色圓鈕（左上學生標示卡 UI 2.3 移除，只留按鈕靠右） ── */
     #hudTop {
       justify-content: flex-end; align-items: flex-start;
-      padding: 16px calc(20px + var(--sa-r)) 16px calc(20px + var(--sa-l));
+      padding: 0.4vh calc(1.7vw + var(--sa-r)) 16px calc(20px + var(--sa-l));   /* UI 2.5f（P01）：照遊戲右上管理膠囊 → 右 1.7vw、上 0.4vh */
     }
     #hudTop #btnInfo, #hudTop #btnSkip { position: static; }
-    #hudTopBtns { display: flex; gap: 10px; }
+    #hudTopBtns { display: flex; gap: clamp(8px, 0.6vw, 14px); }   /* UI 2.5f（P01）：間距 0.6vw */
     #titleBlock { display: none !important; }   /* UI 2.3：移除左上角學生標示卡（charName 仍留 DOM 給匯出/JS 用） */
     #titleBlock {
       text-align: left; pointer-events: none !important;
@@ -1800,8 +1800,8 @@
     #titleCap { font-size: 14px; letter-spacing: .22em; }
     #charName { font-size: 27px; }
     #titleBlock::after { height: 4px; margin-top: 5px; }
-    #hudTopBtns { gap: 12px; }
-    #hudTop .btn { width: 50px; height: 50px; }
+    #hudTopBtns { gap: clamp(8px, 0.6vw, 14px); }
+    #hudTop .btn { width: clamp(42px, 2.6vw, 56px); height: clamp(42px, 2.6vw, 56px); }   /* UI 2.5f（P01）：直徑 42–56px */
 
     /* ── 底部導覽列（2.2 白霧條：條高／圖示／字級由 #hudBottom 的 --navBarH/--navIco/--navFont 控制） ── */
 

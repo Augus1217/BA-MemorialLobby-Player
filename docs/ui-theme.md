@@ -532,3 +532,18 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   pointerdown 不還原；單點不還原；兩下（120ms 間隔）還原）＋拍 `01b_hud_manual`；`tests/ui25_pixel_check.py` 新增
   `--hud`／`--hud-hidden` 4 項（⤡ bbox (1796,114,94,58)±6、底 `#e6e8e7`；還原鈕 bbox (1790,26,100,56)±6、底 `#f3f4f4`）→ 共 54 項。
 - 驗證：1920×1040 與 720×900 全 PASS（含像素層 54/54）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
+
+## UI 2.5f（2026-12-19 傍晚）：HUD 頂部按鈕與底列對齊（P01／P02）
+
+- **P01（`#hudTopBtns` 兩顆圓鈕）**：直徑 `clamp(42px, 2.6vw, 56px)`（原固定 50px；1920→49.9、1600→42）、
+  間距 `clamp(8px, 0.6vw, 14px)`（原 12px；1920→11.5）、位置 `#hudTop` padding 右上 `1.7vw`／`0.4vh`
+  （原 20px／16px；照遊戲右上管理膠囊 (1564,0,204,82) 貼頂、右 1.7vw）。圓形 `border-radius: 50%` 不變。
+  ≤760px 的既有媒體查詢（42px 鈕）與 clamp 下限重合，不用改。
+- **P02（`#hudBottom` 底列）**：已是遊戲值——`--navBarH: clamp(48px, 5.7vh, 62px)`、padding `1.7vw`／`2.2vh`、
+  8 顆 `flex:1 1 0` 等分、圖示浮出 4px、白霧條 97% 寬／圓角 10.56px（探針 `ui22-fogbar` 既有斷言）。
+  本次只加斷言（`ui25f-hudtop` 的 `barH ≈ 5.7vh`，≤760px 除外），沒有改 CSS。
+- **如實記錄**：① 遊戲右上是一條 3 圖示的管理膠囊＋選單格鈕，Player 只有 ⓘ／跳過兩顆圓鈕——只對齊「貼頂、右 1.7vw、
+  直徑 42–56、間距 0.6vw」，不搬膠囊；② 0.4vh 貼頂是照膠囊 y=0 的比照，不是量兩顆圓鈕（遊戲沒有這兩顆）。
+- **探針**：`ui20_probe_main.js` 新增 `ui25f-hudtop`（直徑 = clamp(42, 2.6vw, 56)±1、間距 = clamp(8, 0.6vw, 14)±0.6、
+  右 1.7±0.35%、上 0.4±0.25%、`border-radius: 50%`、底列 `5.7vh`±0.6）。
+- 驗證：1920×1040 與 720×900 全 PASS（含像素層 54/54）、console 零錯誤、Electron 歸零；gcl 99/99；lint OK；vite build OK。
