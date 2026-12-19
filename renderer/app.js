@@ -2678,9 +2678,15 @@ let bgmFilename = null;   // 目前 lobby 的 BGM 檔名（串流下載完成後
 function setBgm(filename) {
   bgmFilename = filename || null;
   if (bgmAudio) {
-    bgmAudio.pause();
-    bgmAudio.src = '';
+    // 2026-12-20 修「切換大廳時上個大廳 BGM 沒停」：`src=''` 會觸發舊元素的 error 事件，
+    // error 監聽的 .ogg→.m4a 回退會把已換掉的舊元素重新 play（孤兒元素，bgmAudio 已指向新曲）。
+    // 先標 dead 讓 error 監聽忽略、拆 src 再 load() 釋放。
+    const old = bgmAudio;
     bgmAudio = null;
+    old.__bgmDead = true;
+    old.pause();
+    old.removeAttribute('src');
+    try { old.load(); } catch {}
   }
   // 標題 BGM 接手時停掉 intro PV 音軌，避免兩首同時響
   if (_introAudio) { _introAudio.pause(); _introAudio = null; }
@@ -2696,6 +2702,7 @@ function setBgm(filename) {
   // 標記失敗，等 ensureLobbyAssets 完成後由 retryBgm() 再播一次。
   // 換格式重試一次（過渡期舊包缺 m4a）：成功就不算失敗。
   audio.addEventListener('error', () => {
+    if (audio.__bgmDead || bgmAudio !== audio) return;   // 已換掉/停止的舊元素：不可回退重播
     if (!audio.dataset.extFb) {
       audio.dataset.extFb = '1';
       const alt = altAudioExt(bgmUrl);
@@ -5682,6 +5689,7 @@ window.ba_debug = {
   dbgExport: () => ({ exporting, animActive, animAbort, exportingDlg: !!exportBalloonActive }),
   ui: { toast: showToast, err: showErr, fadeIn, fadeOut },
   hudHide: () => ({ idle: hud.classList.contains('idle'), manual: hudManualHidden, ms: HUD_IDLE_MS }),
+  bgm: () => ({ file: bgmFilename, src: bgmAudio ? String(bgmAudio.src).split('/').pop() : null, paused: bgmAudio ? bgmAudio.paused : null, dead: bgmAudio ? !!bgmAudio.__bgmDead : null }),
   anim: {
     start: () => startAnimExport(),
     stop: () => stopAnimExport(true),
