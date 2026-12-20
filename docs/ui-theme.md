@@ -788,3 +788,10 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
 - **探針**：`ui20_probe_main.js` 新增 `ui25s-popupanim`（.sp-frame／通知框／遮罩 ::before／overlay 的 animationName＋0.3333s＋cubic-bezier(.33,0,.67,1)；`#setTabBtnMain` pointerdown→WAAPI 1→.955→.95 @166.7ms、pointerup→反向）。另以 scratch `ui26/popup_anim_shots.js` 擷 6 相位（t=17/60/120/180/250/333ms）目視：由下浮上來、淡入、就位。
 - **如實記錄**：① `UICharacterSelectPopup` 本地最新只到 2025-11-28（2026 的 ui prefab 集沒有更新版）；2026 的 `mxprolog` clip bundle 沒有 `UIAni_Popup_System`（未變動）。② 按壓縮放是「控件類型對應」不是逐 prefab 對等：Player 的分頁／選項鈕／搜尋鈕／篩選分頁對到遊戲有接 clip 的控件型，未逐顆驗證。
 - 驗證：1920×1040 exit=0（111 條 PASS、0 FAIL；像素層 83/83）、720×900 exit=0（27 條 PASS、0 FAIL）、console 零錯誤、Electron 歸零；gcl 99/99；lint／vite build OK。
+
+## UI 2.5t（2026-12-20）：學生介紹「基本情報」長值換行壓列修正
+
+- **使用者回報**：「旁邊的字換行排版炸掉了」（截圖：阿慈谷日步美（泳裝）的「興趣：收集佩洛洛商品、購物、與人談心」換成兩行 → 「人談心」壓在 CV 列上）。
+- **根因**：`#infoPanel .info-meta .row` 寫死 `height: calc(91 * var(--gu))`；值太長換行時文字垂直置中溢出列高、壓到下一列。
+- **修**：改 `min-height: calc(91 * var(--gu)); height: auto; padding: calc(10 * var(--gu)) 0; line-height: 1.45; overflow-wrap: anywhere`——單行列仍 91u（44u×1.45＋20u ≤ 91），長值列自動長高、不重疊；右側卡隨內容變高，`#infoBody` 可捲動。
+- **探針**：`ui20_probe_main.js` 新增 `ui25d-info-wrap`（把第 2 列文字暫時換成長字串：列高 59.0→138.1px、與下一列 gap=0、還原後回到 59.0px）。1920×1040：112 PASS、0 FAIL、像素層 83/83。已親眼看 `ui26/info_wrap_shot.png`（興趣兩行、CV 正常在下一列）。

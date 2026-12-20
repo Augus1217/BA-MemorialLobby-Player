@@ -2713,10 +2713,13 @@
       padding: calc(12 * var(--gu)) calc(30 * var(--gu));
     }
     #infoPanel .info-meta { display: block; margin: 0; }
+    /* 2026-12-20 修：固定 height:91u 遇到長值（例：興趣「收集佩洛洛商品、購物、與人談心」）換行時文字溢出壓到下一列 →
+       改 min-height:91u＋上下 padding＋overflow-wrap；單行仍 91u（91 容得下 44u×1.45 行高＋20u padding）。 */
     #infoPanel .info-meta .row {
-      display: flex; align-items: center; height: calc(91 * var(--gu)); box-sizing: border-box;
+      display: flex; align-items: center; min-height: calc(91 * var(--gu)); height: auto; box-sizing: border-box;
+      padding: calc(10 * var(--gu)) 0; overflow-wrap: anywhere;
       border-bottom: calc(2 * var(--gu)) solid #d3d8dc;
-      font-size: max(12px, calc(44 * var(--gu))); color: #2d4663; font-weight: 700;
+      font-size: max(12px, calc(44 * var(--gu))); line-height: 1.45; color: #2d4663; font-weight: 700;
     }
     #infoPanel .info-meta .row:last-child { border-bottom: 0; }
     #infoPanel .info-meta .k { flex: none; width: calc(200 * var(--gu)); color: #2d4663; font-size: max(12px, calc(44 * var(--gu))); opacity: 1; margin: 0; }

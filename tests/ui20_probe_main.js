@@ -618,6 +618,26 @@ app.whenReady().then(async () => {
     && info.lineN >= 1 && info.lineH >= 100 - 1 && nearI(info.playW, 90, 2) && info.scrollable
     && info.hudRight === '0px' && info.bg && info.deco;
   console.log('[ui20] ui25d-info=' + JSON.stringify(info) + ' → ' + (infoOk ? 'PASS' : 'FAIL'));
+  // 迴歸（2026-12-20 使用者回報：「旁邊的字換行排版炸掉了」）：meta 長值換行時列要變高、不可壓到下一列；單行列維持 91u
+  const infoWrap = await js(`(() => {
+    const rows = [...document.querySelectorAll('#infoPanel .info-meta .row')];
+    if (rows.length < 3) return { ok: false, why: 'rows<3' };
+    const r1 = rows[1], r2 = rows[2];
+    const tn = r1.lastChild;
+    if (!tn || tn.nodeType !== 3) return { ok: false, why: 'no text node' };
+    const old = tn.nodeValue;
+    const h0 = r1.getBoundingClientRect().height;
+    tn.nodeValue = '收集佩洛洛商品、購物、與人談心，還有更多更多的內容會換行';
+    const b1 = r1.getBoundingClientRect();
+    const b2 = r2.getBoundingClientRect();
+    const h1 = b1.height, gap = b2.top - b1.bottom;
+    const over = b1.bottom - b2.bottom;   // >0 表示第一列壓到第二列
+    tn.nodeValue = old;
+    const hBack = r1.getBoundingClientRect().height;
+    return { h0, h1, gap, over, hBack };
+  })()`);
+  const infoWrapOk = infoWrap.h1 > infoWrap.h0 + 20 && infoWrap.gap >= -0.5 && Math.abs(infoWrap.hBack - infoWrap.h0) < 0.5;
+  console.log('[ui20] ui25d-info-wrap=' + JSON.stringify(infoWrap) + ' → ' + (infoWrapOk ? 'PASS' : 'FAIL'));
   // 互動：✕ 關、再開、點遮罩關、Esc 關（Esc 行為沿用原 toggleInfoPanel）
   const infoIx = await js(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1197,5 +1217,5 @@ app.whenReady().then(async () => {
       if (r.stderr) console.log(r.stderr.trim()); }
   } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && volOk && postOk && nlOk && nlSfxOk && nlAnimOk && anim25sOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoWrapOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && volOk && postOk && nlOk && nlSfxOk && nlAnimOk && anim25sOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });
