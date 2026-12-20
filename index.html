@@ -3022,6 +3022,45 @@
     #postPanel .sp-sw.on { background: #0780fd; box-shadow: inset 0 0 0 max(1px, calc(1.5 * var(--gu))) #0780fd; }
     #postPanel .sp-sw.on::after { left: calc(100% - 4 * var(--gu) - 47 * var(--gu)); }
 
+    /* ════ UI 2.5s（資料層）：彈窗開啟動畫＝遊戲 UIAni_Popup_System（prologdepengroup-assets-_mx-uis-_mxcommon-_mxprolog-2025-07-02_…_4051877747.bundle；
+       legacy clip、60fps、Once、長 0.3333s；所有 key 切線 0／權重 1/3 ⇒ cubic-bezier(.33,0,.67,1)）。
+       掛在 219 個 UIPopup_* 根（含 Player 對應的 值日生彈窗＝UICharacterSelectPopup（2025-11-28 bundle，Animation autoplay）、
+       選項＝uipopup_option、篩選/排序、學生介紹、通知框、下載/版本/封鎖…）。原值（路徑 Center/Popup、Center/BlackBg/BlackBgClickArea）：
+         Popup 位置 y：−1552u @0 → −13.706u @0.1833 → 0 @0.3333
+         Popup scale：(1, 0.5, 1) @0 → (1, 1, 1) @0.1833（X 不變 → 只縱向壓扁）
+         Popup mColor.a：.02 @0 → 1 @0.2167
+         BlackBg mColor.a：.03 @0 → .9176 @0.1333（遮罩淡入）
+       百分比＝t/0.3333：55% / 65% / 40%。transform-origin 中心（NGUI pivot Center）。
+       這取代原先從影片粗量的 spFrameIn（scale .947→1、0.5s；2026-12-20 對 001_open_popup.mp4 逐幀重看確認是「由下方滑上來＋縱向展開＋淡入」）。 */
+    @keyframes baPopupMove {
+      0% { transform: translateY(calc(1552 * var(--gu))) scaleY(.5); }
+      55% { transform: translateY(calc(13.706 * var(--gu))) scaleY(1); }
+      100% { transform: translateY(0) scaleY(1); }
+    }
+    @keyframes baPopupAlpha { 0% { opacity: .02; } 65% { opacity: 1; } 100% { opacity: 1; } }
+    @keyframes baPopupBg { 0% { opacity: .033; } 40% { opacity: 1; } 100% { opacity: 1; } }
+    @keyframes baPopupBgDim { 0% { background-color: rgba(0, 0, 0, .018); } 40% { background-color: rgba(0, 0, 0, .55); } 100% { background-color: rgba(0, 0, 0, .55); } }
+    :is(#sidePanel, #spHelpPop, #spFilterPop) .sp-frame,
+    #skipConfirmBox, #appConfirmBox,
+    :is(#exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint, #volPanel, #postPanel) .sp-frame {
+      transform-origin: 50% 50%;
+      animation: baPopupMove .3333s cubic-bezier(.33, 0, .67, 1) both, baPopupAlpha .3333s cubic-bezier(.33, 0, .67, 1) both;
+    }
+    #sidePanel::before, #spHelpPop::before, #spFilterPop::before {
+      animation: baPopupBg .3333s cubic-bezier(.33, 0, .67, 1) both;
+    }
+    :is(#skipConfirm.show, #appConfirm.show, #exportPanel.open, #infoPanel.open, #settingsPanel.open, #rankPanel.open, #volPanel.open, #postPanel.open, #rotateHint.open) {
+      animation: baPopupBgDim .3333s cubic-bezier(.33, 0, .67, 1) both;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :is(#sidePanel, #spHelpPop, #spFilterPop) .sp-frame, #skipConfirmBox, #appConfirmBox,
+      :is(#exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint, #volPanel, #postPanel) .sp-frame,
+      #sidePanel::before, #spHelpPop::before, #spFilterPop::before,
+      :is(#skipConfirm.show, #appConfirm.show, #exportPanel.open, #infoPanel.open, #settingsPanel.open, #rankPanel.open, #volPanel.open, #postPanel.open, #rotateHint.open) {
+        animation: none !important;
+      }
+    }
+
     /* ════ UI 2.5n（P13）：換頁黑場＝遊戲 Now Loading（GAME_UI_SPEC §7.3 ＋ 2026-12-19 對 S06 011_013_back_to_lobby.png 像素重測，1920×1040：
        全黑 #000000；Tip 卡亮框外緣 (374,219)-(1545,814)＝1172×596＝left 19.48vw／top 21.06vh／61.04vw×57.31vh（規格寫的 476 高只量到卡的藍上半，重測更正）；
        框 3px #b2ddec＋框內 2px #a7bbca 深帶＋框外深藍柔光、圓角 12px；卡底漸層 #bfe5f4→#c9e5f8→#d9e6f1→#eceaef→#eae7ed；
@@ -3049,6 +3088,19 @@
       font-size: max(14px, 1.7vw); font-weight: 700; color: #1b5eae; text-align: center; line-height: 1.7;
       text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 1px 0 #fff, 1px 0 0 #fff, 0 -1px 0 #fff, -1px 0 0 #fff;
     }
+    /* UI 2.5r：Tip 卡改遊戲真圖（LoadingImage_XX，含 Tip! logo＋卡框＋標題條＋插圖＋說明行，全烘在貼圖裡）。
+       遊戲把貼圖固定畫在 5:3 矩形（置中）：1920×1040 的 (311,130)-(1608,910) ⇒
+       left 16.198vw／top 12.5vh／67.552vw×75.0vh（同一套 card_edges 偵測器對遊戲截圖與 Player 渲染都量到卡框 (374,219,1172,596)）；
+       1024×512 貼圖在遊戲裡也被縱向拉伸 1.2×填滿此矩形（1024×614 貼圖原生即 5:3）。
+       圖片載入成功才加 .nl-tipimg（失敗／舊 core pack 缺檔 → 走原本 CSS 卡框＋文字 fallback）。 */
+    /* image-rendering: pixelated＝nearest 取樣：遊戲這張 UITexture 是點取樣（同一套色histogram偵測：遊戲 Tip! 描邊 (60,169,246) ＝nearest 模擬 (60,170,247)，bilinear 會糊成 (132,201,244)） */
+    #nlTipImg { display: none; width: 100%; height: 100%; object-fit: fill; image-rendering: pixelated; }
+    #nlCard.nl-tipimg {
+      left: 16.198vw; top: 12.5vh; width: 67.552vw; height: 75vh;
+      background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; display: block;
+    }
+    #nlCard.nl-tipimg #nlTipImg { display: block; }
+    #nlCard.nl-tipimg #nlTipLabel, #nlCard.nl-tipimg #nlTipText { display: none; }
     /* UI 2.5q：Now Loading＝遊戲真 sprite＋prefab 座標（ui-_mxload-prefabs-2025-07-02_…_3948419356 的 Widget 2960×1440
        pivot BottomRight：原點＝畫面右下角；字母／dot pivot BottomLeft、Arona 群組 pivot Center。
        sprite：Common atlas 的 Loading_n1/o/w/l/a/d/i/n/g、Loading_dot、Loading_Arona、Loading_Halo、Loading_Halo_2
@@ -3332,6 +3384,7 @@
   <!-- UI 2.5n（P13）：換頁黑場＝遊戲 Now Loading（全黑＋Tip 卡 19.48vw/21.06vh/61.04vw×57.31vh＋右下 Now Loading…；幾何＝2026-12-19 像素重測） -->
   <div id="fade">
     <div id="nlCard">
+      <img id="nlTipImg" alt="" />
       <div id="nlTipLabel" aria-hidden="true">Tip!</div>
       <div id="nlTipText"></div>
     </div>

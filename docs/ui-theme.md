@@ -751,3 +751,40 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   ② 本次只改 Now Loading；Tip 卡內容（插圖／標題條／說明行／文案）與 Tip 卡動畫仍 UNRESOLVED（本地資料沒有 Tip 卡 prefab）；
   ③ core pack 需跑 Assets repo 的 Build & Release workflow（`manual/ui` 已提交）才會進線上／安裝版；在那之前 Player 走文字後備。
 - 驗證：1920×1040 exit=0（109 PASS、0 FAIL；像素層 83/83）、720×900 exit=0（25 PASS、0 FAIL）、console 零錯誤、Electron 歸零；gcl 99/99 ±3；lint／vite build OK。
+
+## UI 2.5r（2026-12-20）：Now Loading Tip 卡＝遊戲真圖（LoadingImage）＋Now Loading 事件音（UIAudioPlay）
+
+- **資料（Tip 卡）**：遊戲的 Tip 卡其實是**一張完整貼圖**（`LoadingImage_XX_<lang>`）：`Tip!` logo＋卡框＋白色標題條＋插圖＋底部說明行（含黃底關鍵字）全部烘在圖裡。先前 Player 只畫 CSS 卡框＋一句 `about.h1` 文字，卡內全空。
+  - 來源：JP bundle `prologgroup-assets-_mx-addressableasset-uis-01_common-12_loading-_mxprolog-2025-07-02_…_493531236.bundle`（jp 57 張、kr 57 張）＋ Global bundle（baad 下載 `…2024-11-18…`：tw/en/th/kr 各 57 張）。
+  - 只收「Tip 卡型」：alpha>16 bbox x0<40、y0<40、寬>900 ⇒ **51 張**（tw 13／en 14／jp 12／kr 12；ID 11..21＋57，tw 另 48、en 另 26/48）。腳本 `Assets/scripts/extract_loading_tips.py` → `manual/ui/loading_tip_<lang>_<id>.webp`＋`data/loading_tips_manifest.json`。
+  - **無損 WebP**：lossy q90 的 4:2:0 色度抽樣會把 `Tip!` 的細藍描邊糊成灰藍（同一個色 histogram 偵測：遊戲描邊 (60,169,246)、無損 (54,156,227)、lossy (82,147,191)）→ 51 張共 12 MB。
+- **幾何**：貼圖固定畫在置中的 5:3 矩形；1920×1040 的 (311,130)-(1608,910) ⇒ `left 16.198vw／top 12.5vh／67.552vw×75.0vh`（`object-fit: fill`）。
+  1024×512 的貼圖在遊戲裡也被縱向拉伸 1.2× 填滿（1024×614 的原生即 5:3；兩者 alpha bbox 同為 22..997 × 13..465）。同一套 `card_edges` 偵測器對遊戲截圖與 Player 渲染都量到 (374,219,1172,596)。
+  `image-rendering: pixelated`（nearest）：遊戲這張 UITexture 是點取樣（同偵測器：遊戲描邊 (60,169,246) ＝ nearest 模擬 (60,170,247)，bilinear 會糊成 (132,201,244)）。
+- **Player**：`#nlCard` 內新增 `#nlTipImg`；圖片載入成功才加 `.nl-tipimg`（卡片框／Tip! 文字／說明行隱藏、卡框改為貼圖矩形）；失敗或舊 core pack 缺檔 → 沿用 2.5n 的 CSS 卡框＋`#nlTipLabel`＋`#nlTipText`（幾何 19.48vw／21.06vh／61.04vw×57.31vh 不變）。`NL_TIP_IMGS` 按 `uiLang` 抽圖（避免連兩次同張）；`applyDocLang()` 預載目前語言整組；`ba_debug.ui.nlTipFixed(id)`／`nlTipInfo()` 供探針固定 #12（＝遊戲截圖 011_013_back_to_lobby 的 LoadingImage_12_tw）。
+- **打包版資產路徑修正**：`<img src="assets/ui/…">` 相對路徑在 file:// 打包版指到 asar；`#nlNow img`、`#nlTipImg` 與 `loading_arona` 探測改走 `assetUrl()`（prod＝`app://`，dev 不變）。
+- **事件音（UIAudioPlay）**：prefab `UIRepeater` 根掛 `UIAudioPlay`：GUID `6ad35e83…` → Addressables catalog（global `catalog_Android.bytes`）→ address `audio/sfx_ui/ui_loading` → AudioClip **`UI_Loading`**（0.2029s；JP `prologgroup-…-audio-sfx_ui-…-2025-07-02_…_111225486.bundle`）。原值 volume 0.3、pitch 0.7、mixer Fx UI、delay 0、randomPitch 0。`extract_ui_sfx.py` 增抽 `manual/ui/ui_loading.ogg`（manifest 附 `uiaudioplay` 原值）。Player：`showNowLoading()` 在黑場由關→開時 `playUiSfx('loading', { vol: 0.3, rate: 0.7 })`（gain＝0.3×0.794×音效滑桿、playbackRate 0.7）。
+- **探針**：`ui25n-nowloading` 改驗 `.nl-tipimg` 幾何（311,130,1297×780）／`#nlTipImg` naturalWidth 1024×512＋src `loading_tip_tw_12.webp`／無 CSS 框／fallback 卡框仍在；新增 `ui25r-nlsfx`（rec dur≈0.2029、rate 0.7、gain 0.2382）；`ui25-pixel`：`card_border` 期望值重測更正為 (180,234,250)（舊 (175,215,231) 對同一張 S06 截圖本身差 19，連遊戲原圖都會 FAIL；已用 `--nl 遊戲截圖` 驗證 11/11），其餘 NL 11 項全過。
+- **如實記錄**：① `LoadingImageExcel`（每張圖的 DisplayWeight）在加密的 `Excel.zip`（global `Preload/TableBundles/Excel.zip`，需要密碼）→ 抽不到權重；Player 對 51 張等機率抽（權重 UNRESOLVED）。
+  ② 非 Tip 卡型的漫畫式 LoadingImage（35/語言）不出貨：它們沒有卡框、透明背景，遊戲內顯示框／是否納入輪替沒有 prefab/表可證（只出貨有截圖證據的 Tip 卡型）。
+  ③ zh-CN 沒有對應貼圖（國服另包）→ 保持 CSS 文字卡 fallback。④ 探針 1920 一次出現 `hud hide_btn` 高度 70（tol 6）的偶發失敗，重跑 61、58 皆 PASS（與本輪改動無關，未修）。
+- 驗證：1920×1040 exit=0（111 條 PASS、0 FAIL；像素層 83/83）、720×900 exit=0（27 條 PASS、0 FAIL）、console 零錯誤、Electron 歸零；已親眼看 `11_nowloading`（遊戲 tip 卡＋Tip! logo＋Now Loading 完整）；gcl 99/99；lint／vite build OK。
+
+## UI 2.5s（2026-12-20）：彈窗開啟動畫＝遊戲 UIAni_Popup_System＋彈窗控件按壓縮放＝UIAni_Button_Scale
+
+- **普查**：掃 1,050 個 2025-07-02 `ui-*` prefab bundle（＋ 2025-11-28 的 `UICharacterSelectPopup`）的 legacy `Animation` 元件 →
+  外部 clip 來自兩個 bundle：`assets-_mx-uis-_mxcommon-_mxdependency-animationclips-2025-07-02_…_687535533`（756 clips）與
+  `prologdepengroup-assets-_mx-uis-_mxcommon-_mxprolog-2025-07-02_…_4051877747`（102 clips）；共 704 個 clip 被參照。產物 `ui26/ui_anim_all_named.json`。
+- **UIAni_Popup_System**（`prolog…4051877747`，legacy 60fps、Once、0.3333s；所有 key 切線 0／權重 1/3 ⇒ `cubic-bezier(.33,0,.67,1)`）：
+  - 路徑 `Center/Popup` 位置 y：−1552u @0 → −13.706u @0.1833 → 0 @0.3333；scale：(1, .5, 1) @0 → (1, 1, 1) @0.1833；mColor.a：.02 @0 → 1 @0.2167。
+  - 路徑 `Center/BlackBg/BlackBgClickArea` mColor.a：.03 @0 → .9176 @0.1333。
+  - 掛在 **219 個** `UIPopup_*` 根上（含 Player 對應的：值日生彈窗 `UICharacterSelectPopup`（2025-11-28 bundle，Animation autoplay=True）、`uipopup_option`、`uipopup_filtersort`／`uipopup_sort`、`uiinformationpopup`、`uipopup_*` 通知／下載／版本／封鎖／選單…）。
+  - 影片佐證：對 `001_open_popup.mp4`（TW 2026-12，1920×1040）逐幀看 t≈1.45–1.55s：彈窗**由下方滑上來＋淡入＋縱向展開**（水平寬度不變），與 clip 一致；2.5b 由影片粗量的 `spFrameIn`（scale .947→1、0.5s）是誤讀，本輪以資料為準取代。
+- **Player**：`@keyframes baPopupMove`／`baPopupAlpha`／`baPopupBg`（遮罩 ::before opacity .033→1＠40%）／`baPopupBgDim`（容器背景 rgba .018→.55＠40%）；
+  套在 `#sidePanel/#spHelpPop/#spFilterPop .sp-frame`、`#skipConfirmBox/#appConfirmBox`、`#exportPanel/#infoPanel/#settingsPanel/#rankPanel/#rotateHint/#volPanel/#postPanel .sp-frame` 與其遮罩（0.3333s、每段 smoothstep、`transform-origin: 50% 50%`）。`prefers-reduced-motion` 停用。
+- **UIAni_Button_Scale**：legacy 60fps、Once、0.1667s；Scale 1 → .955 @0.0833 → .95 @0.1667（同為 smoothstep）。il2cpp 反彙編（`MXButton.PlayDownAnimation` 0x4577E9C：`Utility.Play(anim, clip.name, false, onComplete)`；`PlayUpAnimation` 0x4577FE4：`Utility.ReverseNonTimeScale(anim, clip, onComplete)`）＝按下正向縮到 .95、放開反向回 1。
+  參照它的控件（prefab 掃描）：選項視窗分頁／選項鈕（`Game/Graphic/Sound/Notice/Title`、`Default/Short/Long/Instant/Fast/Slow/VeryShort`、`AutoOn/AutoOff`…）、篩選排序（`Filter/Sort/Icon_*/SwitchObject_Columns_*`）、值日生彈窗 `SearchBtn`、欄位背包按鈕；**大型取消／確認鈕與 ✕ 沒有**（底列／頂部鈕也沒有——P14）。Player 以 Web Animations API（不寫 CSS `:active` transform，避免破壞 P14 探針）套在對應控件：`#settingsPanel .set-tabs button`／`.segs button`、`#exportPanel .exp-opts button`、`#sidePanel #spSearchBtn`、`#spFilterPop .sp-ftab`（166.7ms、easing、fill forwards；放開反向並在結束 cancel）。
+- **查過但不搬（資料說不該搬）**：`UIAni_Memorrylobby`（只動 `GrowthLabel/BG` 滑入 0.1667s，不是 HUD 進場）；`UIAni_Char_Detail`（背包角色詳細面板的欄位滑動，不是 Player 的資訊面板）；`UIAni_Button_Scale_Half/Out`（任務列表按鈕／`uinotice` 分頁）；`UIAni_Trans_LobbyBottom_Open/Close`（主大廳底列收合；P15 紀念大廳 HUD 是淡出，實測不同）；`UIAni_CharacterCardTween`（卡片翻面，Player 無對應動畫）。
+- **探針**：`ui20_probe_main.js` 新增 `ui25s-popupanim`（.sp-frame／通知框／遮罩 ::before／overlay 的 animationName＋0.3333s＋cubic-bezier(.33,0,.67,1)；`#setTabBtnMain` pointerdown→WAAPI 1→.955→.95 @166.7ms、pointerup→反向）。另以 scratch `ui26/popup_anim_shots.js` 擷 6 相位（t=17/60/120/180/250/333ms）目視：由下浮上來、淡入、就位。
+- **如實記錄**：① `UICharacterSelectPopup` 本地最新只到 2025-11-28（2026 的 ui prefab 集沒有更新版）；2026 的 `mxprolog` clip bundle 沒有 `UIAni_Popup_System`（未變動）。② 按壓縮放是「控件類型對應」不是逐 prefab 對等：Player 的分頁／選項鈕／搜尋鈕／篩選分頁對到遊戲有接 clip 的控件型，未逐顆驗證。
+- 驗證：1920×1040 exit=0（111 條 PASS、0 FAIL；像素層 83/83）、720×900 exit=0（27 條 PASS、0 FAIL）、console 零錯誤、Electron 歸零；gcl 99/99；lint／vite build OK。

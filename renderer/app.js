@@ -5687,7 +5687,7 @@ window.ba_debug = {
     cameraTargetY,
   }),
   dbgExport: () => ({ exporting, animActive, animAbort, exportingDlg: !!exportBalloonActive }),
-  ui: { toast: showToast, err: showErr, fadeIn, fadeOut },
+  ui: { toast: showToast, err: showErr, fadeIn, fadeOut, nlTipFixed: (id) => { _nlTipFixedId = id; }, nlTipInfo: () => ({ lang: uiLang, key: _nlTipImgKey, fixed: _nlTipFixedId }) },
   hudHide: () => ({ idle: hud.classList.contains('idle'), manual: hudManualHidden, ms: HUD_IDLE_MS }),
   bgm: () => ({ file: bgmFilename, src: bgmAudio ? String(bgmAudio.src).split('/').pop() : null, paused: bgmAudio ? bgmAudio.paused : null, dead: bgmAudio ? !!bgmAudio.__bgmDead : null }),
   anim: {
@@ -5831,6 +5831,7 @@ function setUiLanguage(mode) {
 function applyDocLang() {
   try { document.documentElement.lang = i18nTag(uiLang); } catch {}
   try { document.documentElement.style.setProperty('--uiFont', uiFontFor(uiLang)); } catch {}   // UI 2.0：介面字體跟遊戲（TW=Noto Sans TC／JP·KR·EN=Malgun）
+  try { preloadNlTips(); } catch {}   // UI 2.5r：預載目前語言的 Now Loading Tip 卡貼圖
 }
 // UI 2.0（2026-12-18）：介面字體按語言選——與 #chatDialog 的 --chatFont / balloonFont 同一套規則。
 // 之前 :root 的 --uiFont 寫死 Malgun 領頭 → zh-TW 介面被 Malgun（韓文字型）渲染，與遊戲 TW 不符。
@@ -9775,11 +9776,61 @@ let fadeTimer = null;
 // UI 2.5n（P13）：換頁黑場＝Now Loading（淡出 0.05s；Tip 文字輪替）。body.fade-on 讓 CSS 隱藏舊 #loading 半透明層。
 const NL_TIPS = ['about.h1', 'about.h2', 'about.h3'];
 let _nlTipIdx = 0;
+// UI 2.5r：Tip 卡真圖（遊戲 LoadingImage 的 Tip 卡型貼圖：含 Tip! logo＋卡框＋標題條＋插圖＋說明行）。
+// 來源：Assets scripts/extract_loading_tips.py → manual/ui/loading_tip_<lang>_<id>.webp → core pack assets/ui/。
+// 可用的 tip ID：Tip 卡型＝11..21＋57（tw 另有 48、en 另有 26/48）。cn 沒有對應貼圖（國服另包）→ 維持 CSS 卡框＋文字 fallback。
+const NL_TIP_IMGS = {
+  tw: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 48, 57],
+  en: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 26, 48, 57],
+  jp: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 57],
+  kr: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 57],
+};
+let _nlTipImgKey = null;     // 目前顯示的 loading_tip_<key>.webp（null＝未知／fallback）
+let _nlTipLastId = null;     // 上一張 tip（避免連兩次同一張）
+let _nlTipFixedId = null;    // 探針用：固定 tip id（null＝隨機）
+function nlTipLangKey() {
+  return (uiLang === 'tw' || uiLang === 'jp' || uiLang === 'en' || uiLang === 'kr') ? uiLang : null;
+}
+function nlTipPickId(langKey) {
+  const ids = NL_TIP_IMGS[langKey] || [];
+  if (!ids.length) return null;
+  if (_nlTipFixedId != null && ids.includes(_nlTipFixedId)) return _nlTipFixedId;
+  let id = ids[Math.floor(Math.random() * ids.length)];
+  if (ids.length > 1 && id === _nlTipLastId) id = ids[(ids.indexOf(id) + 1) % ids.length];
+  _nlTipLastId = id;
+  return id;
+}
+function setNlTipImage() {
+  const card = document.getElementById('nlCard');
+  const img = document.getElementById('nlTipImg');
+  if (!card || !img) return;
+  const langKey = nlTipLangKey();
+  const id = langKey ? nlTipPickId(langKey) : null;
+  if (!id) { card.classList.remove('nl-tipimg'); _nlTipImgKey = null; img.removeAttribute('src'); return; }
+  const key = `${langKey}_${String(id).padStart(2, '0')}`;
+  if (_nlTipImgKey === key && img.complete && img.naturalWidth > 0) { card.classList.add('nl-tipimg'); return; }
+  _nlTipImgKey = key;
+  img.onload = () => { if (_nlTipImgKey === key) card.classList.add('nl-tipimg'); };
+  img.onerror = () => { if (_nlTipImgKey === key) { card.classList.remove('nl-tipimg'); _nlTipImgKey = null; } };
+  img.src = assetUrl(`assets/ui/loading_tip_${key}.webp`);
+}
+function preloadNlTips() {
+  const langKey = nlTipLangKey();
+  if (!langKey) return;
+  for (const id of (NL_TIP_IMGS[langKey] || [])) {
+    try { const im = new Image(); im.src = assetUrl(`assets/ui/loading_tip_${langKey}_${String(id).padStart(2, '0')}.webp`); } catch {}
+  }
+}
 function showNowLoading() {
+  const wasOn = fadeEl.classList.contains('on');
   const tip = document.getElementById('nlTipText');
   if (tip) { try { tip.textContent = t(NL_TIPS[_nlTipIdx++ % NL_TIPS.length]); } catch {} }
+  setNlTipImage();
   fadeEl.classList.add('on');
   document.body.classList.add('fade-on');
+  // UI 2.5r：Now Loading 事件音＝遊戲 UIRepeater 的 UIAudioPlay（audio address audio/sfx_ui/ui_loading；
+  // volume 0.3、pitch 0.7、mixer Fx UI 疊 Fx Bus -2 dB）。黑場由關→開才播（對應遊戲 OnEnable 播一次）。
+  if (!wasOn) { try { playUiSfx('loading', { vol: 0.3, rate: 0.7 }); } catch {} }
 }
 function fadeIn() {
   showNowLoading();
@@ -9793,12 +9844,18 @@ function fadeOut() {
   document.body.classList.remove('fade-on');
 }
 
-// UI 2.5q：Now Loading 用遊戲真 sprite（assets/ui/loading_*.png，core pack 出貨）；舊 core pack 缺檔時退回文字版（.nl-fallback）
+// UI 2.5q／2.5r：Now Loading 用遊戲真 sprite＋Tip 真圖（assets/ui/loading_*.png／loading_tip_*.webp，core pack 出貨）；
+// 舊 core pack 缺檔時退回文字版（.nl-fallback）＋CSS 卡框。打包版（file://）必須走 app:// 才找得到 userData/assets，
+// 所以 <img> 的 src 在這裡統一改寫成 assetUrl()（dev／網頁版維持相對路徑，改寫後相同）。
 (() => {
   try {
+    for (const img of document.querySelectorAll('#nlNow img')) {
+      const rel = img.getAttribute('src');
+      if (rel) img.src = assetUrl(rel);
+    }
     const probe = new Image();
     probe.onerror = () => document.getElementById('nlNow')?.classList.add('nl-fallback');
-    probe.src = 'assets/ui/loading_arona.png';
+    probe.src = assetUrl('assets/ui/loading_arona.png');
   } catch {}
 })();
 
@@ -17096,7 +17153,7 @@ init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__p
 // 設定→視覺效果「UI 音效」可關（localStorage ba_uisound=0）。
 // 用 var（非 const）避免模組初始化順序造成 TDZ。
 // ═══════════════════════════════════════════════════════════════════════════
-var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back' };
+var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back', loading: 'ui_loading' };
 var UI_SFX_GAIN = Math.pow(10, -2 / 20);   // 遊戲 DefaultMix：Fx UI 0 dB 疊 Fx Bus -2 dB
 var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, rotateX: 1, rotateOk: 1, volCloseX: 1, postCancel: 1, postCloseX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
 var UI_SFX_SILENT_IDS = { btnSkip: 1 };     // 遊戲 SkipButton：SoundUniqueId=""、PlaySound=0
@@ -17113,7 +17170,8 @@ function uiSfxBuffer(kind) {
   }
   return uiSfxBuf.get(kind);
 }
-function playUiSfx(kind) {
+// opt：{ vol, rate }——UIAudioPlay 事件音用（遊戲 source.volume=vol、source.pitch=rate；點擊音不傳＝1.0）。
+function playUiSfx(kind, opt) {
   if (!UI_SFX_FILES || !UI_SFX_FILES[kind]) return;
   if (!uiSfxEnabled()) return;
   try { if (document.body.classList.contains('wallpaperMode')) return; } catch {}
@@ -17123,8 +17181,9 @@ function playUiSfx(kind) {
     if (!buf) return;
     const src = ctx.createBufferSource();
     src.buffer = buf;
+    if (opt && opt.rate) src.playbackRate.value = opt.rate;
     const g = ctx.createGain();
-    g.gain.value = UI_SFX_GAIN * volGain('sfx');   // UI 2.5l（P11）：音效滑桿
+    g.gain.value = (opt && opt.vol != null ? opt.vol : 1) * UI_SFX_GAIN * volGain('sfx');   // UI 2.5l（P11）：音效滑桿
     src.connect(g).connect(ctx.destination);
     try { src.start(); } catch {}
   }).catch(() => {});
@@ -17147,3 +17206,56 @@ document.addEventListener('pointerdown', (e) => {
     if (ck.checked) playUiSfx('click');
   });
 })();
+
+// ═══════════════════════════════════════════════════════════════════════════
+// UI 2.5s（資料層）：按壓縮放＝遊戲 UIAni_Button_Scale（MXButton.Clip）
+//   出處：prologdepengroup-assets-_mx-uis-_mxcommon-_mxprolog-2025-07-02_…_4051877747.bundle
+//   clip：legacy、60fps、Once、0.1667s；Scale 1 → .955 @0.0833 → .95 @0.1667（每段切線 0／權重 1/3 ⇒ cubic-bezier(.33,0,.67,1)）。
+//   觸發（il2cpp）：MXButton.PlayDownAnimation → Utility.Play(anim, clip.name, false)（按下由 1 縮到 .95）；
+//                   PlayUpAnimation → Utility.ReverseNonTimeScale(anim, clip)（放開反向回到 1）。
+//   哪些控件有接（2025-07-02 prefab 掃描）：選項視窗分頁/選項鈕（uipopup_option：Game/Graphic/Sound/Notice/Title、
+//   Default/Short/Long/Instant/Fast/Slow…）、篩選排序（Filter/Sort/SwitchObject_Columns_*）、值日生彈窗 SearchBtn、
+//   欄位背包按鈕…。大型「取消／確認」鈕與 ✕ 沒有接；底列／頂部鈕也沒有（P14 實測按壓不變）→ 只套對應的控件。
+//   用 Web Animations API（不寫 CSS :active transform——P14 探針要求 :active 規則 transform 全 none）。
+// ═══════════════════════════════════════════════════════════════════════════
+var UI_BTN_SCALE_SEL = '#settingsPanel .set-tabs button, #settingsPanel .segs button, #exportPanel .exp-opts button, #sidePanel #spSearchBtn, #spFilterPop .sp-ftab';
+var UI_BTN_SCALE_DOWN = [
+  { transform: 'scale(1)', offset: 0 },
+  { transform: 'scale(.955)', offset: 0.5 },
+  { transform: 'scale(.95)', offset: 1 },
+];
+var UI_BTN_SCALE_UP = [
+  { transform: 'scale(.95)', offset: 0 },
+  { transform: 'scale(.955)', offset: 0.5 },
+  { transform: 'scale(1)', offset: 1 },
+];
+var _uiBtnScaleAnims = new WeakMap();
+function _uiBtnScalePlay(el, frames) {
+  try {
+    if (!el || typeof el.animate !== 'function') return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const prev = _uiBtnScaleAnims.get(el);
+    if (prev) { try { prev.cancel(); } catch {} }
+    const a = el.animate(frames, { duration: 166.7, easing: 'cubic-bezier(.33, 0, .67, 1)', fill: 'forwards' });
+    _uiBtnScaleAnims.set(el, a);
+    if (frames === UI_BTN_SCALE_UP) {
+      a.onfinish = () => { try { a.cancel(); } catch {} if (_uiBtnScaleAnims.get(el) === a) _uiBtnScaleAnims.delete(el); };
+    }
+  } catch {}
+}
+document.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  const el = e.target && e.target.closest ? e.target.closest(UI_BTN_SCALE_SEL) : null;
+  if (!el || el.disabled) return;
+  _uiBtnScalePlay(el, UI_BTN_SCALE_DOWN);
+}, true);
+document.addEventListener('pointerup', (e) => {
+  if (e.button !== 0) return;
+  const el = e.target && e.target.closest ? e.target.closest(UI_BTN_SCALE_SEL) : null;
+  if (!el) return;
+  if (_uiBtnScaleAnims.get(el)) _uiBtnScalePlay(el, UI_BTN_SCALE_UP);
+}, true);
+document.addEventListener('pointercancel', (e) => {
+  const el = e.target && e.target.closest ? e.target.closest(UI_BTN_SCALE_SEL) : null;
+  if (el && _uiBtnScaleAnims.get(el)) _uiBtnScalePlay(el, UI_BTN_SCALE_UP);
+}, true);

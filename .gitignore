@@ -6,6 +6,7 @@ assets/*
 !assets/ui/
 assets/ui/*.png
 assets/ui/*.ogg
+assets/ui/*.webp
 !assets/ui/ui_i18n.json
 !assets/clickfx/
 # clickfx 目錄只收自製的仿製模組（clickFx.js/.css）；
