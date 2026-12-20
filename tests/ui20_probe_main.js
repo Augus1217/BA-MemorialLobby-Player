@@ -956,6 +956,20 @@ app.whenReady().then(async () => {
   // Tip! 在卡上緣上方奶白＋天藍描邊、Now Loading 白字 3px #06539b 描邊斜體；body.fade-on 期間 #loading 必須隱藏）
   await js(`window.ba_debug.ui.fadeIn()`);
   await sleep(500);
+  // UI 2.5p：Now Loading 動畫＝遊戲 UIAni_Repeat 1（2.4167s loop：字串 alpha 脈動／三點彈跳／圖示 scaleX 翻轉）
+  const nlAnim = await js(`(() => {
+    const g = (s) => document.querySelector(s);
+    const nm = (s) => { const c = getComputedStyle(g(s)); return { name: c.animationName, dur: c.animationDuration, ease: c.animationTimingFunction, iter: c.animationIterationCount }; };
+    const out = {
+      word: nm('#nlWord'), dots: [nm('.nl-dot:nth-child(1)'), nm('.nl-dot:nth-child(2)'), nm('.nl-dot:nth-child(3)')],
+      icon: nm('#nlIcon'), iconSpin: nm('#nlSpin'),
+      nAnim: document.getAnimations().filter(a => a.animationName && /^nl/.test(a.animationName)).length,
+    };
+    // 凍結在 t=0（靜止版面）讓後面的像素量測與先前常數一致
+    for (const a of document.getAnimations()) { if (a.animationName && /^nl/.test(a.animationName)) { a.pause(); a.currentTime = 0; } }
+    return out;
+  })()`);
+  await sleep(80);
   await shot('11_nowloading');
   const nl = await js(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -996,6 +1010,11 @@ app.whenReady().then(async () => {
     && nl.nowText === 'Now Loading...' && nl.tipLabel === 'Tip!' && !!nl.tipText
     && nl.fadeOn && nl.loadingHidden && nl.fadeOnAfter === false;
   console.log('[ui20] ui25n-nowloading=' + JSON.stringify(nl) + ' → ' + (nlOk ? 'PASS' : 'FAIL'));
+  const nlAnimOk = nlAnim.word.name === 'nlWordPulse' && nlAnim.dots.map((d) => d.name).join(',') === 'nlDot1,nlDot2,nlDot3'
+    && nlAnim.icon.name === 'nlIconFlip' && nlAnim.iconSpin.name === 'spin'
+    && nlAnim.word.dur === '2.4167s' && nlAnim.icon.dur === '2.4167s' && nlAnim.word.iter === 'infinite'
+    && nlAnim.word.ease === 'cubic-bezier(0.33, 0, 0.67, 1)' && nlAnim.nAnim === 5;
+  console.log('[ui20] ui25p-nlanim=' + JSON.stringify(nlAnim) + ' → ' + (nlAnimOk ? 'PASS' : 'FAIL'));
 
   // UI 2.5i（P14）：按壓回饋——所有 :active 規則的 transform 必須是 none（遊戲按壓本體不變，放開才生效）
   const p14 = await js(`(() => {
@@ -1097,5 +1116,5 @@ app.whenReady().then(async () => {
       if (r.stderr) console.log(r.stderr.trim()); }
   } else console.log('[ui20] ui25-pixel=SKIP（非 1920×1040）');
   console.log('[ui20] console 錯誤:', errors.length ? errors.join(' | ') : '無');
-  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && volOk && postOk && nlOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
+  finish(structOk && fontOk && sfxOk && sfxBehaviorOk && polishOk && fogOk && pickerOk && dlgOk && expOk && expIxOk && infoOk && infoIxOk && p15Ok && hudTopOk && stgOk && stgTabsOk && rankOk && rankIxOk && p14Ok && rotOk && p12Ok && volOk && postOk && nlOk && nlAnimOk && pixelOk && grid === 'flex' && closed === 'none' && confirmShown && errors.length === 0 ? 0 : 1);
 });

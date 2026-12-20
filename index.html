@@ -3050,11 +3050,48 @@
       text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 1px 0 #fff, 1px 0 0 #fff, 0 -1px 0 #fff, -1px 0 0 #fff;
     }
     #nlNow {
-      position: absolute; right: 4.53vw; bottom: 5.19vh; display: flex; align-items: center; gap: 1.2vw;
+      position: absolute; right: 4.53vw; bottom: 5.19vh; display: flex; align-items: center; gap: 0;
       color: #fcfcfb; font-size: max(18px, 2.6vw); font-weight: 900; font-style: italic; letter-spacing: .01em; line-height: 1;
       -webkit-text-stroke: 6px #06539b; paint-order: stroke fill;
     }
+    #nlWord, #nlDots, .nl-dot { display: inline-block; }
+    #nlIcon { display: flex; margin-left: 1.2vw; }
     #nlNow img { width: 3.4vw; height: 3.4vw; min-width: 30px; min-height: 30px; animation: spin 3s linear infinite; }
+    /* 2026-12-20 UI 2.5p：Now Loading… 動畫＝遊戲資料 UIAni_Repeat 1（ui-_mxload-prefabs-2025-07-02_assets_all_3948419356.bundle
+       → Widget.Animation → assets-_mx-uis-_mxcommon-_mxdependency-animationclips-2025-07-02_assets_all_687535533.bundle）：
+       60fps legacy clip、wrap=Loop、長 2.4167s（145 幀）；關鍵影格切線 0、權重 1/3 ⇒ cubic-bezier(.33,0,.67,1)。
+       ① Loading 字串（10 字母）mColor.a：1.0↔0.8、週期 0.8333s（key 0/0.4167/0.8333/1.25/1.6667/2.0/2.4167）；
+       ② dot / dot(1) / dot(2) y：84→104→84（+20u），兩次波峰群 0.0833..0.65、1.25..1.8167（各 dot 峰時 0.2167／0.3667／0.4833、1.3833／1.5333／1.65）；
+       ③ Arona 群組（Arona/Halo/Halo_2）scaleX：1→0→1 兩次（0.4667..0.65..0.8333、1.6333..1.8167..2.0），同時 Halo↔Halo_2 alpha 交換（0.6167..0.65／1.7833..1.8167）。
+       Player 用文字＋spinner 近似（無 Arona/Halo sprite）：字串 alpha 脈動、三點彈跳、圖示 scaleX 翻轉。只在 #fade.on 時啟動（每次換頁從 t=0 起播）。 */
+    @keyframes nlWordPulse {
+      0% { opacity: 1; } 17.241% { opacity: .8; } 34.483% { opacity: 1; } 51.724% { opacity: .8; }
+      68.966% { opacity: 1; } 82.759% { opacity: .8; } 100% { opacity: 1; }
+    }
+    @keyframes nlDot1 {
+      0%, 3.448% { transform: translateY(0); } 8.966% { transform: translateY(calc(-20 * var(--gu))); }
+      15.172%, 51.724% { transform: translateY(0); } 57.241% { transform: translateY(calc(-20 * var(--gu))); }
+      63.448%, 100% { transform: translateY(0); }
+    }
+    @keyframes nlDot2 {
+      0%, 3.448% { transform: translateY(0); } 15.172% { transform: translateY(calc(-20 * var(--gu))); }
+      20%, 51.724% { transform: translateY(0); } 63.448% { transform: translateY(calc(-20 * var(--gu))); }
+      68.276%, 100% { transform: translateY(0); }
+    }
+    @keyframes nlDot3 {
+      0%, 3.448% { transform: translateY(0); } 20% { transform: translateY(calc(-20 * var(--gu))); }
+      26.897%, 51.724% { transform: translateY(0); } 68.276% { transform: translateY(calc(-20 * var(--gu))); }
+      75.172%, 100% { transform: translateY(0); }
+    }
+    @keyframes nlIconFlip {
+      0%, 19.31% { transform: scaleX(1); } 26.897% { transform: scaleX(0); } 34.483%, 67.586% { transform: scaleX(1); }
+      75.172% { transform: scaleX(0); } 82.759%, 100% { transform: scaleX(1); }
+    }
+    #fade.on #nlWord { animation: nlWordPulse 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on .nl-dot:nth-child(1) { animation: nlDot1 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on .nl-dot:nth-child(2) { animation: nlDot2 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on .nl-dot:nth-child(3) { animation: nlDot3 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on #nlIcon { animation: nlIconFlip 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
     body.fade-on #loading { display: none !important; }
 </style>
   <script>
@@ -3262,7 +3299,7 @@
       <div id="nlTipLabel" aria-hidden="true">Tip!</div>
       <div id="nlTipText"></div>
     </div>
-    <div id="nlNow"><span>Now Loading...</span><img id="nlSpin" alt="" src="assets/loading/spinner.png" /></div>
+    <div id="nlNow"><span id="nlWord">Now Loading</span><span id="nlDots"><span class="nl-dot">.</span><span class="nl-dot">.</span><span class="nl-dot">.</span></span><span id="nlIcon"><img id="nlSpin" alt="" src="assets/loading/spinner.png" /></span></div>
   </div>
   <!-- 螢幕閱讀器：錯誤用 alert 立即播報；toast/載入用 polite 不打斷 -->
   <div id="err" role="alert" aria-live="assertive"></div>

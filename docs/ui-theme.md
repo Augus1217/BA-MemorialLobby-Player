@@ -706,3 +706,30 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   修正前實測值：dy −4.5、wh 18×18、cap 31 → 三項皆會 FAIL。
 - 驗證：1920×1040 exit=0（108 條 PASS、0 FAIL；像素層 83/83）、720×900 exit=0（24 條 PASS、0 FAIL；像素 SKIP）、console 零錯誤、Electron 歸零；
   gcl 99/99 ±3；lint／vite build OK；已親眼看 `04_export` 的 FPS 列與 `09_vol` 的滑桿（藍點置中、100% 時疊在右端蓋上）。
+
+## UI 2.5p（2026-12-20）：Now Loading 動畫＝遊戲 `UIAni_Repeat 1`（資料抽取）
+
+- **資料出處**（`~/BA-Agent-Archive/BA-Agent-Output39/data/prep/ui26/`：`loading_text_tree.txt`、`clip_UIAni_Repeat_1.json`、`NOWLOADING_ANIM.md`）：
+  1. prefab：`ui-_mxload-prefabs-2025-07-02_assets_all_3948419356.bundle`（內層名 `…_assets_ui/uirepeater.bundle`）＝根 `UIRepeater`
+     （`UIPanel`＋`UIAudioPlay`＋`UIRepeater` script）→ `Widget`（legacy `Animation` 元件、autoplay）→
+     `Loading`（10 個字母 sprite：`Loading_n1/o/w/l/o/a/d/i/n/g`）、`dot`/`dot (1)`/`dot (2)`（`Loading_dot`）、
+     `Arona`（`Loading_Halo`、`Loading_Halo_2`、`Loading_Arona`）；sprite 在 `prologdepengroup-assets-_mx-uis-atlas-_mxprolog-2025-07-02_assets_all_3367660361.bundle` 的 Common atlas。
+  2. clip：`UIAni_Repeat 1`（`assets-_mx-uis-_mxcommon-_mxdependency-animationclips-2025-07-02_assets_all_687535533.bundle`，path id −7277044100640128338）：
+     legacy、`m_SampleRate` 60、`m_WrapMode` 2（Loop）、最長 key 2.416667s（145 幀）；所有 keyframe 切線 0、權重 1/3（＝smoothstep，CSS 對應 `cubic-bezier(.33,0,.67,1)`）。
+- **曲線（原值）**：
+  - `Loading` `mColor.a`：1.0 @0 → 0.8 @0.4167 → 1.0 @0.8333 → 0.8 @1.25 → 1.0 @1.6667 → 0.8 @2.0 → 1.0 @2.4167（字串 alpha 1↔0.8 脈動、週期 0.8333s）。
+  - `dot` / `dot (1)` / `dot (2)` Position y：84→104→84（+20u＝`calc(20 * var(--gu))`）；兩波：0.0833–0.3667 / 1.25–1.5333（dot）、0.0833–0.4833 / 1.25–1.65（dot (1)）、0.0833–0.65 / 1.25–1.8167（dot (2)）；
+    峰時 0.2167 / 0.3667 / 0.4833 與 1.3833 / 1.5333 / 1.65（三點依序彈起）。
+  - `Arona/Arona`、`Arona/Halo`、`Arona/Halo_2` Scale x：1→0→1 兩次（0.4667→0.65→0.8333、1.6333→1.8167→2.0）；
+    同時 `Arona/Halo` alpha 1→0.01961 @0.6167–0.65、`Arona/Halo_2` alpha 0.01961→1 @0.6167–0.65（1.7833–1.8167 換回）＝Arona 翻面時換光環。
+- **Player 實作**（`index.html` `#nlNow` 拆成 `#nlWord`＋`#nlDots`（3 個 `.nl-dot`）＋`#nlIcon`；`#nlNow` textContent 仍為 `Now Loading...`）：
+  `@keyframes nlWordPulse / nlDot1 / nlDot2 / nlDot3 / nlIconFlip`，百分比＝clip 時間 / 2.4167s；只在 `#fade.on` 時啟動（每次換頁從 t=0 起播）；
+  圖示（`spinner.png`）保留原本 3s 旋轉，另加 scaleX 翻轉。
+- **如實記錄**：① Player 沒有 Arona／Halo sprite（在遊戲 atlas，未進 core pack）→ 用現有 spinner 代替，只重現翻面（scaleX 0）與字串／點的動畫；
+  ② 字串用字型排版（非遊戲 10 個字母 sprite），點的間距隨字型而非 prefab 的座標；
+  ③ Tip 卡（`#nlCard`）本身在錄影 `001_004_f1_cafe_rec.mp4` 是 1 幀內瞬間出現（t=4.17 前後 mean 0→210）、之後靜止（卡片區域差分僅壓縮雜訊）；
+  本地 bundle 集找不到 Tip 卡 prefab（掃過 662+ 個 ui prefab 的內層名／GO 名／LocalizeKey／mText／欄位名，只有 `uirepeater` 這個 Now Loading widget）→ Tip 卡動畫 UNRESOLVED，待新資料。
+  ④ `UIRepeater` 元件本身無序列化欄位（dump：只有 `ClearAddressables()`）；clip 自帶 Loop。
+- **探針**：`ui20_probe_main.js` 新增 `ui25p-nlanim`（`#nlWord`／`.nl-dot:nth-child(1..3)`／`#nlIcon` 的 animationName、duration 2.4167s、timing cubic-bezier(0.33,0,0.67,1)、iteration infinite、`#nlSpin` 仍為 spin、`document.getAnimations()` 中 nl* 共 5 個）；
+  截圖前把 nl* 動畫凍結在 currentTime=0（讓 `11_nowloading` 與像素層 83 項常數一致）。另以 scratch `nl_anim_shots.js` 在 8 個相位截圖目視（`ui26/nl_anim_sheet.png`）。
+- 驗證：1920×1040 exit=0（109 條 PASS、0 FAIL；像素層 83/83）、720×900 exit=0（25 條 PASS、0 FAIL）、console 零錯誤、Electron 歸零；gcl 99/99 ±3；lint／vite build OK。
