@@ -795,3 +795,42 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
 - **根因**：`#infoPanel .info-meta .row` 寫死 `height: calc(91 * var(--gu))`；值太長換行時文字垂直置中溢出列高、壓到下一列。
 - **修**：改 `min-height: calc(91 * var(--gu)); height: auto; padding: calc(10 * var(--gu)) 0; line-height: 1.45; overflow-wrap: anywhere`——單行列仍 91u（44u×1.45＋20u ≤ 91），長值列自動長高、不重疊；右側卡隨內容變高，`#infoBody` 可捲動。
 - **探針**：`ui20_probe_main.js` 新增 `ui25d-info-wrap`（把第 2 列文字暫時換成長字串：列高 59.0→138.1px、與下一列 gap=0、還原後回到 59.0px）。1920×1040：112 PASS、0 FAIL、像素層 83/83。已親眼看 `ui26/info_wrap_shot.png`（興趣兩行、CV 正常在下一列）。
+
+## UI 2.6（2026-12-20）：實玩抓蟲班 33 條修正＋語音試播舞台（peek mode）
+
+- **來源**：8 班 dynamic workflow 實玩（產物 `~/BA-Agent-Archive/BA-Agent-Output39/data/prep/wf_play_20261220/`：417 張截圖、35 findings，獨立複核 33 reproduced／2 overturned）→ 本輪依報告修 bug 與 UX。
+- **語音試播舞台（使用者：「面板會擋住角色，怎麼解？」→ 採「按播放收起面板、只留輕量播放條」）**：
+  - 目的：紀念大廳台詞列按 ▶ → 一發入魂看到該組 Talk clip＋語音＋字幕氣泡，不被「學生介紹」彈窗（2078×1450u 置中＋黑遮罩）遮住。
+  - 做法：`playPreviewLine()` 建立 `preview` 後 `enterPreviewStage()`（`body.preview-stage`）：`#infoPanel` 與黑遮罩淡出（opacity 0、`inert`）、`#hud` 隱形＋`inert`；底部 `#previewBar`（「試播中」＋句號 `01 / 02`＋台詞＋進度條＋「重播這組」＋「回台詞清單」）。
+  - 多句組照 `scheduleGroupVoices()` 事件時間逐句出聲；`markPreviewLineEl()` 同步清單列與播放條（`#pbIdx`／`#pbText`／`#pbProgI`）；`previewFireLine()` 的 `timeupdate` 同步兩邊進度。
+  - 播完／「回台詞清單」／Esc → `stopPreview()` → `exitPreviewStage()`：移除 stage、清單 `scrollIntoView` 回剛播那組、焦點回播放鈕、`aria-hidden=false`；**Esc 分層**：試播中先停試播回清單，再按一次才關面板。
+  - `toggleInfoPanel(false)` 一定先 `stopPreview()`（修 **S04-F3**：原關面板後語音／氣泡／`busy='preview'`／`blockList` 變孤兒、重開接播下一句）；`refreshPreviewButtons()` 依 `state.introBlock || exporting` 禁用播放鈕＋title `info.playWait`（**S04-F5**），intro 結束的 3 處 `state.introBlock=false` 後刷新。
+  - i18n 新 keys：`info.previewBar/previewLine/replayLine/backToList/playWait`。
+  - 探針：`tests/ui26_probe_main.js` `ui26-info-voice-preview`（aria／焦點／播放條／回清單／焦點歸還／Esc 分層／✕ 關必停）；另 `squads/S26test/preview_full.mjs` 實播 Hanako 兩句（8.1s 自動回清單、`busy=null`）；目視 `squads/S26test/shots/02_preview.png`、`03_preview_2.png`。
+- **模態可及性一整套（共用 helper）**：
+  - 新增 `modalOpened/modalClosed/modalTop/modalFocusables`＋`_lastClickTarget`（click 捕捉，程式化 `.click()` 也能記住開啟按鈕）：開 `aria-hidden=false`＋30ms 後焦點移入首個可聚焦元素（`appConfirm`/`skipConfirm` 指定確認鈕）；關 `aria-hidden=true`＋焦點歸還開啟鈕；Tab/Shift+Tab 只在最上層模態循環（`preview-stage` 時視為無模態）。
+  - 接線：`#sidePanel/#infoPanel/#settingsPanel/#rankPanel/#exportPanel/#volPanel/#postPanel/#appConfirm/#skipConfirm/#rotateHint/#spHelpPop/#spFilterPop`；移除舊「關閉 blur」焦點衛生。
+  - 修 **S02-F1/S04-F1/S05-F3/S08-F2**（`aria-hidden` 寫死 true 永不更新）；**S03-F1/S04-F2/S07-F2**（無 focus trap／不歸還）。
+  - 修 **S07-F3**：12 個 `role=dialog` 補 `aria-labelledby`（`infoTitle/expTitle/setDialogTitle/rankDialogTitle/volDialogTitle/postDialogTitle/appConfirmTitle/rotateTitle/skipConfirmTitle…`）；`#skipConfirm` 補 `role=dialog aria-modal aria-hidden`。
+  - 修 **S07-F4**：`<h1 class="sr-only" data-i18n="hud.caption">`、`<main id="app">`、`<nav id="hudNav" role="toolbar" data-i18n-aria-label="a11y.hudNav">`；`.sp-title` 12 顆 span→`<h2>`（補 `margin:0`），篩選 `h4`→`h3` ×2。
+- **其餘 bug**：
+  - **S03-F2/S07-F1** 多語「全部隨機」裁切：`#spRandom{width:auto;min-width:290u}`、`.sp-in{width:auto;padding:0 6u}`、`#spSw{flex:none}`——tw 仍 290u（picker 幾何必測不變），jp/en/kr 隨文字展開（jp innerScroll=228=clientW、開關不切）。
+  - **S05-F1** HUD 全螢幕鈕 i18n：`applyCtlI18n()` 補 `full/fullExit`（EN=Fullscreen、JP=フルスクリーン）。
+  - **S06-F1** FPS 數字框：`expFpsSet()` 兩欄一律回寫；`openExportPanel()` 開面板時正規化（999→60/60、5→10/10、重開不殘留）。
+  - **S08-F1** autostart 雙 BGM：`unlockIntroAudioOnGesture()` 保存 handler、`setBgm()` 接手時 `disarmIntroAudioOnGesture()`；`tryStartIntroAudio()` 加 `bgmAudio` 播放中守衛。`ui26-no-double-bgm`：第一個 `pointerdown` 不再 `new pv-a.ogg`。
+  - **S01-F1/S02-F2/S06-F5/S07-F6** 開機 warning：`postWrap.name='postWrap'`→`postWrap.label='postWrap'`（Pixi v8 `Container.name` deprecation，原本只有堆疊無本文）；`ui26-no-postwrap-warning`（ensurePostWrap warn=0、error=0）。
+  - **S03-F4** 長名字：卡片名 `nameLen>=11 → s4`（字級 max(9px,18u)、字距 -2u）；284 張卡 `nameClipped=[]`、`CH0098_home` class=s4。
+  - **S04-F4** 狀態引言：`formatProfileStatus(status, lang)`——已整句「」原樣、en 用 “”、其餘內層「」→『』再包「」；tw `「喜歡形形『色色』的類型♪」`。
+  - **S05-F2** `fx=1` 覆寫：`particlesFxEnabled()` 加 `_fxUrlIgnored`；使用者手動切換後本 session 以切換為準、checkbox 與 `ba_particles` 一致。
+- **UX 修正**：
+  - **S06-F2** 濾鏡即時預覽：`_postDraftPreview` 覆蓋 `effectivePostCfg()`／`applyPostGrade()`；滑桿/開關 `input` 即時套用；取消／✕／Esc／遮罩清 preview 並 `applyPostGrade` 還原 `POST_USER`；未按套用不寫 localStorage。`ui26-post-live-preview`（`ba_debug.post.test()`：cfg.ch 0.006→0.012→0.006、storedMid=null）。
+  - **S06-F3** Idle 語音：`updateClipUI()` 在 Idle 禁用並取消 `expVoice`（`autoOff` 記住，切 Talk 還原）；ui20 `ui25c-export` 期望同步更新為 `!ckChecked && ckDisabledIdle`。
+  - **S06-F4** Talk 對話框捲出：切 Talk 後 rAF `expDialogCk.scrollIntoView({block:'nearest'})`（probe `dialogVisible=true`、scrollTop=67）。
+  - **S06-F6** REC 徽章：移除匯出迴圈把 `recDur` 覆寫成幀計數（`i+1/total`）的那行，右側保持總時長（`ui26-rec-duration-static`）。
+  - **S02-F3** `hudRestore`：title/aria 改「顯示介面（連點兩下）」；首擊 `.flash` 加 `::after` 提示（`data-hint`＝`hud.restoreHint`）；`ui26-hud-restore-hint`。
+  - **S03-F3** 滑鼠點卡後 `e.detail>0` blur `.sp-card`（鍵盤 Enter detail=0 維持可操作）；`ui26-picker-a11y-longname`。
+  - **S01-F3** 首次統計同意框移出 `loadLobby` 的 `await`（原本疊在 Now Loading 黑場上）→ `fadeOut()`＋`applyPostGrade()` 後 280ms 才 `showConfirm`；`squads/S26test/stats_timing.mjs` 驗 `fadeOn=false / loadingHidden=true / hudOpacity=1`、取消後才出提示 toast。
+  - **S01-F2/S08-F3**：新 profile 無值日生 → 統計框之後 toast `hud.switchHint`；hash `lobby=` 蓋過 `ba_lastLobby` → toast `hud.sharedLobby`（排隊避免疊 modal）。
+  - **S07-F5** zh-CN 學生介紹回退繁中：**UNRESOLVED（資料缺口）**——`assets/data/char_profiles.json` 291 檔 0 筆 `cn`（只有 tw/jp/en/kr）；需 Assets 端 CN 語料，Player 不硬做繁簡轉換。
+- **探針／驗證**：新 `tests/ui26_probe_main.js` 13 項全 PASS（1920×1040；Electron 啟動 `webContents.setAudioMuted(true)`）；`tests/ui20_probe_main.js`（已加 `setAudioMuted(true)`）1920×1040 **112 條 PASS、0 FAIL、像素層 83/83**、console 零錯誤；`tests/gcl_row_probes_test.mjs` 重錨後 99/99 ±3；`check_i18n.py`／`check_asset_core_parity.py` PASS；`post_weights_test`／`post_gaps_probe` 補注入預設 `POST_USER` 後 28／274 斷言 PASS；Electron 收尾 `pgrep` 歸零。
+- **如實記錄**：① 試播舞台只改呈現層，Talk clip 對應／逐句語音排程沿用原 `preview` 狀態機（未改資料面）。② 音效聽覺仍受 Xvfb 無音訊限制（狀態驗證）；本輪所有 Electron 啟動皆靜音。③ zh-CN 介紹語料缺（見上）。④ 對 `tests/ui20_probe_main.js` 的期望更新僅 `ui25c-export` 的 `expVoice`（Idle 改為不預勾＋禁用，係 S06-F3 的刻意行為變更）。

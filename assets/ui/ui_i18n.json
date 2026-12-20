@@ -275,7 +275,7 @@
     "exp.voiceCard": "語音",
     "info.title": "學生介紹",
     "hud.hide": "隱藏介面",
-    "hud.restore": "顯示介面",
+    "hud.restore": "顯示介面（連點兩下）",
     "vol.master": "主音量",
     "vol.bgm": "BGM",
     "vol.sfx": "音效",
@@ -288,7 +288,16 @@
     "post.chroma": "色散",
     "post.lgg": "LGG",
     "post.panini": "Panini",
-    "post.apply": "套用"
+    "post.apply": "套用",
+    "a11y.hudNav": "底部導覽",
+    "info.previewBar": "語音試播",
+    "info.previewLine": "試播中",
+    "info.replayLine": "重播這組",
+    "info.backToList": "回台詞清單",
+    "info.playWait": "開場播放中，稍後再試",
+    "hud.restoreHint": "再點一下即可顯示介面",
+    "hud.switchHint": "到「學生」選擇值日生後，可用畫面左右箭頭切換大廳",
+    "hud.sharedLobby": "已開啟連結的大廳：{name}"
   },
   "zh-CN": {
     "boot.checking": "检查更新中……",
@@ -566,7 +575,7 @@
     "exp.voiceCard": "语音",
     "info.title": "学生介绍",
     "hud.hide": "隐藏界面",
-    "hud.restore": "显示界面",
+    "hud.restore": "显示界面（连点两下）",
     "vol.master": "主音量",
     "vol.bgm": "BGM",
     "vol.sfx": "音效",
@@ -579,7 +588,16 @@
     "post.chroma": "色散",
     "post.lgg": "LGG",
     "post.panini": "Panini",
-    "post.apply": "应用"
+    "post.apply": "应用",
+    "a11y.hudNav": "底部导航",
+    "info.previewBar": "语音试播",
+    "info.previewLine": "试播中",
+    "info.replayLine": "重播这组",
+    "info.backToList": "回台词列表",
+    "info.playWait": "开场播放中，稍后再试",
+    "hud.restoreHint": "再点一下即可显示界面",
+    "hud.switchHint": "到“学生”选择值日生后，可用画面左右箭头切换大厅",
+    "hud.sharedLobby": "已打开链接的大厅：{name}"
   },
   "ja": {
     "boot.checking": "確認中です……",
@@ -857,7 +875,7 @@
     "exp.voiceCard": "ボイス",
     "info.title": "生徒紹介",
     "hud.hide": "インターフェースを隠す",
-    "hud.restore": "インターフェースを表示",
+    "hud.restore": "表示に戻す（2回クリック）",
     "vol.master": "マスター音量",
     "vol.bgm": "BGM",
     "vol.sfx": "効果音",
@@ -870,7 +888,16 @@
     "post.chroma": "色収差",
     "post.lgg": "LGG",
     "post.panini": "Panini",
-    "post.apply": "適用"
+    "post.apply": "適用",
+    "a11y.hudNav": "ボトムナビ",
+    "info.previewBar": "ボイス試聴",
+    "info.previewLine": "試聴中",
+    "info.replayLine": "もう一度再生",
+    "info.backToList": "台詞リストに戻る",
+    "info.playWait": "オープニング再生中です。しばらくお待ちください",
+    "hud.restoreHint": "もう一度クリックすると表示されます",
+    "hud.switchHint": "「生徒」で当番を選ぶと、画面左右の矢印でロビーを切り替えられます",
+    "hud.sharedLobby": "リンクのロビーを開きました：{name}"
   },
   "en": {
     "boot.checking": "Checking for updates...",
@@ -1148,7 +1175,7 @@
     "exp.voiceCard": "Voice",
     "info.title": "Student profile",
     "hud.hide": "Hide HUD",
-    "hud.restore": "Show HUD",
+    "hud.restore": "Show interface (double-click)",
     "vol.master": "Master",
     "vol.bgm": "BGM",
     "vol.sfx": "Sound effects",
@@ -1161,7 +1188,16 @@
     "post.chroma": "Chromatic aberration",
     "post.lgg": "LGG",
     "post.panini": "Panini",
-    "post.apply": "Apply"
+    "post.apply": "Apply",
+    "a11y.hudNav": "Bottom navigation",
+    "info.previewBar": "Voice preview",
+    "info.previewLine": "Previewing",
+    "info.replayLine": "Replay",
+    "info.backToList": "Back to lines",
+    "info.playWait": "Playing intro — please try again shortly",
+    "hud.restoreHint": "Click again to show the interface",
+    "hud.switchHint": "Pick duty students in Students, then use the arrows on the left and right edges to switch lobbies",
+    "hud.sharedLobby": "Opened lobby from link: {name}"
   },
   "ko": {
     "boot.checking": "업데이트 확인 중...",
@@ -1439,7 +1475,7 @@
     "exp.voiceCard": "보이스",
     "info.title": "학생 소개",
     "hud.hide": "인터페이스 숨기기",
-    "hud.restore": "인터페이스 표시",
+    "hud.restore": "인터페이스 표시(두 번 클릭)",
     "vol.master": "마스터 볼륨",
     "vol.bgm": "BGM",
     "vol.sfx": "효과음",
@@ -1452,6 +1488,15 @@
     "post.chroma": "색수차",
     "post.lgg": "LGG",
     "post.panini": "Panini",
-    "post.apply": "적용"
+    "post.apply": "적용",
+    "a11y.hudNav": "하단 탐색",
+    "info.previewBar": "보이스 시청",
+    "info.previewLine": "시청 중",
+    "info.replayLine": "다시 재생",
+    "info.backToList": "대사 목록으로",
+    "info.playWait": "오프닝 재생 중입니다. 잠시 후 다시 시도하세요",
+    "hud.restoreHint": "한 번 더 클릭하면 표시됩니다",
+    "hud.switchHint": "'학생'에서 담당 학생을 선택하면 화면 좌우 화살표로 로비를 전환할 수 있습니다",
+    "hud.sharedLobby": "링크의 로비를 열었습니다: {name}"
   }
 }

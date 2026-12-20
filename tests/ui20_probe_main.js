@@ -60,6 +60,7 @@ app.whenReady().then(async () => {
   fs.mkdirSync(OUT, { recursive: true });
   win = new BrowserWindow({ width: W, height: H, useContentSize: true, show: true,
     webPreferences: { contextIsolation: true, backgroundThrottling: false } });
+  try { win.webContents.setAudioMuted(true); } catch {}   // 測試一律靜音（避免 BGM/語音從喇叭播出來）
   const errors = [];
   win.webContents.on('console-message', (_e, level, message) => {
     if (level >= 3 && !/Content Security Policy|data:image\/png/.test(message)) errors.push(message.slice(0, 160));
@@ -345,6 +346,7 @@ app.whenReady().then(async () => {
       btnTop: (btns.length && frame) ? (btns[0].y - frame.y) / u : 0,
       cancelTxt: document.getElementById('expCancel')?.textContent?.trim(), startTxt: document.getElementById('expStart')?.textContent?.trim(),
       radioW: radio ? radio.w / u : 0, ckW: ck ? ck.w / u : 0, ckChecked: !!document.getElementById('expVoice')?.checked,
+      ckDisabledIdle: !!document.getElementById('expVoice')?.disabled,   // UI 2.6（S06-F3）：Idle 不含語音 → 禁用且不預勾
       bg: !!q('#exportPanel .sp-bg'), deco: !!q('#exportPanel .sp-deco.top') && !!q('#exportPanel .sp-deco.bottom'),
       bgmInSettings: !!q('#settingsPanel #expBgm') && !q('#exportPanel #expBgm'),
       slider: !!q('#exportPanel .exp-slider input[type=range]'),
@@ -357,7 +359,7 @@ app.whenReady().then(async () => {
     && exp.cards === 6 && nearE(exp.cardH, 156, 2) && nearE(exp.gap, 12, 2) && nearE(exp.headFs, 46, 1)
     && exp.btns === 2 && nearE(exp.btnW, 527, 2) && nearE(exp.btnH, 160, 2) && nearE(exp.btnGap, 55, 2) && nearE(exp.btnTop, 1255, 3)
     && exp.cancelTxt === '取消' && exp.startTxt === '開始匯出'
-    && nearE(exp.radioW, 60, 2) && nearE(exp.ckW, 100, 3) && exp.ckChecked
+    && nearE(exp.radioW, 60, 2) && nearE(exp.ckW, 100, 3) && !exp.ckChecked && exp.ckDisabledIdle
     && exp.bg && exp.deco && exp.bgmInSettings && exp.slider;
   console.log('[ui20] ui25c-export=' + JSON.stringify(exp) + ' → ' + (expOk ? 'PASS' : 'FAIL'));
   // 互動：✕ 關、點遮罩關、Esc 關、取消關（都不啟動匯出）；Talk clip 卡只在 Talk 出現且內容可捲

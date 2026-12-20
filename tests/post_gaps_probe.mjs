@@ -25,13 +25,15 @@ const near = (a, b, eps, msg) => {
 const start = src.indexOf('const postSlotsFor = (lobby) =>');
 const end = src.indexOf('// URP Panini：viewExtents');
 assert(start > 0 && end > start, '找不到 helper 區塊');
-const api = new Function('POST_SLOTS', 'POST_COMPONENTS', 'postComponentsFor', `
+// POST_USER 宣告在 slice 之外（UI 2.5m 起 effectivePostCfg 會乘使用者倍率）→ 以參數注入預設值。
+const api = new Function('POST_SLOTS', 'POST_COMPONENTS', 'postComponentsFor', 'POST_USER', `
   ${src.slice(start, end)}
   return { postSlotsFor, effectivePostCfg };
 `)(
   slots,
   comps,
   (lobby) => comps[(lobby || '').toLowerCase()] || null,
+  { on: true, strength: 1, chroma: 1, lgg: 1, panini: 1 },
 );
 const { effectivePostCfg, postSlotsFor } = api;
 

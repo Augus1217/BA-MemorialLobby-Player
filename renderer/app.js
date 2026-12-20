@@ -98,6 +98,84 @@ const infoStatus = document.getElementById('infoStatus');
 const infoMeta = document.getElementById('infoMeta');
 const infoIntro = document.getElementById('infoIntro');
 const infoLines = document.getElementById('infoLines');
+
+// ---- UI 2.6（2026-12-20）模態對話框可及性共用：aria-hidden 同步＋焦點移入／focus trap／焦點歸還 ----
+// 修 S02-F1/S04-F1/S05-F3/S08-F2（六個 role=dialog 打開時 aria-hidden 仍 true）、
+// S03-F1/S04-F2/S07-F2（無 focus trap、開不焦點移入、關不歸還）、S07-F3（對話框缺可及名稱，HTML 補 aria-labelledby）。
+const MODAL_TOP_ORDER = ['spHelpPop', 'spFilterPop', 'appConfirm', 'skipConfirm', 'rotateHint', 'postPanel', 'volPanel', 'exportPanel', 'rankPanel', 'settingsPanel', 'infoPanel', 'sidePanel'];
+const MODAL_FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const _modalPrevFocus = new WeakMap();
+let _sharedLobbyHint = null;
+// 記住本次點擊的按鈕（click 捕捉階段）——程式化 .click() 不會移動 activeElement，
+// 模態關閉時仍要能歸還焦點到「真正開啟它的按鈕」。
+let _lastClickTarget = null;
+window.addEventListener('click', (e) => {
+  try {
+    const t = e.target && e.target.closest ? e.target.closest('button,[role="button"],a') : null;
+    if (t) { _lastClickTarget = t; setTimeout(() => { if (_lastClickTarget === t) _lastClickTarget = null; }, 0); }
+  } catch {}
+}, true);
+function modalIsOpen(el) {
+  if (!el) return false;
+  if (el.id === 'appConfirm' || el.id === 'skipConfirm') return el.classList.contains('show');
+  return el.classList.contains('open');
+}
+function modalTop() {
+  if (document.body.classList.contains('preview-stage')) return null;   // 語音試播舞台：非模態（由播放條操作）
+  for (const id of MODAL_TOP_ORDER) {
+    const el = document.getElementById(id);
+    if (modalIsOpen(el)) return el;
+  }
+  return null;
+}
+function modalFocusables(el) {
+  if (!el) return [];
+  return [...el.querySelectorAll(MODAL_FOCUSABLE)].filter((n) => {
+    if (n.hidden || n.disabled) return false;
+    const cs = getComputedStyle(n);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+    const r = n.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  });
+}
+function modalOpened(el, trigger, focusEl) {
+  if (!el) return;
+  el.setAttribute('aria-hidden', 'false');
+  const prev = (trigger && trigger.focus) ? trigger
+    : (document.activeElement && document.activeElement !== document.body && document.activeElement.focus ? document.activeElement : null);
+  if (prev) _modalPrevFocus.set(el, prev);
+  else if (!_modalPrevFocus.has(el)) _modalPrevFocus.set(el, null);
+  setTimeout(() => {
+    if (!modalIsOpen(el) || modalTop() !== el) return;
+    if (focusEl == null && el.contains(document.activeElement) && document.activeElement !== el) return;
+    const tgt = focusEl || modalFocusables(el)[0] || el;
+    try { tgt.focus({ preventScroll: true }); } catch { try { tgt.focus(); } catch {} }
+  }, 30);
+}
+function modalClosed(el) {
+  if (!el) return;
+  el.setAttribute('aria-hidden', 'true');
+  const prev = _modalPrevFocus.get(el);
+  _modalPrevFocus.delete(el);
+  if (!prev || !prev.isConnected || prev.disabled) return;
+  setTimeout(() => {
+    if (modalTop()) return;   // 已由另一個模態接手焦點
+    try { if (prev.isConnected && !prev.disabled) prev.focus({ preventScroll: true }); } catch {}
+  }, 30);
+}
+// Tab／Shift+Tab 只在最上層模態內循環（背景 HUD 不可被鍵盤觸發）
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const top = modalTop();
+  if (!top) return;
+  const fs = modalFocusables(top);
+  if (!fs.length) { e.preventDefault(); return; }
+  const first = fs[0], last = fs[fs.length - 1];
+  const ae = document.activeElement;
+  if (!top.contains(ae)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
+  if (!e.shiftKey && ae === last) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && ae === first) { e.preventDefault(); last.focus(); }
+}, true);
 // Screen point the balloon is placed from for the CURRENT dialog. Round-3:
 // the balloon lives in the lobby container's NGUI space, NOT on the head bone.
 // Game data (LobbyCH*.prefab, all 262 prefabs extracted from the uilobbyelement
@@ -657,6 +735,8 @@ function applyCtlI18n() {
   setLabel('rank', btnCtlRank);
   setLabel('focus', btnCtlFocus);
   setLabel('post', btnCtlPost);
+  // UI 2.6（S05-F1）：全螢幕鈕也要跟介面語言（原本 applyCtlI18n 漏了它，切 EN 仍是「全螢幕」）
+  setLabel(!!document.fullscreenElement ? 'fullExit' : 'full', btnCtlFull);
   const vl = document.getElementById('ctlVoiceLbl');
   if (vl) vl.textContent = ctlText('voiceLang');
   for (const b of (ctlVoiceSegs?.querySelectorAll('button') ?? [])) {
@@ -2677,6 +2757,8 @@ function bgmApplyGain(audio, immediate) {
 let bgmFilename = null;   // 目前 lobby 的 BGM 檔名（串流下載完成後重試用）
 function setBgm(filename) {
   bgmFilename = filename || null;
+  // UI 2.6（S08-F1）：大廳 BGM 接手＝收回開場音軌的手勢解鎖監聽（autostart 路徑不再重播 PV）
+  try { disarmIntroAudioOnGesture(); } catch {}
   if (bgmAudio) {
     // 2026-12-20 修「切換大廳時上個大廳 BGM 沒停」：`src=''` 會觸發舊元素的 error 事件，
     // error 監聽的 .ogg→.m4a 回退會把已換掉的舊元素重新 play（孤兒元素，bgmAudio 已指向新曲）。
@@ -2737,15 +2819,16 @@ function toggleVolPanel(force) {
   const vp = document.getElementById('volPanel');
   if (!vp) return;
   const on = typeof force === 'boolean' ? force : !vp.classList.contains('open');
+  const wasOpen = vp.classList.contains('open');
+  const trigger = on ? (_lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null) || btnCtlBgm) : null;
   if (on) {
     syncVolUI();
-    try { exportPanel.classList.remove('open'); } catch {}
+    try { if (exportPanel.classList.contains('open')) closeExportPanel(); } catch {}
     try { toggleSettingsPanel(false); } catch {}
   }
   vp.classList.toggle('open', on);
-  if (!on) {
-    try { const ae = document.activeElement; if (ae && ae !== document.body && vp.contains(ae)) ae.blur(); } catch {}
-  }
+  if (on) modalOpened(vp, trigger || btnCtlBgm);
+  else if (wasOpen) modalClosed(vp);
 }
 
 function toggleBgm() {
@@ -4400,6 +4483,7 @@ function playStart() {
 function memoryLobbySkip() {
   if (!spine) return;
   state.introBlock = false;
+  try { if (infoPanel && infoPanel.classList.contains('open')) refreshPreviewButtons(); } catch {}
   ensureBaseRandom();
   introVirtual = false;
   introWindowEnd = 0;
@@ -5755,14 +5839,14 @@ function showConfirm({ title = '', msg = '', ok = null, cancel = null, danger = 
   document.getElementById('appConfirmNo').textContent = cancel || t('dlg.cancel');
   document.getElementById('appConfirmBtns')?.classList.toggle('single', !!single);   // UI 2.5k：通知框單顆確認
   box.classList.toggle('err-notice', !!single);
+  const trig = _lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
   box.classList.add('show');
-  box.setAttribute('aria-hidden', 'false');
-  try { yes.focus(); } catch {}
+  modalOpened(box, trig, yes);
   return new Promise((resolve) => { _confirmResolve = resolve; });
 }
 function closeConfirm(value) {
   const box = document.getElementById('appConfirm');
-  if (box) { box.classList.remove('show'); box.setAttribute('aria-hidden', 'true'); }
+  if (box) { box.classList.remove('show'); modalClosed(box); }
   const r = _confirmResolve;
   _confirmResolve = null;
   if (r) r(!!value);
@@ -5774,6 +5858,7 @@ function confirmOpen() {
 
 function openExportPanel() {
   if (!spine) { showToast(t('msg.noChar')); return; }
+  const trigger = _lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null) || btnCtlExport;
   // 用在地化角色名（同 HUD）：日文模式顯示 "Aru" 這種 ASCII 名很突兀
   const expRec = (typeof studentForLobby === 'function') ? studentForLobby(currentLobby) : null;
   expChar.textContent = (typeof studentDisplay === 'function' ? studentDisplay(expRec) : null) || prettyName(currentLobby);
@@ -5790,9 +5875,16 @@ function openExportPanel() {
   // 開面板：W 取目前渲染寬、H 按比例重算（16:9 視窗即原「目前視窗」行為）
   try { expCustomW.value = Math.round(app.renderer.width || 1920); } catch {}
   updateResUI();
+  // UI 2.6（S06-F1）：開面板時把幀率兩欄正規化，避免上次輸入的超界值殘留
+  try { expFpsSet((expFpsN && expFpsN.value) || (expFpsR && expFpsR.value) || 30); } catch {}
   exportPanel.classList.add('open');
+  modalOpened(exportPanel, trigger || btnCtlExport);
 }
-function closeExportPanel() { exportPanel.classList.remove('open'); }
+function closeExportPanel() {
+  const was = exportPanel.classList.contains('open');
+  exportPanel.classList.remove('open');
+  if (was) modalClosed(exportPanel);
+}
 
 // ---- settings panel (language / download mode / assets) ----
 const settingsPanel = document.getElementById('settingsPanel');
@@ -6593,6 +6685,8 @@ async function spaceDeleteKeys(keys) {
 function toggleSettingsPanel(force) {
   // force 可能是 addEventListener 傳入的 Event 物件（truthy）——只接受真正的 boolean。
   const open = typeof force === 'boolean' ? force : !settingsPanel.classList.contains('open');
+  const wasOpen = settingsPanel.classList.contains('open');
+  const trigger = open ? (_lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null) || btnCtlSettings) : null;
   // 自開追蹤（BA_DEBUG.layout）：記錄是誰打開設定面板（查 Tap 後自開用）
   if (open && BA_DEBUG.layout) {
     try {
@@ -6602,7 +6696,7 @@ function toggleSettingsPanel(force) {
     } catch {}
   }
   if (open) {
-    exportPanel.classList.remove('open');
+    closeExportPanel();
     toggleSidebar(false);
     syncSettingsLangSegs();
     syncVoiceLangSegs();
@@ -6613,14 +6707,8 @@ function toggleSettingsPanel(force) {
   settingsPanel.classList.toggle('open', open);
   settingsBackdrop?.classList.toggle('open', open);
   if (open) switchSettingsTab('main');   // 開啟預設回設定頁
-  // 焦點衛生：關閉時若焦點還在面板內（或開面板的鈕上），收回 body；
-  // 否則之後按 Space/Enter 會重新觸發隱藏按鈕（Esc 關閉後最常見）。
-  if (!open) {
-    try {
-      const ae = document.activeElement;
-      if (ae && ae !== document.body && (settingsPanel.contains(ae) || ae === btnCtlSettings || ae === btnCtlRank)) ae.blur();
-    } catch {}
-  }
+  if (open) modalOpened(settingsPanel, trigger || btnCtlSettings);
+  else if (wasOpen) modalClosed(settingsPanel);
 }
 
 // ---- 直向小螢幕：提示橫向使用 ----
@@ -6633,13 +6721,19 @@ function syncRotateHint() {
     portrait = !!window.matchMedia?.('(orientation: portrait)').matches;
     narrow = !!window.matchMedia?.('(max-width: 640px)').matches;
   } catch {}
-  el.classList.toggle('open', !!(portrait && narrow && !_rotateDismissed));
+  const open = !!(portrait && narrow && !_rotateDismissed);
+  const was = el.classList.contains('open');
+  el.classList.toggle('open', open);
+  if (open && !was) modalOpened(el, document.activeElement, el.querySelector('#rotateOk'));
+  else if (!open && was) modalClosed(el);
 }
 // ---- UI 2.5h（P09）：排行榜獨立彈窗（原設定分頁 #setTabRank 搬進 #rankPanelBody）----
 function toggleRankPanel(force) {
   const rp = document.getElementById('rankPanel');
   if (!rp) return;
   const on = typeof force === 'boolean' ? force : !rp.classList.contains('open');
+  const wasOpen = rp.classList.contains('open');
+  const trigger = on ? (_lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null) || btnCtlRank) : null;
   if (on) {
     const tab = document.getElementById('setTabRank');
     if (tab) tab.style.display = '';
@@ -6647,12 +6741,8 @@ function toggleRankPanel(force) {
     renderRankList();
   }
   rp.classList.toggle('open', on);
-  if (!on) {
-    try {
-      const ae = document.activeElement;
-      if (ae && ae !== document.body && rp.contains(ae)) ae.blur();
-    } catch {}
-  }
+  if (on) modalOpened(rp, trigger || btnCtlRank);
+  else if (wasOpen) modalClosed(rp);
 }
 
 // ---- 設定／關於／管理空間分頁（共用視窗）----
@@ -6861,9 +6951,10 @@ function fitExpSize(fromW = true) {
   }
 }
 function expFpsSet(v, src) {
+  // UI 2.6（S06-F1）：兩欄都要回寫（原版 src 欄不回寫自己 → 數字框 999 與滑桿 60 不同步）
   v = clamp(Math.round(+v || 30), 10, 60);
-  if (src !== expFpsR && expFpsR) expFpsR.value = v;
-  if (src !== expFpsN && expFpsN) expFpsN.value = v;
+  if (expFpsR) expFpsR.value = v;
+  if (expFpsN) expFpsN.value = v;
   return v;
 }
 
@@ -7286,7 +7377,7 @@ async function startAnimExport() {
       animAbort = true;
     }
     recTime.textContent = fmtClock(T);
-    recDur.textContent = `${i + 1}/${total}`;
+    // UI 2.6（S06-F6）：recDur 保持總時長（原被覆寫成幀計數 i/total，與左側 recTime 時間語意不一致）
     // 錄製中預覽：重繪當前步進態＋留兩個 rAF 給合成器 present，
     // 否則手動 render 不呈幀、預覽全黑（迴圈本來就會 render，這裡只補 present）。
     if (i % 15 === 0) { app.render(); await nextFrame(); await nextFrame(); }
@@ -7370,6 +7461,17 @@ function updateClipUI() {
   const canVoice = k !== 'idle';
   expDialogCk.classList.toggle('dis', !canVoice);
   if (!canVoice) expDialog.checked = false;
+  // UI 2.6（S06-F3）：Idle 永遠建立空語音時間軸 → 「包含語音」要一起禁用並取消預勾；切回其他片段時還原
+  if (expVoice) {
+    const vlab = expVoice.closest('.ck') || expVoice.parentElement;
+    expVoice.disabled = !canVoice;
+    if (vlab) vlab.classList.toggle('dis', !canVoice);
+    if (!canVoice) {
+      if (expVoice.checked) { expVoice.dataset.autoOff = '1'; expVoice.checked = false; }
+    } else if (expVoice.dataset.autoOff === '1') {
+      delete expVoice.dataset.autoOff; expVoice.checked = true;
+    }
+  }
   for (const b of document.querySelectorAll('#expClip button')) {
     const bb = b.dataset.k;
     const dis = (bb === 'start' && !resolveStartClip()) || (bb === 'talk' && talks.length === 0);
@@ -7699,6 +7801,17 @@ function infoProfileLang(profile) {
   return null;
 }
 
+// UI 2.6（S04-F4）：狀態引言引號——來源已是整句「」就原樣；英文用 “”；其餘把內層「」改『』再包一層「」，
+// 避免相同引號疊兩層（喜歡形形「色色」）或頭尾不平衡（JP 原文「色々」…♪）。
+function formatProfileStatus(status, lang) {
+  const s = String(status || '').trim();
+  if (!s) return '';
+  if (s.startsWith('「') && s.endsWith('」')) return s;
+  if (lang === 'en') return `“${s}”`;
+  const inner = s.replace(/「/g, '『').replace(/」/g, '』');
+  return `「${inner}」`;
+}
+
 // 面板重繪時記住是在哪個大廳捲動，避免切換後沿用舊捲動把第一行切掉
 let infoScrollLobby = null;
 function renderInfoPanel() {
@@ -7728,7 +7841,8 @@ function renderInfoPanel() {
   const p = profileForLobby(name);
   // 打招呼
   const status = infoProfileLang(p?.statusMessage);
-  infoStatus.textContent = status ? `「${status.replace(/^「|」$/g, '')}」` : '';
+  // UI 2.6（S04-F4）：引號依語系與來源處理（不疊兩層同款引號、英文不用 CJK 引號）
+  infoStatus.textContent = status ? formatProfileStatus(status, langMode) : '';
   // 檔案欄位（生日/年齡/身高/學年/興趣/CV）
   infoMeta.innerHTML = '';
   const addRow = (label, value) => {
@@ -7817,22 +7931,25 @@ function renderInfoPanel() {
     markPreviewLine();   // 面板重繪時恢復試播中的行（進度條不斷）
     if (!preview) markTalkLine();   // 否則恢復點按說話播出中的行
   }
+  refreshPreviewButtons();   // S04-F5：intro/匯出中停用播放鈕（init 重繪時一併套用）
   if (scrollReset) infoBody.scrollTop = 0;   // 換大廳後從頂部看起
 }
 
 function toggleInfoPanel(force) {
   const on = force !== undefined ? force : !infoPanel.classList.contains('open');
+  const trigger = on
+    ? (_lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null) || btnInfo)
+    : null;
   if (on) {
     infoScrollLobby = null;   // 重新開啟一律回頂部
     renderInfoPanel();
   }
   infoPanel.classList.toggle('open', on);
-  // 焦點衛生（同設定面板）：關閉時收回焦點，避免 Space/Enter 觸發隱藏按鈕重開
-  if (!on) {
-    try {
-      const ae = document.activeElement;
-      if (ae && ae !== document.body && (infoPanel.contains(ae) || ae === btnInfo)) ae.blur();
-    } catch {}
+  if (on) {
+    modalOpened(infoPanel, trigger || btnInfo);
+  } else {
+    stopPreview();            // UI 2.6（S04-F3）：關面板一定停試播（語音/氣泡/busy/block 全收）
+    modalClosed(infoPanel);
   }
 }
 
@@ -7888,22 +8005,27 @@ function previewGroupFor(voiceId) {
 function refreshPreviewButtons() {
   if (!infoLines) return;
   const playingKey = (preview && preview.lobby === currentLobby) ? preview.groupKey : null;
+  const wait = !!state.introBlock || !!exporting;   // UI 2.6（S04-F5）：intro/匯出中播放鈕禁用並給提示
   for (const el of infoLines.querySelectorAll('.line')) {
     const btn = el.querySelector('.play');
     if (!btn) continue;
     const active = !!playingKey && previewGroupFor(el.dataset.vid).key === playingKey;
-    btn.title = t(active ? 'info.stopLine' : 'info.playLine');
+    btn.disabled = wait;
+    btn.title = t(wait ? 'info.playWait' : (active ? 'info.stopLine' : 'info.playLine'));
     btn.setAttribute('aria-label', btn.title);
   }
 }
 function markPreviewLineEl(voiceId) {
   if (!preview || preview.lobby !== currentLobby) return;
+  const prevVid = preview.lineEl?.dataset?.vid || '';
   clearAllLinePlaying();
   const el = talkLineEl(voiceId);
   preview.lineEl = el || null;
   preview.barEl = el?.querySelector('.prog i') || null;
   if (el) el.classList.add('playing');
+  if ((el?.dataset?.vid || '') !== prevVid) { const pi = document.getElementById('pbProgI'); if (pi) pi.style.width = '0'; }
   refreshPreviewButtons();
+  try { updatePreviewBar(); } catch {}
 }
 function markPreviewLine() {
   if (!preview || preview.lobby !== currentLobby) return;
@@ -7926,7 +8048,70 @@ function stopPreview() {
     restTracks();
     scheduleAutonomy();
   }
+  try { exitPreviewStage(p); } catch {}
   hideChat();
+}
+// ---- UI 2.6：語音試播舞台（peek mode）----
+// 按台詞列播放鈕 → 「學生介紹」面板收起、角色完整露出，底部只留輕量播放條；
+// 播完／按「回台詞清單」／Esc 就回到清單（scroll 到剛播的那組）。S04-F3：關面板必停試播。
+let _previewReturnFocus = null;
+function previewBarLineText(vid) {
+  const el = talkLineEl(vid);
+  return (el?.querySelector('.txt')?.textContent || '').trim();
+}
+function updatePreviewBar() {
+  const p = preview;
+  const idxEl = document.getElementById('pbIdx');
+  const textEl = document.getElementById('pbText');
+  const progEl = document.getElementById('pbProgI');
+  if (!p || !document.body.classList.contains('preview-stage')) {
+    if (progEl) progEl.style.width = '0';
+    if (idxEl) idxEl.textContent = '';
+    if (textEl) textEl.textContent = '';
+    return;
+  }
+  const cur = p.lineEl?.dataset?.vid || p.lines[0];
+  let idx = p.lines.findIndex((v) => String(v).toLowerCase() === String(cur).toLowerCase());
+  if (idx < 0) idx = 0;
+  if (idxEl) idxEl.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(p.lines.length).padStart(2, '0')}`;
+  if (textEl) textEl.textContent = previewBarLineText(cur) || '';
+}
+function enterPreviewStage() {
+  if (!preview) return;
+  const wasStage = document.body.classList.contains('preview-stage');
+  document.body.classList.add('preview-stage');
+  if (!wasStage) {
+    _previewReturnFocus = preview.lineEl?.querySelector('.play') || null;
+    infoPanel?.setAttribute('aria-hidden', 'true');
+    const hudEl = document.getElementById('hud');
+    if (hudEl) hudEl.inert = true;
+    if (infoPanel) infoPanel.inert = true;
+    markPreviewLineEl(preview.lines[0]);   // 先顯示第一句台詞（語音照 clip 事件時間出聲）
+    const progEl = document.getElementById('pbProgI'); if (progEl) progEl.style.width = '0';
+    try { document.getElementById('pbBack')?.focus({ preventScroll: true }); } catch {}
+  }
+  updatePreviewBar();
+}
+function exitPreviewStage(p) {
+  const wasStage = document.body.classList.contains('preview-stage');
+  document.body.classList.remove('preview-stage');
+  const hudEl = document.getElementById('hud');
+  if (hudEl) hudEl.inert = false;
+  if (infoPanel) infoPanel.inert = false;
+  const progEl = document.getElementById('pbProgI'); if (progEl) progEl.style.width = '0';
+  if (!wasStage) { updatePreviewBar(); return; }
+  const ret = _previewReturnFocus || p?.lineEl?.querySelector('.play') || null;
+  _previewReturnFocus = null;
+  const lineEl = p?.lineEl || null;
+  setTimeout(() => {
+    if (document.body.classList.contains('preview-stage')) return;   // 同一輪已切去下一組試播
+    if (infoPanel?.classList.contains('open')) {
+      infoPanel.setAttribute('aria-hidden', 'false');
+      try { lineEl?.scrollIntoView({ block: 'center' }); } catch {}
+      try { if (ret && ret.isConnected && !ret.disabled) ret.focus({ preventScroll: true }); } catch {}
+    }
+  }, 30);
+  updatePreviewBar();
 }
 async function advancePreview() {
   // 旧单句直播路径已改由 scheduleGroupVoices 按事件时间出声；保留空壳以防外部引用。
@@ -7940,11 +8125,15 @@ function previewFireLine(p, vid) {
   const audio = lastVoiceAudio;
   p.audio = audio;
   p.barEl = p.lineEl?.querySelector('.prog i') || null;
-  if (audio && p.barEl) {
+  if (audio) {
     audio.addEventListener('timeupdate', () => {
-      if (preview !== p || p.audio !== audio || !p.barEl) return;
+      if (preview !== p || p.audio !== audio) return;
       const d = audio.duration;
-      if (d && isFinite(d) && d > 0) p.barEl.style.width = `${Math.min(100, audio.currentTime / d * 100)}%`;
+      if (d && isFinite(d) && d > 0) {
+        const w = `${Math.min(100, audio.currentTime / d * 100)}%`;
+        if (p.barEl) p.barEl.style.width = w;
+        const pi = document.getElementById('pbProgI'); if (pi) pi.style.width = w;
+      }
     });
   }
   return done;
@@ -8085,6 +8274,7 @@ function playPreviewLine(voiceId, lineEl) {
   preview = { groupKey: g.key, lobby: currentLobby, lines: g.lines, idx: -1,
               audio: null, lineEl: null, barEl: null,
               clip: (g.clip && has(g.clip)) ? g.clip : null, timers: [] };
+  enterPreviewStage();
   scheduleGroupVoices();
 }
 
@@ -8290,7 +8480,8 @@ function renderSidebar() {
       plate.className = 'sp-plate';
       const nameLen = [...(g.display || '')].length;
       const name = document.createElement('span');
-      name.className = nameLen >= 9 ? 's3' : nameLen >= 7 ? 's2' : nameLen >= 5 ? 's1' : '';    // 長名字逐級縮字級，不要省略號
+      // UI 2.6（S03-F4）：11 字以上再降一級 s4（原 s3 仍溢出被 ellipsis 截斷，例「一之瀬明日奈（兔女郎）」）
+      name.className = nameLen >= 11 ? 's4' : nameLen >= 9 ? 's3' : nameLen >= 7 ? 's2' : nameLen >= 5 ? 's1' : '';
       name.textContent = g.display;
       plate.appendChild(name);
       b.appendChild(plate);
@@ -8390,6 +8581,7 @@ function syncDutyUI() {
 function toggleSidebar(force) {
   const wasOpen = sidePanel.classList.contains('open');
   const open = typeof force === 'boolean' ? force : !wasOpen;
+  const trigger = open ? (_lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null) || btnStudents) : null;
   if (open && !wasOpen) {
     // 開啟＝從已儲存的值日生複製一份草稿；搜尋列收起、文字清空
     _spDraft = new Set(readDuty());
@@ -8403,18 +8595,12 @@ function toggleSidebar(force) {
   }
   if (!open && wasOpen) { _spDraft = null; closeSpSubs(); }      // 關閉＝丟棄草稿（取消語意）
   sidePanel.classList.toggle('open', open);
-  sidePanel.setAttribute('aria-hidden', String(!open));
+  if (open) modalOpened(sidePanel, trigger || btnStudents);
+  else if (wasOpen) modalClosed(sidePanel);
   btnStudents.classList.toggle('is-open', open);
   // 圖示切換由 CSS 做（#btnStudents.is-open 顯示 .ico-close、隱藏 .ico-menu）
   // （原本的 --ico PNG mask 已移除）
   if (open) renderSidebar();
-  // 焦點衛生（同設定面板）：關閉時收回焦點，避免 Space/Enter 觸發隱藏按鈕重開
-  if (!open) {
-    try {
-      const ae = document.activeElement;
-      if (ae && ae !== document.body && (sidePanel.contains(ae) || ae === btnStudents)) ae.blur();
-    } catch {}
-  }
 }
 
 // 只更新卡片的選取狀態（不重建整格：284 張卡重排會讓捲動位置、滑鼠懸停與圖片快取跳動）
@@ -8504,8 +8690,10 @@ function renderSpHelp() {
 function setSpSub(id, open) {
   const el = document.getElementById(id);
   if (!el) return;
+  const was = el.classList.contains('open');
   el.classList.toggle('open', open);
-  el.setAttribute('aria-hidden', String(!open));
+  if (open) modalOpened(el, _lastClickTarget || document.activeElement);
+  else if (was) modalClosed(el);
 }
 function closeSpSubs() { setSpSub('spHelpPop', false); setSpSub('spFilterPop', false); }
 function anySpSubOpen() {
@@ -8695,7 +8883,8 @@ let postWrap = null;
 // pixi v8 的 RenderGroup 忽略 root stage 上的 filter（實測 built-in 亦無作用），
 // 故把動態場景全部掛到 stage 下的 wrapper，filter 綁在 wrapper 上。
 function ensurePostWrap() {
-  if (!postWrap) { postWrap = new Container(); postWrap.name = 'postWrap'; app.stage.addChild(postWrap); }
+  // UI 2.6（S01-F1 等）：PixiJS v8 Container.name 已淘汰（會吐一則只有堆疊、無本文的 deprecation warning）→ 改用 label
+  if (!postWrap) { postWrap = new Container(); postWrap.label = 'postWrap'; app.stage.addChild(postWrap); }
   for (const c of [...app.stage.children]) {
     if (c === postWrap) continue;
     app.stage.removeChild(c);
@@ -8758,6 +8947,9 @@ try { if (localStorage.getItem('ba_post') === '0') baPostOn = false; } catch {}
 // UI 2.5m（P10）：濾鏡彈窗的使用者倍率（100%＝遊戲原值；localStorage ba_post_user）
 const POST_USER_DEF = { on: true, strength: 1, chroma: 1, lgg: 1, panini: 1 };
 let POST_USER = { ...POST_USER_DEF };
+// UI 2.6（S06-F2）：濾鏡彈窗滑桿即時預覽——_postDraftPreview 覆蓋 POST_USER 的倍率（不入 localStorage），
+// 取消/關閉清掉後 applyPostGrade 回到已套用的 POST_USER。
+let _postDraftPreview = null;
 try {
   const raw = JSON.parse(localStorage.getItem('ba_post_user') || 'null');
   if (raw && typeof raw === 'object') {
@@ -9020,7 +9212,7 @@ function effectivePostCfg(lobby, cfg) {
   }
   // UI 2.5m（P10）：使用者倍率（100%＝原值；強度=分級、LGG=增益/伽瑪/提升、色散、Panini）
   {
-    const U = POST_USER;
+    const U = (typeof _postDraftPreview !== 'undefined' && _postDraftPreview) || POST_USER;
     const k = U.strength, kl = U.lgg, kc = U.chroma, kp = U.panini;
     if (k !== 1) {
       if (out.e != null) out.e = Math.pow(out.e, k);
@@ -9060,7 +9252,8 @@ function postPaniniParams(cfg) {
 }
 function applyPostGrade(lobby) {
   if (!ensurePostFilter()) return null;
-  const cfg = baPostOn ? effectivePostCfg(lobby, baPostCfgFor(lobby)) : null;
+  const onNow = (typeof _postDraftPreview !== 'undefined' && _postDraftPreview) ? !!_postDraftPreview.on : baPostOn;
+  const cfg = onNow ? effectivePostCfg(lobby, baPostCfgFor(lobby)) : null;
   const w = ensurePostWrap();
   // chain=1：逐像素分級移入 encode（線性域、URP 順序），baPostFilter 只留
   // 空間效果（panini/CA，分級參數中和＝srgb2lin/lin2srgb 往返恆等）。
@@ -9588,6 +9781,7 @@ async function loadLobby(name) {
   state.blockInteractionOnPlay = false;
   state.blockList = [];
   state.introBlock = false;
+  try { if (infoPanel && infoPanel.classList.contains('open')) refreshPreviewButtons(); } catch {}
   introVirtual = false;
   syncSkipBtn();
   introWindowEnd = 0;
@@ -9695,14 +9889,6 @@ async function loadLobby(name) {
     syncBackdropBlurConfig();   // 逐廳查 SpineBlurPanel 模糊設定（7 廳；其餘 null）
     try { localStorage.setItem('ba_lastLobby', name); } catch {}
     statsEnterLobby(name);
-    // 首次進大廳邀請一次（自動化流程跳過，避免 confirm 擋住 PROBE）
-    try {
-      if (!BA_DEBUG.auto && !statsAsked()) {
-        markStatsAsked();
-        if (await showConfirm({ title: t('set.statsTitle'), msg: t('set.statsInvite'), ok: t('dlg.ok') })) statsSetOptIn(true);
-        if (setStatsCk) setStatsCk.checked = statsEnabled();
-      }
-    } catch {}
   } catch (e) {
     showErr(t('msg.loadFail', { name, err: friendlyErr(e) }));
     loadingEl.classList.remove('show');
@@ -9770,6 +9956,35 @@ async function loadLobby(name) {
   if (!alive()) return;
   applyPostGrade(name);
   log(`${name} 載入完成 — ${prettyName(name)}`);
+  // UI 2.6（S01-F3）：首次匿名統計同意框改在淡出黑場、大廳真正顯示之後才問（原本 await 在 Now Loading 黑場上）。
+  // 提示 toast（S01-F2 首次切廳入口、S08-F3 分享連結蓋過記住的大廳）排在同意框之後，避免疊在模態底下或互相搶位。
+  try {
+    const sharedName = _sharedLobbyHint && _sharedLobbyHint === name ? name : null;
+    if (sharedName) _sharedLobbyHint = null;
+    const afterPromptHints = () => {
+      setTimeout(() => {
+        try {
+          if (!BA_DEBUG.auto && !readDuty().length && !dutyRandomOn() && !localStorage.getItem('ba_hint_switch')) {
+            localStorage.setItem('ba_hint_switch', '1');
+            showToast(t('hud.switchHint'));
+          }
+          if (sharedName) setTimeout(() => { try { showToast(t('hud.sharedLobby', { name: prettyName(sharedName) })); } catch {} }, 5200);
+        } catch {}
+      }, 450);
+    };
+    if (!BA_DEBUG.auto && !statsAsked()) {
+      markStatsAsked();
+      setTimeout(async () => {
+        try {
+          if (await showConfirm({ title: t('set.statsTitle'), msg: t('set.statsInvite'), ok: t('dlg.ok') })) statsSetOptIn(true);
+          if (setStatsCk) setStatsCk.checked = statsEnabled();
+        } catch {}
+        afterPromptHints();
+      }, 280);
+    } else {
+      afterPromptHints();
+    }
+  } catch {}
 }
 
 let fadeTimer = null;
@@ -9887,6 +10102,7 @@ function onTrackComplete(entry) {
   // 不在此重啟，否則輸送帶會跳回起點（見 startBgSequence 冪等註解）。
   if (entry.trackIndex === 0 && state.introBlock) {
     state.introBlock = false;
+    try { if (infoPanel && infoPanel.classList.contains('open')) refreshPreviewButtons(); } catch {}
     ensureBaseRandom();   // 開場結束後才讓 BaseRandom 隨機點綴接手
   }
   if (entry.trackIndex === 1 && !state.busy) {
@@ -10400,6 +10616,8 @@ function onPointerUp(e) {
 let _introAudio = null;
 function tryStartIntroAudio() {
   if (_introAudio) return Promise.resolve(true);
+  // UI 2.6（S08-F1）：大廳 BGM 已接手後，任何手勢都不可再起播開場 PV 音軌（避免雙 BGM）
+  try { if (bgmAudio && !bgmAudio.paused) return Promise.resolve(false); } catch {}
   try {
     return Promise.resolve(window.ba?.introMedia?.()).then((media) => {
       if (!media?.audio || _introAudio) return false;
@@ -10420,15 +10638,24 @@ function startIntroAudioEarly() {
 }
 // Web：第一個用戶手勢（點擊/按鍵）解鎖音訊——開機更新檢查期間點一下就有音樂，
 // 不用等到 TAP TO START。Electron 預設允許自動播放，此監聽無害。
+// UI 2.6（S08-F1）：autostart 會跳過 showTapToStart 的 tryStartIntroAudio，手勢監聽若還活著，
+// 第一個 pointerdown 會在 BGM 接手後重建 _introAudio（pv-a.ogg）→ 與 Theme_xx 雙 BGM。
+// 修：保存 handler、setBgm 接手時 disarm 移除，tryStartIntroAudio 也加 BGM 守衛。
+let _introGestureCtl = null;
+function disarmIntroAudioOnGesture() {
+  if (!_introGestureCtl) return;
+  try { window.removeEventListener('pointerdown', _introGestureCtl.onGesture); } catch {}
+  try { window.removeEventListener('keydown', _introGestureCtl.onGesture); } catch {}
+  _introGestureCtl = null;
+}
 function unlockIntroAudioOnGesture() {
+  if (_introGestureCtl) return;
   const onGesture = () => {
     tryStartIntroAudio().then((ok) => {
-      if (ok) {
-        window.removeEventListener('pointerdown', onGesture);
-        window.removeEventListener('keydown', onGesture);
-      }
-    });
+      if (ok) disarmIntroAudioOnGesture();
+    }).catch(() => {});
   };
+  _introGestureCtl = { onGesture };
   window.addEventListener('pointerdown', onGesture);
   window.addEventListener('keydown', onGesture);
 }
@@ -11657,13 +11884,30 @@ async function init() {
   // Skip button mirrors the game: UILobby.OnClickMemoryLobbySkip opens a
   // UIPopup_System confirm first; MemoryLobbySkip() runs only on OK.
   const skipConfirmEl = document.getElementById('skipConfirm');
-  const openSkipConfirm = () => skipConfirmEl && skipConfirmEl.classList.add('show');
-  const closeSkipConfirm = () => skipConfirmEl && skipConfirmEl.classList.remove('show');
+  const openSkipConfirm = () => {
+    if (!skipConfirmEl) return;
+    skipConfirmEl.classList.add('show');
+    modalOpened(skipConfirmEl, btnSkip, document.getElementById('skipYes'));
+  };
+  const closeSkipConfirm = () => {
+    if (!skipConfirmEl) return;
+    skipConfirmEl.classList.remove('show');
+    modalClosed(skipConfirmEl);
+  };
   btnSkip.addEventListener('click', () => { if (skipAvailable()) openSkipConfirm(); });
   // ---- 角色介紹面板（ⓘ）----
   btnInfo?.addEventListener('click', () => toggleInfoPanel());
   infoClose?.addEventListener('click', () => toggleInfoPanel(false));
   infoPanel?.addEventListener('click', (e) => { if (e.target === infoPanel) toggleInfoPanel(false); });   // UI 2.5d：點背景遮罩＝關（GAME_UI_SPEC §3.3）
+  // UI 2.6：語音試播舞台條（重播這組 / 回台詞清單＝停止並回到清單）
+  document.getElementById('pbReplay')?.addEventListener('click', () => {
+    if (!preview) return;
+    const vid = preview.lines[0];
+    const el = talkLineEl(vid);
+    stopPreview();
+    playPreviewLine(vid, el);
+  });
+  document.getElementById('pbBack')?.addEventListener('click', () => { stopPreview(); });
   // ---- UI 2.5e（P15）：HUD 兩態隱藏——手動 ⤡ 淡出＋還原小鈕連點兩下才還原（遊戲 §2.7／§10.5；判定窗 400ms，遊戲實測 150ms 間隔成功）----
   document.getElementById('btnHudHide')?.addEventListener('click', () => {
     hudManualHidden = true;
@@ -11682,6 +11926,8 @@ async function init() {
       markUserActive();
     } else {
       hudRestoreLast = now;
+      // UI 2.6（S02-F3）：單擊無反應看不出要連點兩下 → 第一下顯示提示泡泡（data-hint ::after）
+      try { if (btn) btn.dataset.hint = t('hud.restoreHint'); } catch {}
       btn?.classList.add('flash');
       setTimeout(() => btn?.classList.remove('flash'), 180);
     }
@@ -11733,20 +11979,33 @@ async function init() {
       if (lbl) lbl.textContent = String(Math.round(d[key] * 100));
     }
   };
+  const applyPostDraftPreview = () => {
+    if (!_postDraft) return;
+    _postDraftPreview = { ..._postDraft };
+    try { applyPostGrade(currentLobby); } catch {}
+  };
   const togglePostPanel = (force) => {
     const pp = document.getElementById('postPanel');
     if (!pp) return;
     const on = typeof force === 'boolean' ? force : !pp.classList.contains('open');
+    const wasOpen = pp.classList.contains('open');
+    const trigger = on ? (_lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null) || btnCtlPost) : null;
     if (on) {
       _postDraft = { ...POST_USER, on: baPostOn };
+      _postDraftPreview = null;
       syncPostPanelUI();
       try { toggleSettingsPanel(false); } catch {}
-      try { exportPanel.classList.remove('open'); } catch {}
+      try { if (exportPanel.classList.contains('open')) closeExportPanel(); } catch {}
     }
     pp.classList.toggle('open', on);
-    if (!on) {
+    if (on) modalOpened(pp, trigger || btnCtlPost);
+    else {
+      // 取消／✕／Esc／點遮罩：丟掉草稿預覽並恢復已套用的 POST_USER 濾鏡
+      const hadPreview = !!_postDraftPreview;
+      _postDraftPreview = null;
       _postDraft = null;
-      try { const ae = document.activeElement; if (ae && ae !== document.body && pp.contains(ae)) ae.blur(); } catch {}
+      if (hadPreview) { try { applyPostGrade(currentLobby); } catch {} }
+      if (wasOpen) modalClosed(pp);
     }
   };
   const syncPostUI = () => {
@@ -11759,16 +12018,19 @@ async function init() {
     if (!_postDraft) return;
     _postDraft.on = !_postDraft.on;
     syncPostPanelUI();
+    applyPostDraftPreview();   // UI 2.6（S06-F2）：即時預覽
   });
   for (const [id, key] of [['postStrength', 'strength'], ['postChroma', 'chroma'], ['postLgg', 'lgg'], ['postPanini', 'panini']]) {
     document.getElementById(id)?.addEventListener('input', (e) => {
       if (!_postDraft) return;
       _postDraft[key] = Math.min(2, Math.max(0, Number(e.target.value) / 100));
       syncPostPanelUI();
+      applyPostDraftPreview();   // UI 2.6（S06-F2）：滑桿即時預覽（取消還原）
     });
   }
   document.getElementById('postApply')?.addEventListener('click', () => {
     if (!_postDraft) return;
+    _postDraftPreview = null;   // 正式套用：以寫入的 POST_USER 為準
     POST_USER = { ...POST_USER, strength: _postDraft.strength, chroma: _postDraft.chroma, lgg: _postDraft.lgg, panini: _postDraft.panini, on: _postDraft.on };
     try { localStorage.setItem('ba_post_user', JSON.stringify({ strength: POST_USER.strength, chroma: POST_USER.chroma, lgg: POST_USER.lgg, panini: POST_USER.panini })); } catch {}
     baPostOn = !!_postDraft.on;
@@ -12016,7 +12278,15 @@ async function onSpaceVerify() {
   });
   sbList.addEventListener('click', (e) => {
     const card = e.target.closest('.sp-card');
-    if (card) spToggleCard(card.dataset.key);
+    if (card) {
+      spToggleCard(card.dataset.key);
+      // UI 2.6（S03-F3）：滑鼠點卡後焦點留在卡片上，接著按 Enter 會把剛選的卡又取消 →
+      // 指標點擊（e.detail>0）後移走焦點；鍵盤 Enter 觸發（detail=0）維持可操作。
+      if (e.detail > 0) {
+        const ae = document.activeElement;
+        if (ae && ae !== document.body && ae.closest && ae.closest('.sp-card')) ae.blur();
+      }
+    }
   });
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -12024,7 +12294,10 @@ async function onSpaceVerify() {
     if (sidePanel.classList.contains('open')) toggleSidebar(false);
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && infoPanel?.classList.contains('open')) toggleInfoPanel(false);
+    if (e.key !== 'Escape') return;
+    // UI 2.6：試播舞台中 Esc＝停止試播回清單（再按一次才關面板）
+    if (preview && document.body.classList.contains('preview-stage')) { stopPreview(); return; }
+    if (infoPanel?.classList.contains('open')) toggleInfoPanel(false);
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && settingsPanel.classList.contains('open')) toggleSettingsPanel(false);
@@ -12059,6 +12332,7 @@ async function onSpaceVerify() {
   // 實驗性：環境粒子（大廳特殊效果）——切換立即套用於目前大廳（免重啟）
   const setParticlesCk = document.getElementById('setParticlesCk');
   if (setParticlesCk) setParticlesCk.addEventListener('change', () => {
+    _fxUrlIgnored = true;
     try { localStorage.setItem('ba_particles', setParticlesCk.checked ? '1' : '0'); } catch {}
     if (currentLobby) {
       if (setParticlesCk.checked) initLobbyParticles(currentLobby);
@@ -12141,7 +12415,13 @@ async function onSpaceVerify() {
       if (!b || b.classList.contains('dis')) return;
       for (const sib of box.children) sib.classList.remove('on');
       b.classList.add('on');
-      if (id === 'expClip') updateClipUI();
+      if (id === 'expClip') {
+        updateClipUI();
+        // UI 2.6（S06-F4）：Talk 模式多一行下拉把「包含對話框」擠出捲動區 → 自動捲到它可見
+        if (exportClipType() === 'talk') requestAnimationFrame(() => {
+          try { expDialogCk?.scrollIntoView({ block: 'nearest' }); } catch {}
+        });
+      }
       if (id === 'expRatio') updateResUI();
     });
   }
@@ -12196,6 +12476,7 @@ async function onSpaceVerify() {
     const first = (m && LOBBY_INDEX[m[1]])
       ? m[1]
       : (remembered && LOBBY_INDEX[remembered] ? remembered : ORDER[0]);
+    if (!BA_DEBUG.auto && m && LOBBY_INDEX[m[1]] && remembered && remembered !== m[1]) _sharedLobbyHint = m[1];
     log(`[lobby] boot選擇 hash="${location.hash}" m=${m ? m[1] : 'null'} inIndex=${m ? !!LOBBY_INDEX[m[1]] : '-'} first=${first}`);
     let bootOk = false;
     if (WALLPAPER_MODE) {
@@ -14248,9 +14529,14 @@ window.__particleDebug = () => {
 // initLobbyWater 在 initLobbyParticles 內、gate 之後），故改為**預設開**。
 // 退路保留：URL fx=0 強制關（A/B／probe），或設定 localStorage ba_particles=0。
 // （2026-10-26 用戶核可上架設定分頁；Star 家族同日解禁，由本開關統一管理。）
+// UI 2.6（S05-F2）：fx= URL 覆寫只用於初始/探針；使用者手動切換粒子開關後，本 session 以切換為準，
+// 避免「關掉開關（寫 ba_particles=0）重開設定又顯示 checked」的 UI／持久值分歧。
+let _fxUrlIgnored = false;
 function particlesFxEnabled() {
-  const m = /(?:[&?#])fx=([01])/.exec(location.hash + location.search);
-  if (m) return m[1] === '1';
+  if (!_fxUrlIgnored) {
+    const m = /(?:[&?#])fx=([01])/.exec(location.hash + location.search);
+    if (m) return m[1] === '1';
+  }
   return settingsPref('ba_particles', true); // 2026-11-20 裁定：遊戲怎麼做，我們就怎麼做（預設開；fx=0 / ba_particles=0 可關）
 }
 

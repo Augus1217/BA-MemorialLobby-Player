@@ -15,13 +15,16 @@ const cfgAll = read('lobby_post_config.json');
 const comps = read('lobby_post_components.json');
 const slots = read('lobby_post_slots.json').halls;
 
-const api = new Function('POST_SLOTS', 'POST_COMPONENTS', 'postComponentsFor', `
+// POST_USER 宣告在 slice 之外（UI 2.5m 起 effectivePostCfg 會乘使用者倍率）——以參數注入預設值，
+// 讓純函式測試維持無 DOM／無 localStorage 即可執行。
+const api = new Function('POST_SLOTS', 'POST_COMPONENTS', 'postComponentsFor', 'POST_USER', `
   ${src.slice(start, end)}
   return { postSlotsFor, weightAtKeys, prepareLGG, resolveLGG, effectivePostCfg };
 `)(
   slots,
   comps,
   (lobby) => comps[(lobby || '').toLowerCase()] || null,
+  { on: true, strength: 1, chroma: 1, lgg: 1, panini: 1 },
 );
 const { effectivePostCfg, prepareLGG, weightAtKeys, postSlotsFor } = api;
 
