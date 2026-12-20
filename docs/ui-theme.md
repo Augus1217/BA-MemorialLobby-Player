@@ -733,3 +733,21 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
 - **探針**：`ui20_probe_main.js` 新增 `ui25p-nlanim`（`#nlWord`／`.nl-dot:nth-child(1..3)`／`#nlIcon` 的 animationName、duration 2.4167s、timing cubic-bezier(0.33,0,0.67,1)、iteration infinite、`#nlSpin` 仍為 spin、`document.getAnimations()` 中 nl* 共 5 個）；
   截圖前把 nl* 動畫凍結在 currentTime=0（讓 `11_nowloading` 與像素層 83 項常數一致）。另以 scratch `nl_anim_shots.js` 在 8 個相位截圖目視（`ui26/nl_anim_sheet.png`）。
 - 驗證：1920×1040 exit=0（109 條 PASS、0 FAIL；像素層 83/83）、720×900 exit=0（25 條 PASS、0 FAIL）、console 零錯誤、Electron 歸零；gcl 99/99 ±3；lint／vite build OK。
+
+## UI 2.5q（2026-12-20）：Now Loading 改遊戲真 sprite＋prefab 座標（資料層完成）
+
+- **資料**（`ui26/`）：`ui-_mxload-prefabs-2025-07-02_…_3948419356.bundle` 的 `Widget`（2960×1440、pivot BottomRight、原點＝畫面右下角）下：
+  字母 `N/o/w/L/o/a/d/i/n/g`（sprite `Loading_n1/o/w/l/a/d/i/n/g`，`mPivot=7`＝**Bottom**：x 置中、底對齊）、`dot`×3（`Loading_dot`）、
+  `Arona`（`Loading_Arona` 116×136、`Loading_Halo` 48×26、`Loading_Halo_2` 44×42，pivot Center）；sprite 抽自 Common atlas（`extract_ui_sprites.py`）。
+  座標全部照 prefab：`left = 中心x − w/2`、`bottom = y`（widget 座標）；Arona 群組 `left = cx − w/2、bottom = cy − h/2`。
+  `UISprite.inclineAngle=10`（字母＋dot）→ NGUI 以 pivot（底）為原點斜切、頂端右移 → CSS `transform-origin: 50% 100%; transform: skewX(-10deg)`（遊戲截圖 L 直幹 33px 斜 6px＝10.3°）。
+  錨點：`#nlNow { right: calc(3 * var(--gu)); bottom: 0; }`（widget 原點；白框量測 1393,935,351,45 vs 遊戲 1390,936,352,44）。
+- **出貨**：13 張 `loading_*.png` → Assets repo `manual/ui/`（＋`ui_sprites_meta.json` 13 筆）→ core pack `assets/ui/`；Player `assets/ui/` gitignored（本機 dev 同步放置），Player 端 `assets/ui/ui_sprites_meta.json`（tracked，文件用）同步補 13 筆。
+  舊 core pack 沒有這些檔時：`app.js` 以 `new Image()` 探測 `assets/ui/loading_arona.png` 失敗 → `#nlNow.nl-fallback` 顯示文字版（`#nlText`），避免線上在 core pack 更新前破圖。
+- **DOM**：`#nlNow`（0×0、role=img aria-label="Now Loading..."）→ `#nlWord`（10 張字母 img）＋`#nlDot1..3`＋`#nlHalo/#nlHalo2/#nlAronaImg`；`#nlText` 為後備文字。
+- **動畫**（同 2.5p 的 `UIAni_Repeat 1`）：`#nlWord` alpha 脈動；三 dot 彈跳（keyframes 內含 `skewX(-10deg)`）；`#nlAronaImg/#nlHalo/#nlHalo2` 的 `nlIconFlip`（scaleX 1→0→1）；新增 `nlHaloA`／`nlHalo2A`（Halo alpha 1→0.0196、Halo_2 0.0196→1 於 0.6167–0.65，1.7833–1.8167 換回）；全部只在 `#fade.on` 啟動。
+- **探針**：`ui25n-nowloading` 改驗 `#nlNow img`＝16、aria-label、`fallback=false`；`ui25p-nlanim` 改驗 9 個 nl* 動畫（`nlWordPulse`、`nlDot1..3`、`nlIconFlip`×3 元素、`nlHaloA`、`nlHalo2A`）、`2.4167s`、`cubic-bezier(0.33,0,0.67,1)`、infinite、sprites=16；像素層 83/83 不變（`now_white` 1393,935,351,45）。
+- **如實記錄**：① 遊戲的 `inclineAngle` 初版誤判為「無效果」（只看白 run 寬度），目視對照後量 L 直幹斜率才確認是 10° skew 並修正；
+  ② 本次只改 Now Loading；Tip 卡內容（插圖／標題條／說明行／文案）與 Tip 卡動畫仍 UNRESOLVED（本地資料沒有 Tip 卡 prefab）；
+  ③ core pack 需跑 Assets repo 的 Build & Release workflow（`manual/ui` 已提交）才會進線上／安裝版；在那之前 Player 走文字後備。
+- 驗證：1920×1040 exit=0（109 PASS、0 FAIL；像素層 83/83）、720×900 exit=0（25 PASS、0 FAIL）、console 零錯誤、Electron 歸零；gcl 99/99 ±3；lint／vite build OK。

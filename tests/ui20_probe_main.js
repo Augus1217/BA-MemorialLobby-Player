@@ -961,8 +961,9 @@ app.whenReady().then(async () => {
     const g = (s) => document.querySelector(s);
     const nm = (s) => { const c = getComputedStyle(g(s)); return { name: c.animationName, dur: c.animationDuration, ease: c.animationTimingFunction, iter: c.animationIterationCount }; };
     const out = {
-      word: nm('#nlWord'), dots: [nm('.nl-dot:nth-child(1)'), nm('.nl-dot:nth-child(2)'), nm('.nl-dot:nth-child(3)')],
-      icon: nm('#nlIcon'), iconSpin: nm('#nlSpin'),
+      word: nm('#nlWord'), dots: [nm('#nlDot1'), nm('#nlDot2'), nm('#nlDot3')],
+      icon: nm('#nlAronaImg'), halo: nm('#nlHalo'), halo2: nm('#nlHalo2'),
+      sprites: document.querySelectorAll('#nlNow img').length,
       nAnim: document.getAnimations().filter(a => a.animationName && /^nl/.test(a.animationName)).length,
     };
     // 凍結在 t=0（靜止版面）讓後面的像素量測與先前常數一致
@@ -983,10 +984,10 @@ app.whenReady().then(async () => {
     const tl = getComputedStyle(document.getElementById('nlTipLabel'));
     out.tip = { fs: parseFloat(tl.fontSize), color: tl.color, stroke: tl.getPropertyValue('-webkit-text-stroke-color').trim(), italic: tl.fontStyle };
     const nw = getComputedStyle(document.getElementById('nlNow'));
-    out.now = { fs: parseFloat(nw.fontSize), color: nw.color, stroke: nw.getPropertyValue('-webkit-text-stroke-color').trim(), italic: nw.fontStyle };
+    out.now = { imgs: document.querySelectorAll('#nlNow img').length, label: document.getElementById('nlNow')?.getAttribute('aria-label'), fallback: document.getElementById('nlNow')?.classList.contains('nl-fallback'), pos: nw.position };
     out.bg = getComputedStyle(fade).backgroundColor;
     out.transOn = getComputedStyle(fade).transitionDuration;
-    out.nowText = document.getElementById('nlNow')?.textContent?.trim();
+    out.nowText = document.getElementById('nlText')?.textContent?.trim();
     out.tipText = document.getElementById('nlTipText')?.textContent?.trim();
     out.tipLabel = document.getElementById('nlTipLabel')?.textContent?.trim();
     out.fadeOn = document.body.classList.contains('fade-on');
@@ -1005,15 +1006,24 @@ app.whenReady().then(async () => {
   const nlOk = !!nl.card && nearN(nl.card.x, nlExp.x, 2) && nearN(nl.card.y, nlExp.y, 2) && nearN(nl.card.w, nlExp.w, 2) && nearN(nl.card.h, nlExp.h, 2)
     && nl.border === '3px rgb(178, 221, 236)' && nl.radius === '12px' && nl.bgImg
     && nl.tip.color === 'rgb(251, 252, 237)' && nl.tip.stroke === 'rgb(60, 169, 246)' && nl.tip.italic === 'italic'
-    && nl.now.color === 'rgb(252, 252, 251)' && nl.now.stroke === 'rgb(6, 83, 155)' && nl.now.italic === 'italic'
+    && nl.now.imgs === 16 && nl.now.label === 'Now Loading...' && nl.now.fallback === false
     && nl.bg === 'rgb(0, 0, 0)' && nl.transOn === '0.05s' && nl.transOff === '0.4s'
     && nl.nowText === 'Now Loading...' && nl.tipLabel === 'Tip!' && !!nl.tipText
     && nl.fadeOn && nl.loadingHidden && nl.fadeOnAfter === false;
   console.log('[ui20] ui25n-nowloading=' + JSON.stringify(nl) + ' → ' + (nlOk ? 'PASS' : 'FAIL'));
-  const nlAnimOk = nlAnim.word.name === 'nlWordPulse' && nlAnim.dots.map((d) => d.name).join(',') === 'nlDot1,nlDot2,nlDot3'
-    && nlAnim.icon.name === 'nlIconFlip' && nlAnim.iconSpin.name === 'spin'
-    && nlAnim.word.dur === '2.4167s' && nlAnim.icon.dur === '2.4167s' && nlAnim.word.iter === 'infinite'
-    && nlAnim.word.ease === 'cubic-bezier(0.33, 0, 0.67, 1)' && nlAnim.nAnim === 5;
+  const hasAnim = (s, names) => s && typeof s.name === 'string' && names.every((n) => s.name.split(',').map((x) => x.trim()).includes(n));
+  const animOk = (s) => {
+    if (!s) return false;
+    const easeN = s.ease.replace(/\s/g, ''), one = 'cubic-bezier(0.33,0,0.67,1)';
+    return s.dur.split(',').every((d) => d.trim() === '2.4167s') && (easeN === one || easeN === one + ',' + one)
+      && s.iter.split(',').every((i) => i.trim() === 'infinite');
+  };
+  const nlAnimOk = hasAnim(nlAnim.word, ['nlWordPulse']) && animOk(nlAnim.word)
+    && nlAnim.dots.map((d) => d.name).join(',') === 'nlDot1,nlDot2,nlDot3' && nlAnim.dots.every(animOk)
+    && hasAnim(nlAnim.icon, ['nlIconFlip']) && animOk(nlAnim.icon)
+    && hasAnim(nlAnim.halo, ['nlIconFlip', 'nlHaloA']) && animOk(nlAnim.halo)
+    && hasAnim(nlAnim.halo2, ['nlIconFlip', 'nlHalo2A']) && animOk(nlAnim.halo2)
+    && nlAnim.sprites === 16 && nlAnim.nAnim === 9;
   console.log('[ui20] ui25p-nlanim=' + JSON.stringify(nlAnim) + ' → ' + (nlAnimOk ? 'PASS' : 'FAIL'));
 
   // UI 2.5i（P14）：按壓回饋——所有 :active 規則的 transform 必須是 none（遊戲按壓本體不變，放開才生效）

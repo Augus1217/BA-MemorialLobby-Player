@@ -3049,49 +3049,85 @@
       font-size: max(14px, 1.7vw); font-weight: 700; color: #1b5eae; text-align: center; line-height: 1.7;
       text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 1px 0 #fff, 1px 0 0 #fff, 0 -1px 0 #fff, -1px 0 0 #fff;
     }
-    #nlNow {
-      position: absolute; right: 4.53vw; bottom: 5.19vh; display: flex; align-items: center; gap: 0;
+    /* UI 2.5q：Now Loading＝遊戲真 sprite＋prefab 座標（ui-_mxload-prefabs-2025-07-02_…_3948419356 的 Widget 2960×1440
+       pivot BottomRight：原點＝畫面右下角；字母／dot pivot BottomLeft、Arona 群組 pivot Center。
+       sprite：Common atlas 的 Loading_n1/o/w/l/a/d/i/n/g、Loading_dot、Loading_Arona、Loading_Halo、Loading_Halo_2
+       （經 Assets manual/ui → core pack assets/ui）。整組錨點沿用 2.5n 的實測位置（右 126.3u／底 80.2u，Widget 原點 → right:0／bottom 4.2u）。 */
+    #nlNow { position: absolute; right: calc(3 * var(--gu)); bottom: 0; width: 0; height: 0; }
+    #nlNow img { position: absolute; display: block; max-width: none; }
+    #nlWord { position: absolute; left: 0; bottom: 0; width: 0; height: 0; }
+    /* 字母／dot：UISprite mPivot=7（Bottom：x 置中、底對齊）→ left = 中心x − w/2；
+       inclineAngle=10（NGUI 以 widget 局部座標、pivot 為原點斜切 → 頂端右移；遊戲截圖 L 直幹 33px 斜 6px＝10.3°）→ skewX(-10deg)、origin 底部 */
+    #nlWord img { transform-origin: 50% 100%; transform: skewX(-10deg); }
+    #nlDot1, #nlDot2, #nlDot3 { transform-origin: 50% 100%; }
+    #nlN  { left: calc(-824.6 * var(--gu)); bottom: calc(90.6 * var(--gu)); width: calc(60 * var(--gu)); height: calc(80 * var(--gu)); }
+    #nlO1 { left: calc(-775.8 * var(--gu)); bottom: calc(90.6 * var(--gu)); width: calc(58 * var(--gu)); height: calc(68 * var(--gu)); }
+    #nlW  { left: calc(-733.2 * var(--gu)); bottom: calc(90.6 * var(--gu)); width: calc(76 * var(--gu)); height: calc(66 * var(--gu)); }
+    #nlL  { left: calc(-657.0 * var(--gu)); bottom: calc(90.6 * var(--gu)); width: calc(54 * var(--gu)); height: calc(80 * var(--gu)); }
+    #nlO2 { left: calc(-620.2 * var(--gu)); bottom: calc(90.6 * var(--gu)); width: calc(58 * var(--gu)); height: calc(68 * var(--gu)); }
+    #nlA  { left: calc(-575.1 * var(--gu)); bottom: calc(90.6 * var(--gu)); width: calc(54 * var(--gu)); height: calc(66 * var(--gu)); }
+    #nlD  { left: calc(-531.9 * var(--gu)); bottom: calc(90.6 * var(--gu)); width: calc(56 * var(--gu)); height: calc(82 * var(--gu)); }
+    #nlI  { left: calc(-483.8 * var(--gu)); bottom: calc(90.6 * var(--gu)); width: calc(34 * var(--gu)); height: calc(82 * var(--gu)); }
+    #nlN2 { left: calc(-461.5 * var(--gu)); bottom: calc(90.6 * var(--gu)); width: calc(56 * var(--gu)); height: calc(66 * var(--gu)); }
+    #nlG  { left: calc(-418.6 * var(--gu)); bottom: calc(76 * var(--gu)); width: calc(54 * var(--gu)); height: calc(80 * var(--gu)); }
+    #nlDot1 { left: calc(-365.1 * var(--gu)); bottom: calc(84 * var(--gu)); width: calc(34 * var(--gu)); height: calc(38 * var(--gu)); }
+    #nlDot2 { left: calc(-331.4 * var(--gu)); bottom: calc(84 * var(--gu)); width: calc(34 * var(--gu)); height: calc(38 * var(--gu)); }
+    #nlDot3 { left: calc(-298.3 * var(--gu)); bottom: calc(84 * var(--gu)); width: calc(34 * var(--gu)); height: calc(38 * var(--gu)); }
+    #nlHalo  { left: calc(-208.02 * var(--gu)); bottom: calc(193 * var(--gu)); width: calc(48 * var(--gu)); height: calc(26 * var(--gu)); transform-origin: 50% 50%; }
+    #nlHalo2 { left: calc(-205.7 * var(--gu)); bottom: calc(187 * var(--gu)); width: calc(44 * var(--gu)); height: calc(42 * var(--gu)); transform-origin: 50% 50%; }
+    #nlAronaImg { left: calc(-242.3 * var(--gu)); bottom: calc(78 * var(--gu)); width: calc(116 * var(--gu)); height: calc(136 * var(--gu)); transform-origin: 50% 50%; }
+    /* 舊 core pack 缺 loading_*.png 時的後備（文字版；JS 偵測載入失敗時加 .nl-fallback） */
+    #nlText {
+      display: none; position: absolute; right: 4.53vw; bottom: 5.19vh; white-space: nowrap;
       color: #fcfcfb; font-size: max(18px, 2.6vw); font-weight: 900; font-style: italic; letter-spacing: .01em; line-height: 1;
       -webkit-text-stroke: 6px #06539b; paint-order: stroke fill;
     }
-    #nlWord, #nlDots, .nl-dot { display: inline-block; }
-    #nlIcon { display: flex; margin-left: 1.2vw; }
-    #nlNow img { width: 3.4vw; height: 3.4vw; min-width: 30px; min-height: 30px; animation: spin 3s linear infinite; }
+    #nlNow.nl-fallback #nlWord, #nlNow.nl-fallback img { display: none; }
+    #nlNow.nl-fallback #nlText { display: block; }
     /* 2026-12-20 UI 2.5p：Now Loading… 動畫＝遊戲資料 UIAni_Repeat 1（ui-_mxload-prefabs-2025-07-02_assets_all_3948419356.bundle
        → Widget.Animation → assets-_mx-uis-_mxcommon-_mxdependency-animationclips-2025-07-02_assets_all_687535533.bundle）：
        60fps legacy clip、wrap=Loop、長 2.4167s（145 幀）；關鍵影格切線 0、權重 1/3 ⇒ cubic-bezier(.33,0,.67,1)。
        ① Loading 字串（10 字母）mColor.a：1.0↔0.8、週期 0.8333s（key 0/0.4167/0.8333/1.25/1.6667/2.0/2.4167）；
        ② dot / dot(1) / dot(2) y：84→104→84（+20u），兩次波峰群 0.0833..0.65、1.25..1.8167（各 dot 峰時 0.2167／0.3667／0.4833、1.3833／1.5333／1.65）；
-       ③ Arona 群組（Arona/Halo/Halo_2）scaleX：1→0→1 兩次（0.4667..0.65..0.8333、1.6333..1.8167..2.0），同時 Halo↔Halo_2 alpha 交換（0.6167..0.65／1.7833..1.8167）。
-       Player 用文字＋spinner 近似（無 Arona/Halo sprite）：字串 alpha 脈動、三點彈跳、圖示 scaleX 翻轉。只在 #fade.on 時啟動（每次換頁從 t=0 起播）。 */
+       ③ Arona 群組（Arona/Halo/Halo_2）scaleX：1→0→1 兩次（0.4667..0.65..0.8333、1.6333..1.8167..2.0）；
+          Halo alpha 1→0.01961（0.6167–0.65）／Halo_2 0.01961→1（同段），1.7833–1.8167 換回。
+       只在 #fade.on 時啟動（每次換頁從 t=0 起播）。 */
     @keyframes nlWordPulse {
       0% { opacity: 1; } 17.241% { opacity: .8; } 34.483% { opacity: 1; } 51.724% { opacity: .8; }
       68.966% { opacity: 1; } 82.759% { opacity: .8; } 100% { opacity: 1; }
     }
     @keyframes nlDot1 {
-      0%, 3.448% { transform: translateY(0); } 8.966% { transform: translateY(calc(-20 * var(--gu))); }
-      15.172%, 51.724% { transform: translateY(0); } 57.241% { transform: translateY(calc(-20 * var(--gu))); }
-      63.448%, 100% { transform: translateY(0); }
+      0%, 3.448% { transform: translateY(0) skewX(-10deg); } 8.966% { transform: translateY(calc(-20 * var(--gu))) skewX(-10deg); }
+      15.172%, 51.724% { transform: translateY(0) skewX(-10deg); } 57.241% { transform: translateY(calc(-20 * var(--gu))) skewX(-10deg); }
+      63.448%, 100% { transform: translateY(0) skewX(-10deg); }
     }
     @keyframes nlDot2 {
-      0%, 3.448% { transform: translateY(0); } 15.172% { transform: translateY(calc(-20 * var(--gu))); }
-      20%, 51.724% { transform: translateY(0); } 63.448% { transform: translateY(calc(-20 * var(--gu))); }
-      68.276%, 100% { transform: translateY(0); }
+      0%, 3.448% { transform: translateY(0) skewX(-10deg); } 15.172% { transform: translateY(calc(-20 * var(--gu))) skewX(-10deg); }
+      20%, 51.724% { transform: translateY(0) skewX(-10deg); } 63.448% { transform: translateY(calc(-20 * var(--gu))) skewX(-10deg); }
+      68.276%, 100% { transform: translateY(0) skewX(-10deg); }
     }
     @keyframes nlDot3 {
-      0%, 3.448% { transform: translateY(0); } 20% { transform: translateY(calc(-20 * var(--gu))); }
-      26.897%, 51.724% { transform: translateY(0); } 68.276% { transform: translateY(calc(-20 * var(--gu))); }
-      75.172%, 100% { transform: translateY(0); }
+      0%, 3.448% { transform: translateY(0) skewX(-10deg); } 20% { transform: translateY(calc(-20 * var(--gu))) skewX(-10deg); }
+      26.897%, 51.724% { transform: translateY(0) skewX(-10deg); } 68.276% { transform: translateY(calc(-20 * var(--gu))) skewX(-10deg); }
+      75.172%, 100% { transform: translateY(0) skewX(-10deg); }
     }
     @keyframes nlIconFlip {
       0%, 19.31% { transform: scaleX(1); } 26.897% { transform: scaleX(0); } 34.483%, 67.586% { transform: scaleX(1); }
       75.172% { transform: scaleX(0); } 82.759%, 100% { transform: scaleX(1); }
     }
+    @keyframes nlHaloA {
+      0%, 25.517% { opacity: 1; } 26.897%, 73.793% { opacity: .0196; } 75.172%, 100% { opacity: 1; }
+    }
+    @keyframes nlHalo2A {
+      0%, 25.517% { opacity: .0196; } 26.897%, 73.793% { opacity: 1; } 75.172%, 100% { opacity: .0196; }
+    }
     #fade.on #nlWord { animation: nlWordPulse 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
-    #fade.on .nl-dot:nth-child(1) { animation: nlDot1 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
-    #fade.on .nl-dot:nth-child(2) { animation: nlDot2 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
-    #fade.on .nl-dot:nth-child(3) { animation: nlDot3 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
-    #fade.on #nlIcon { animation: nlIconFlip 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on #nlDot1 { animation: nlDot1 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on #nlDot2 { animation: nlDot2 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on #nlDot3 { animation: nlDot3 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on #nlAronaImg { animation: nlIconFlip 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on #nlHalo { animation: nlIconFlip 2.4167s cubic-bezier(.33, 0, .67, 1) infinite, nlHaloA 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
+    #fade.on #nlHalo2 { animation: nlIconFlip 2.4167s cubic-bezier(.33, 0, .67, 1) infinite, nlHalo2A 2.4167s cubic-bezier(.33, 0, .67, 1) infinite; }
     body.fade-on #loading { display: none !important; }
 </style>
   <script>
@@ -3299,7 +3335,7 @@
       <div id="nlTipLabel" aria-hidden="true">Tip!</div>
       <div id="nlTipText"></div>
     </div>
-    <div id="nlNow"><span id="nlWord">Now Loading</span><span id="nlDots"><span class="nl-dot">.</span><span class="nl-dot">.</span><span class="nl-dot">.</span></span><span id="nlIcon"><img id="nlSpin" alt="" src="assets/loading/spinner.png" /></span></div>
+    <div id="nlNow" role="img" aria-label="Now Loading..."><span id="nlWord"><img id="nlN" src="assets/ui/loading_n1.png" alt="" /><img id="nlO1" src="assets/ui/loading_o.png" alt="" /><img id="nlW" src="assets/ui/loading_w.png" alt="" /><img id="nlL" src="assets/ui/loading_l.png" alt="" /><img id="nlO2" src="assets/ui/loading_o.png" alt="" /><img id="nlA" src="assets/ui/loading_a.png" alt="" /><img id="nlD" src="assets/ui/loading_d.png" alt="" /><img id="nlI" src="assets/ui/loading_i.png" alt="" /><img id="nlN2" src="assets/ui/loading_n.png" alt="" /><img id="nlG" src="assets/ui/loading_g.png" alt="" /></span><img id="nlDot1" src="assets/ui/loading_dot.png" alt="" /><img id="nlDot2" src="assets/ui/loading_dot.png" alt="" /><img id="nlDot3" src="assets/ui/loading_dot.png" alt="" /><img id="nlHalo" src="assets/ui/loading_halo.png" alt="" /><img id="nlHalo2" src="assets/ui/loading_halo_2.png" alt="" /><img id="nlAronaImg" src="assets/ui/loading_arona.png" alt="" /><span id="nlText">Now Loading...</span></div>
   </div>
   <!-- 螢幕閱讀器：錯誤用 alert 立即播報；toast/載入用 polite 不打斷 -->
   <div id="err" role="alert" aria-live="assertive"></div>

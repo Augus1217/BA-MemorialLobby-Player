@@ -9793,6 +9793,15 @@ function fadeOut() {
   document.body.classList.remove('fade-on');
 }
 
+// UI 2.5q：Now Loading 用遊戲真 sprite（assets/ui/loading_*.png，core pack 出貨）；舊 core pack 缺檔時退回文字版（.nl-fallback）
+(() => {
+  try {
+    const probe = new Image();
+    probe.onerror = () => document.getElementById('nlNow')?.classList.add('nl-fallback');
+    probe.src = 'assets/ui/loading_arona.png';
+  } catch {}
+})();
+
 function switchLobby(dir) {
   if (exporting || !ORDER.length || loadingEl.classList.contains('show')) return;
   const all = ORDER.filter(k => !lobbyGroupInfo(k).isDup);   // skip resource copies
