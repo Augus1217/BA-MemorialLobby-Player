@@ -1237,7 +1237,7 @@ function packPaths(key) {
   const assetsDir = getAssetsDir();
   // 與 Assets build_assets.py 的 CORE_DIRS 必須一致（spine_noise＝工單 18 的
   // 5 張 spine noise 貼圖，材質 texEnv 跨包引用，lobby 包帶不到）。
-  if (key === 'core') return ['students', 'ui', 'loading', 'fonts', 'voice_title', 'clickfx', 'particles', 'spine_noise'].map(s => path.join(assetsDir, s));
+  if (key === 'core') return ['students', 'ui', 'loading', 'fonts', 'voice_title', 'clickfx', 'particles', 'spine_noise', 'sfx'].map(s => path.join(assetsDir, s));
   if (key === 'meta') return [path.join(assetsDir, 'data')];
   if (key === 'intro') return [path.join(assetsDir, 'intro')];
   if (key.startsWith('lobby/')) {
@@ -1399,6 +1399,10 @@ function orphanDirs(installed) {
     catch { continue; }
     for (const ent of entries) {
       if (!ent.isDirectory() || ent.name.startsWith('_') || ent.name.startsWith('.')) continue;
+      // particles/common 是 core 出貨的「共用」粒子貼圖目錄（2026-12-21 起，365 張）——不是
+      // per-lobby 目錄；core 的 packPaths 只宣告 assets/particles 本體（不含子目錄），若照
+      // 「子目錄必須被某 pack 精確宣告」的規則會被當孤兒清掉 → 粒子又全部 404。
+      if (group === 'particles' && ent.name === 'common') continue;
       const full = path.join(dir, ent.name);
       if (!claimed.has(path.resolve(full))) out.push(full);
     }
@@ -1480,6 +1484,50 @@ ipcMain.handle('assets-manage-delete', async (event, keys) => {
   return { removed, errors };
 });
 
+// app:// 的媒體請求要支援 byte-range（2026-12-20）。
+// Chromium 媒體管線對「沒有 Content-Length、不支援 Range」的回應，只要檔案大過第一個 chunk 就判成
+// Format error（MEDIA_ERR_SRC_NOT_SUPPORTED）：打包版實測 BGM／語音台詞／PV 音軌全部播不出來，只有
+// 5KB 的小音效正常（dev 走 http 所以聽得到）。net.fetch(file://) 的串流正是這種回應，透傳 Range 也
+// 沒用（file loader 忽略），只補 Content-Length 會把 139s 判成 9.95s。媒體管線會先要 bytes=0-、再要
+// 檔尾（bytes=1245184-），所以帶 Range 的請求照 RFC 7233 回 206＋Content-Range。
+// 範圍刻意縮到最小：只有「帶 Range 的請求」走切片（Buffer），其餘（圖片／資料／貼圖的 fetch）完全沿用
+// net.fetch 的串流——同一顆 Electron 的中斷風暴實測：串流主體不留 fd；Buffer 主體每請求留一個 memfd
+// （共享記憶體），給媒體那幾十個請求用無妨，給全部請求用會一直累積。
+// asar 內的檔案：Electron 的 fs 對 asar 透明，statSync／readSync 都能用。
+function parseByteRange(rangeHeader, size) {
+  const m = typeof rangeHeader === 'string' && /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+  if (!m || (m[1] === '' && m[2] === '')) return null;   // 沒有／不合法／兩頭皆空 → 當成沒有 Range
+  const start = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]);   // bytes=-n ＝最後 n 個 byte
+  const end = (m[1] === '' || m[2] === '') ? size - 1 : Math.min(Number(m[2]), size - 1);
+  return { start, end, unsat: start >= size || start > end };
+}
+function readSlice(target, offset, length) {
+  const fd = fs.openSync(target, 'r');   // 同步開／讀／關：媒體切片都很小（影片首段的 bytes=0- 最多數 MB）
+  try {
+    const buf = Buffer.alloc(length);
+    let n = 0;
+    while (n < length) {
+      const r = fs.readSync(fd, buf, n, length - n, offset + n);
+      if (r <= 0) break;
+      n += r;
+    }
+    return n === length ? buf : buf.subarray(0, n);
+  } finally { fs.closeSync(fd); }
+}
+function rangeFileResponse(target, range, headers) {
+  const size = fs.statSync(target).size;
+  const h = new Headers(headers);
+  h.set('Accept-Ranges', 'bytes');
+  if (range.unsat) {
+    h.set('Content-Range', `bytes */${size}`);
+    h.set('Content-Length', '0');
+    return new Response(null, { status: 416, headers: h });
+  }
+  h.set('Content-Range', `bytes ${range.start}-${range.end}/${size}`);
+  h.set('Content-Length', String(range.end - range.start + 1));
+  return new Response(readSlice(target, range.start, range.end - range.start + 1), { status: 206, headers: h });
+}
+
 app.whenReady().then(async () => {
   if (!gotTheLock) return;
   // Register app:// protocol for serving assets in production
@@ -1523,6 +1571,12 @@ app.whenReady().then(async () => {
         const resp = await net.fetch(pathToFileURL(target).href);
         const headers = new Headers(resp.headers);
         for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+        // 只有帶 Range 的請求（Chromium 媒體管線）改走切片；其餘沿用 net.fetch 的串流（見 rangeFileResponse 註解）。
+        const range = resp.status === 200 ? parseByteRange(request.headers.get('range'), fs.statSync(target).size) : null;
+        if (range) {
+          await Promise.race([resp.body?.cancel().catch(() => {}), new Promise((r) => setTimeout(r, 300))]);
+          return rangeFileResponse(target, range, headers);
+        }
         return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers });
       } catch {
         return notFound(rel);

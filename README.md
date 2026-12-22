@@ -81,6 +81,8 @@ npm start
 
 可用環境變數覆寫來源路徑（`BA_SRC_SPINE`、`BA_SRC_MEDIA`、`BA_SRC_BGM`、`BA_SRC_DATA`，詳見 `scripts/copy_assets.py --help`）。資源刻意不入庫。
 
+打包版（`file://`＋`app://`）與 dev 是不同的執行路徑，dev 全綠不代表安裝包能動。發布前務必在本機實際打包並啟動驗證：`npm run build:dir` → `npm run test:package`（Linux 需要 `xvfb-run`）。緣由、五個實際抓到的缺陷與檢查清單見 [`docs/packaging.md`](docs/packaging.md)。
+
 ## 控制摘要
 
 | 按鍵／按鈕 | 動作 |
@@ -261,6 +263,8 @@ npm start
 ```
 
 Source paths overridable via env (`BA_SRC_SPINE`, `BA_SRC_MEDIA`, `BA_SRC_BGM`, `BA_SRC_DATA`; see `scripts/copy_assets.py --help`). Assets are deliberately untracked.
+
+The packaged app (`file://` + `app://`) is a different runtime path from dev — a green dev build does not mean the installer works. Before a release, build and launch it locally: `npm run build:dir` → `npm run test:package` (`xvfb-run` on Linux). Background, the five defects this actually caught, and the checklist: [`docs/packaging.md`](docs/packaging.md).
 
 ## Controls
 

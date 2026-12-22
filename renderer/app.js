@@ -784,6 +784,9 @@ function applyI18n(root = document) {
 
 let toastTimer = null;
 function showToast(msg) {
+  // 專注模式（只當遊戲大廳畫面看，2026-12-22）：播放器提示 toast 一律不出——不顯示、退出後也不補放。
+  // 錯誤走 showErr（#appConfirm 通知框），不受影響。
+  if (document.body.classList.contains('focusMode')) return;
   toastEl.textContent = msg;
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
@@ -2337,7 +2340,7 @@ function playVoice(voiceId) {
   const name = voiceId.toLowerCase();
   const jpBase = withAudioExt(`assets/voice/${currentLobbyVoiceFolder}/${name}.ogg`);
   const base = voiceUrl(currentLobbyVoiceFolder, name);
-  const audio = new Audio(base);
+  const audio = graphAudio(base);
   armAudioFallback(audio, base);
   lastVoiceAudio = audio;   // 單句試播用：中斷暫停＋進度條
   const ctx = ensureAudio();
@@ -2774,7 +2777,7 @@ function setBgm(filename) {
   if (_introAudio) { _introAudio.pause(); _introAudio = null; }
   if (!bgmOn || !filename) return;
   const bgmUrl = withAudioExt(assetUrl(`assets/bgm/${filename}`));
-  const audio = new Audio(bgmUrl);
+  const audio = graphAudio(bgmUrl);
   audio.loop = true;
   // GCL fix M1：ode 不再固定 audio.volume=0.42；改用 snapshot 線性增益
   // （intro=LobbySpine -10dB → 0.316、tail=DefaultMix -3dB → 0.708）。
@@ -5253,6 +5256,33 @@ window.ba_debug = {
     walk(app.stage);
     return bad;
   },
+  // 深度版：scanStage 只看得到 children 的 .texture，看不到 pixi-spine 物件內部的頁貼圖
+  // （attachmentCacheData）。這裡連 spine 頁貼圖一起查，並回傳每個子物件的路徑／身分，
+  // 用來抓「貼圖已銷毀、物件卻還掛在舞臺上」的孤兒（2026-12-20 切廳開場卡死案）。
+  deadTexScan: () => {
+    const out = [], tree = [];
+    const deadTex = (t) => !!t && (t._source === null || t.source === null || t.destroyed === true || !!t.source?.destroyed);
+    const walk = (c, path, depth) => {
+      if (!c || typeof c !== 'object') return;
+      let dead = 0, total = 0;
+      if (c.texture) { total = 1; if (deadTex(c.texture)) dead = 1; }
+      if (c.attachmentCacheData) {
+        for (const row of c.attachmentCacheData) {
+          if (!row) continue;
+          for (const cd of Object.values(row)) {
+            if (!cd || !cd.texture) continue;
+            total++;
+            if (deadTex(cd.texture)) dead++;
+          }
+        }
+      }
+      if (depth <= 2) tree.push({ path, type: c.constructor?.name || '?', label: c.label ?? null, lobby: c.__baLobby ?? null, skel: c.skelName ?? null, destroyed: c.destroyed === true, visible: c.visible !== false, dead, total, kids: c.children?.length ?? 0 });
+      if (dead) out.push({ path, type: c.constructor?.name || '?', label: c.label ?? null, lobby: c.__baLobby ?? null, dead, total });
+      if (c.children) c.children.forEach((ch, i) => walk(ch, `${path}/${i}`, depth + 1));
+    };
+    walk(app.stage, 'stage', 0);
+    return { dead: out, tree };
+  },
   extractProbe: async () => {
     try {
       const w = app.renderer.width, h = app.renderer.height;
@@ -7494,7 +7524,20 @@ const IS_ELECTRON_PROD = IS_ELECTRON && location.protocol === 'file:';
 // 網頁版（GitHub Pages）：無 Electron preload，由 ba-web.js 提供 window.ba
 const WEB_MODE = typeof window !== 'undefined' && !IS_ELECTRON && !!window.ba;
 function assetUrl(p) {
-  return IS_ELECTRON_PROD ? 'app://' + p : p;
+  // 已經是完整 URL（data:／blob:／http(s):／app:）就不加前綴：'app://' + 'data:image/png…'
+  // 會變成破圖（2026-12-20 打包版實測）。只有相對資產路徑才需要 app://。
+  if (!IS_ELECTRON_PROD || /^(?:[a-z][a-z0-9+.-]*:)/i.test(String(p))) return p;
+  return 'app://' + p;
+}
+// 會接進 WebAudio 圖（createMediaElementSource → GainNode／脣形分析）的媒體元素一律從這裡建立。
+// 打包版頁面是 file://、媒體是 app://（跨來源）：跨來源媒體接進 WebAudio 會被瀏覽器輸出成靜音
+// （主控台「MediaElementAudioSource outputs zeroes due to CORS access restrictions」）——BGM 與語音
+// 聽不到、脣形分析器也讀不到東西。dev／網頁版是同源、不受影響，所以只在打包版設 crossOrigin；
+// app:// handler 對 Origin: null 會回 Access-Control-Allow-Origin: null（2026-12-20 打包版實測 rms 0 → 0.034）。
+function graphAudio(url) {
+  const a = new Audio(url);
+  if (IS_ELECTRON_PROD) a.crossOrigin = 'anonymous';
+  return a;
 }
 
 // UI 主題層的貼圖 URL（index.html 的 --ba-tex-* 變數）。
@@ -9429,28 +9472,69 @@ function destroyTextures(set) {
   }
 }
 
+// Assets 快取裡的 atlas 必須是「活的」才能拿來建 spine：拆廳會銷毀上一輪的頁貼圖
+// （destroyTextures），若 Assets 的快取項目沒被清掉（unload 的鍵沒對上載入鍵），下次
+// Spine.from 重建的 SkeletonData 就沿用它——每個 attachment 都指向已銷毀的貼圖，渲染
+// 第一個可見 slot 就拋例外，連帶殺死 app ticker 與開場時鐘（畫面永久停在白閃）。
+// 這裡在建立 spine 前驗活：任一頁或 region 的貼圖已死，就用「載入時的同一個 URL 字串」
+// 硬卸載（這樣鍵一定對得上）再重新載入。修正前的實測：打包版重訪 plain 模式廳必中，
+// v2 廳只因為 HDR 烘焙會整本換掉頁貼圖才被順帶救回（2026-12-20）。
+async function ensureLiveAtlas(atlasUrl) {
+  if (!atlasUrl) return;
+  const atlas = Assets.get(atlasUrl);
+  if (!atlas || !atlas.pages?.length) return;
+  const dead = (t) => !t || t.destroyed === true || t._source === null || t.source?.destroyed === true;
+  if (!atlas.pages.some((p) => dead(p.texture)) && !(atlas.regions || []).some((r) => dead(r.texture))) return;
+  log(`[lobby] atlas 快取是舊的（頁貼圖已銷毀），強制重載：${atlasUrl}`);
+  try { await Assets.unload(atlasUrl); } catch {}
+  await Assets.load(atlasUrl);
+}
+
 // 切換 lobby 時卸載上一隻的 assets（含 scene），避免 texture 記憶體無限累積
 function unloadLobbyAssets(lobbyName) {
   if (!lobbyName) return;
   const entry = LOBBY_INDEX[lobbyName];
   if (!entry || typeof entry !== 'object') return;
   const urls = [];
-  const push = (rel, base) => { if (rel) urls.push(assetUrl(base + rel.replace(/^\.\//, ''))); };
+  // 載入端用 index 的原始相對路徑（「./X.skel」）呼叫 Assets.load；Pixi Loader.load／unload 都以
+  // path.toAbsolute(url) 當快取鍵——打包版 URL 帶協議（app://…）時原樣當鍵、不會消掉「./」，
+  // 所以只卸載去掉「./」的寫法會找不到快取項目，變成無聲的 no-op（dev／網頁版是相對路徑，
+  // join() 會正規化、兩種寫法同鍵，因此只在打包版出事：重訪 plain 模式廳時沿用舊 atlas 的
+  // 已銷毀頁貼圖，渲染第一幀就拋例外、殺死 app ticker）。所以載入端的兩種寫法都要卸載（2026-12-20）。
+  const push = (rel, base) => {
+    if (!rel) return;
+    const stripped = rel.replace(/^\.\//, '');
+    urls.push(assetUrl(base + stripped));
+    // 只有「以原始寫法經 Assets.load 載入」的項目（skel／atlas）才會以這個寫法進快取；頁貼圖是
+    // atlas 解析器用正規化後的 URL 載入的，原始寫法從未進快取——對它呼 unload 只會多一梆
+    // 「Asset id … was not found in the Cache」警告。
+    if (stripped !== rel && typeof Assets.cache?.has === 'function' && Assets.cache.has(assetUrl(base + rel))) {
+      urls.push(assetUrl(base + rel));
+    }
+  };
   const charBase = `assets/spine/${lobbyName}/`;
+  // 頁貼圖是 atlas 解析器「相對於 atlas 檔所在目錄」載入的（pixi-spine atlasLoader：basePath + pageName）。
+  // 多數廳的 atlas 在 lobby 目錄頂層（「./X.atlas」），但 8 廳是巢狀（「Aru_home/Aru_home.atlas」→ 頁在
+  // assets/spine/Aru_home/Aru_home/Aru_home.png）：頁 URL 必須跟著 atlas 的目錄走，否則 unload 找錯 URL、
+  // 頁貼圖永遠留在快取（2026-12-21 五廳修復時一併補）。
+  const dirOf = (rel) => { const s = String(rel || '').replace(/\\/g, '/'); const i = s.lastIndexOf('/'); return i >= 0 ? s.slice(0, i + 1).replace(/^\.\//, '') : ''; };
   push(entry.skel, charBase);
   push(entry.atlas, charBase);
-  for (const p of entry.png || []) push(p, charBase);
+  const pageBase = charBase + dirOf(entry.atlas);
+  for (const p of entry.png || []) push(p, pageBase);
   if (entry.scene) {
     const sceneBase = `assets/scene/${lobbyName}/`;
     push(entry.scene.skel, sceneBase);
     push(entry.scene.atlas, sceneBase);
-    for (const p of entry.scene.png || []) push(p, sceneBase);
+    const sPageBase = sceneBase + dirOf(entry.scene.atlas);
+    for (const p of entry.scene.png || []) push(p, sPageBase);
   }
   if (entry.bg) {
     const bgBase = `assets/scene/${lobbyName}/`;
     push(entry.bg.skel, bgBase);
     push(entry.bg.atlas, bgBase);
-    for (const p of entry.bg.png || []) push(p, bgBase);
+    const bPageBase = bgBase + dirOf(entry.bg.atlas);
+    for (const p of entry.bg.png || []) push(p, bPageBase);
   }
   // 額外 skeleton（timeline 非本體骨架，如 CH0184_00 / Shigure_00）位於 spine/<lobby>/<skel>/
   const spineCacheKeys = [];
@@ -9790,6 +9874,10 @@ async function loadLobby(name) {
 
   const entry = LOBBY_INDEX[name];
   if (!entry) { showErr(t('msg.notInIndex', { name })); return; }
+  // 索引條目只有 scene／bg、缺本體 skel/atlas（例如 2026-11-19 以前的舊索引：Aru/Fuuka/Momoi/Wakamo/Yuzu
+  // 五廳）→ 以前會把空 charAssets 丟給 Spine.from，炸出「Cannot read properties of undefined (reading 'length')」。
+  // 明確說缺什麼，別讓使用者看到內部例外（2026-12-21）。
+  if (!entry.skel || !entry.atlas) { showErr(t('msg.noSpine', { name })); return; }
   // web 模式：等 Service Worker 接管頁面。首次訪問/硬重載後 SW 在 installing，
   // 未接管的頁面 fetch 不經 SW → Cache Storage 裡剛下載的 spine/voice 全部 404。
   if (WEB_MODE && navigator.serviceWorker) {
@@ -9841,6 +9929,7 @@ async function loadLobby(name) {
       ? [assetUrl(`assets/spine/${name}/${entry.skel}`), assetUrl(`assets/spine/${name}/${entry.atlas}`)]
       : [];
     await Promise.all(charAssets.map(a => Assets.load(a)));
+    await ensureLiveAtlas(charAssets[1]);
     if (!alive()) return;   // 被超車：不可再建 spine，否則蓋掉新大廳
     spine = Spine.from({ skeleton: charAssets[0], atlas: charAssets[1], darkTint: DARK_TINT_MODE });
     spine.__baLobby = name;   // 工單14 F1/F2/F3：頁家族查表依據（pageConformanceOverride）
@@ -10062,11 +10151,17 @@ function fadeOut() {
 // UI 2.5q／2.5r：Now Loading 用遊戲真 sprite＋Tip 真圖（assets/ui/loading_*.png／loading_tip_*.webp，core pack 出貨）；
 // 舊 core pack 缺檔時退回文字版（.nl-fallback）＋CSS 卡框。打包版（file://）必須走 app:// 才找得到 userData/assets，
 // 所以 <img> 的 src 在這裡統一改寫成 assetUrl()（dev／網頁版維持相對路徑，改寫後相同）。
+// ⚠ 可改寫的只有「源碼寫的相對路徑」（assets/ui/…）。vite build 會把小圖 inline 成 data: URL、其餘轉成
+// ./dist/assets/<hash>——這兩種已經是可用位址，再加 app:// 就變成 app://data:image/png…／app://./dist/…
+// → 打包版 16 張全破圖（右下角一排破圖圖示；2026-12-20 實打包抓到。dev 的 src 是相對路徑、網頁版 assetUrl 是恆等，兩邊都看不到）。
+function nlSpriteSrc(rel) {
+  return /^(?:[a-z][a-z0-9+.-]*:|\.?\/|#)/i.test(rel) ? rel : assetUrl(rel);
+}
 (() => {
   try {
     for (const img of document.querySelectorAll('#nlNow img')) {
       const rel = img.getAttribute('src');
-      if (rel) img.src = assetUrl(rel);
+      if (rel) img.src = nlSpriteSrc(rel);
     }
     const probe = new Image();
     probe.onerror = () => document.getElementById('nlNow')?.classList.add('nl-fallback');
@@ -11946,9 +12041,27 @@ async function init() {
     if (e.target && e.target.id === 'skipConfirm') closeSkipConfirm();   // 點背景也可關
   });
   skipConfirmEl?.addEventListener('click', (e) => { if (e.target === skipConfirmEl) closeSkipConfirm(); });
-  // ---- focus mode (cinema) ---- 側欄「專注模式」開關
+  // ---- focus mode (cinema) ---- 底列「專注模式」開關
+  // 用意（使用者 2026-12-22 確認）：把播放器外殼全部拿掉、只當「遊戲大廳畫面」看——
+  // 只留 Spine 角色／場景／粒子／對話氣泡，互動與語音照常；Esc 退出。
+  // 2026-12-22：UI 2.0 把底列搬成 body 直屬的 #hudBottom，舊 focusMode CSS 只寫 #hud／#btnStudents
+  // → 整條底列仍看得到（tests/focus_mode_probe_main.js 抓到）。CSS 已補齊；這裡在進入時把還開著
+  // 的彈窗／toast 收掉，免得隱形模態留在背景搶鍵盤焦點或讓 Esc 一次關兩個東西。
+  const closeFocusLeaks = () => {
+    try { if (preview) stopPreview(); } catch {}
+    try { if (sidePanel.classList.contains('open')) toggleSidebar(false); } catch {}
+    try { if (settingsPanel.classList.contains('open')) toggleSettingsPanel(false); } catch {}
+    try { if (infoPanel?.classList.contains('open')) toggleInfoPanel(false); } catch {}
+    try { if (document.getElementById('rankPanel')?.classList.contains('open')) toggleRankPanel(false); } catch {}
+    try { if (document.getElementById('volPanel')?.classList.contains('open')) toggleVolPanel(false); } catch {}
+    try { if (document.getElementById('postPanel')?.classList.contains('open')) togglePostPanel(false); } catch {}
+    try { if (exportPanel.classList.contains('open')) closeExportPanel(); } catch {}
+    try { if (skipConfirmEl?.classList.contains('show')) closeSkipConfirm(); } catch {}
+    try { if (toastEl?.classList.contains('show')) { clearTimeout(toastTimer); toastEl.classList.remove('show'); } } catch {}
+  };
   const toggleFocusMode = (on) => {
     if (on === undefined) on = !document.body.classList.contains('focusMode');
+    if (on) closeFocusLeaks();
     document.body.classList.toggle('focusMode', on);
     btnCtlFocus?.classList.toggle('on', on);
     btnCtlFocus?.classList.toggle('off', !on);

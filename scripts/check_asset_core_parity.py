@@ -40,6 +40,10 @@ ASAR_PLAN = {
     # asar 請連 CI 的 tar 抽取行一起改（R4 會抓）。
     "particles":   {"asar": None, "ci_fetch": False},
     "spine_noise": {"asar": "assets/spine_noise/**", "ci_fetch": True},
+    # sfx：大廳 SFX（lobby_sfx_manifest 565 顆 .ogg，約 12MB）。首屏不需要、core 包
+    # 必載 ⇒ 與 particles 同理不進 asar（2026-12-21：以前 extract_lobby_sfx.py 只寫
+    # Player 本地 assets/sfx，從沒進任何 pack；改由 Assets manual/sfx → core）。
+    "sfx":         {"asar": None, "ci_fetch": False},
 }
 
 

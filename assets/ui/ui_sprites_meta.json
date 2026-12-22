@@ -1,458 +1,523 @@
 {
- "popup_bg": {
-  "src": "Common_Popup_Bg",
-  "page": "Common",
-  "w": 118,
-  "h": 215,
-  "border": [
-   48,
-   48,
-   145,
-   65
-  ]
- },
- "btn_primary": {
-  "src": "Common_Btn_Normal_B_S_Pt",
-  "page": "Common",
-  "w": 251,
-  "h": 140,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "btn_white": {
-  "src": "Common_Btn_BG",
-  "page": "Combat",
-  "w": 68,
-  "h": 70,
-  "border": [
-   29,
-   29,
-   25,
-   38
-  ]
- },
- "tab_btn": {
-  "src": "Common_Tab_Normal_Btn",
-  "page": "Combat",
-  "w": 76,
-  "h": 79,
-  "border": [
-   30,
-   30,
-   30,
-   30
-  ]
- },
- "menu_bg": {
-  "src": "Common_Top_Menu_Bg",
-  "page": "Common",
-  "w": 343,
-  "h": 166,
-  "border": [
-   310,
-   20,
-   0,
-   0
-  ]
- },
- "raius5": {
-  "src": "Common_Bg_Raius5px",
-  "page": "Combat",
-  "w": 12,
-  "h": 12,
-  "border": [
-   5,
-   5,
-   5,
-   5
-  ]
- },
- "raius10": {
-  "src": "Common_Bg_Raius10px",
-  "page": "Common",
-  "w": 24,
-  "h": 24,
-  "border": [
-   10,
-   10,
-   10,
-   10
-  ]
- },
- "title_bg": {
-  "src": "Common_Bg_Raius10px_TitleBg",
-  "page": "Common",
-  "w": 24,
-  "h": 24,
-  "border": [
-   11,
-   11,
-   12,
-   9
-  ]
- },
- "raius20": {
-  "src": "Common_Bg_Raius20px",
-  "page": "Common",
-  "w": 54,
-  "h": 54,
-  "border": [
-   22,
-   22,
-   22,
-   22
-  ]
- },
- "radio_on": {
-  "src": "Common_Btn_Radio_On",
-  "page": "Common",
-  "w": 60,
-  "h": 60,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "radio_bg": {
-  "src": "Common_Btn_Radio_BG",
-  "page": "Common",
-  "w": 60,
-  "h": 60,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_check": {
-  "src": "Common_Icon_Check_B",
-  "page": "Common",
-  "w": 82,
-  "h": 80,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_close": {
-  "src": "Common_Icon_Close",
-  "page": "Common",
-  "w": 60,
-  "h": 60,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_back": {
-  "src": "Common_Icon_Back",
-  "page": "Common",
-  "w": 82,
-  "h": 65,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_option": {
-  "src": "Common_Icon_Option",
-  "page": "Common",
-  "w": 80,
-  "h": 80,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_menu": {
-  "src": "Common_Icon_Menu_Small",
-  "page": "Common",
-  "w": 53,
-  "h": 53,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_info": {
-  "src": "Common_Icon_Info",
-  "page": "Common",
-  "w": 90,
-  "h": 90,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_skip": {
-  "src": "Common_Skip_Icon",
-  "page": "Common",
-  "w": 87,
-  "h": 51,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "dotline": {
-  "src": "Common_Dotline",
-  "page": "Common",
-  "w": 21,
-  "h": 3,
-  "border": [
-   9,
-   0,
-   0,
-   0
-  ]
- },
- "slide_bg": {
-  "src": "Common_Sound_SlideBg",
-  "page": "Common",
-  "w": 123,
-  "h": 54,
-  "border": [
-   60,
-   60,
-   0,
-   0
-  ]
- },
- "icon_memorylobby": {
-  "src": "Common_Icon_MemoryLobby",
-  "page": "Common",
-  "w": 55,
-  "h": 43,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_download": {
-  "src": "Common_Icon_All_Download",
-  "page": "Common",
-  "w": 108,
-  "h": 87,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "btn_circle": {
-  "src": "Common_Btn_Circle_W",
-  "page": "Common",
-  "w": 140,
-  "h": 142,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_mute": {
-  "src": "Common_Option_Sound_Mute",
-  "page": "Common",
-  "w": 84,
-  "h": 64,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "icon_full": {
-  "src": "Common_Option_Sound_Full",
-  "page": "Common",
-  "w": 86,
-  "h": 64,
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ]
- },
- "loading_n1": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 80,
-  "page": "Common",
-  "src": "Loading_n1",
-  "w": 60
- },
- "loading_o": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 68,
-  "page": "Common",
-  "src": "Loading_o",
-  "w": 58
- },
- "loading_w": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 66,
-  "page": "Common",
-  "src": "Loading_w",
-  "w": 76
- },
- "loading_l": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 80,
-  "page": "Common",
-  "src": "Loading_l",
-  "w": 54
- },
- "loading_a": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 66,
-  "page": "Common",
-  "src": "Loading_a",
-  "w": 54
- },
- "loading_d": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 82,
-  "page": "Common",
-  "src": "Loading_d",
-  "w": 56
- },
- "loading_i": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 82,
-  "page": "Common",
-  "src": "Loading_i",
-  "w": 34
- },
- "loading_n": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 66,
-  "page": "Common",
-  "src": "Loading_n",
-  "w": 56
- },
- "loading_g": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 80,
-  "page": "Common",
-  "src": "Loading_g",
-  "w": 54
- },
- "loading_dot": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 38,
-  "page": "Common",
-  "src": "Loading_dot",
-  "w": 34
- },
- "loading_arona": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 136,
-  "page": "Common",
-  "src": "Loading_Arona",
-  "w": 116
- },
- "loading_halo": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 26,
-  "page": "Common",
-  "src": "Loading_Halo",
-  "w": 48
- },
- "loading_halo_2": {
-  "border": [
-   0,
-   0,
-   0,
-   0
-  ],
-  "h": 42,
-  "page": "Common",
-  "src": "Loading_Halo_2",
-  "w": 44
- }
+  "btn_circle": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 142,
+    "page": "Common",
+    "src": "Common_Btn_Circle_W",
+    "w": 140
+  },
+  "btn_primary": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 140,
+    "page": "Common",
+    "src": "Common_Btn_Normal_B_S_Pt",
+    "w": 251
+  },
+  "btn_white": {
+    "border": [
+      29,
+      29,
+      25,
+      38
+    ],
+    "h": 70,
+    "page": "Combat",
+    "src": "Common_Btn_BG",
+    "w": 68
+  },
+  "dotline": {
+    "border": [
+      9,
+      0,
+      0,
+      0
+    ],
+    "h": 3,
+    "page": "Common",
+    "src": "Common_Dotline",
+    "w": 21
+  },
+  "icon_back": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 65,
+    "page": "Common",
+    "src": "Common_Icon_Back",
+    "w": 82
+  },
+  "icon_check": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 80,
+    "page": "Common",
+    "src": "Common_Icon_Check_B",
+    "w": 82
+  },
+  "icon_close": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 60,
+    "page": "Common",
+    "src": "Common_Icon_Close",
+    "w": 60
+  },
+  "icon_download": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 87,
+    "page": "Common",
+    "src": "Common_Icon_All_Download",
+    "w": 108
+  },
+  "icon_full": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 64,
+    "page": "Common",
+    "src": "Common_Option_Sound_Full",
+    "w": 86
+  },
+  "icon_info": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 90,
+    "page": "Common",
+    "src": "Common_Icon_Info",
+    "w": 90
+  },
+  "icon_memorylobby": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 43,
+    "page": "Common",
+    "src": "Common_Icon_MemoryLobby",
+    "w": 55
+  },
+  "icon_menu": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 53,
+    "page": "Common",
+    "src": "Common_Icon_Menu_Small",
+    "w": 53
+  },
+  "icon_mute": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 64,
+    "page": "Common",
+    "src": "Common_Option_Sound_Mute",
+    "w": 84
+  },
+  "icon_option": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 80,
+    "page": "Common",
+    "src": "Common_Icon_Option",
+    "w": 80
+  },
+  "icon_skip": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 51,
+    "page": "Common",
+    "src": "Common_Skip_Icon",
+    "w": 87
+  },
+  "line_10px": {
+    "border": [
+      12,
+      12,
+      13,
+      13
+    ],
+    "h": 34,
+    "page": "Common",
+    "src": "Common_line_10px",
+    "w": 34,
+    "wo29": "T16 #1 / T07 CONFIRMED"
+  },
+  "line_dot": {
+    "border": [
+      2,
+      2,
+      2,
+      2
+    ],
+    "h": 10,
+    "page": "Common",
+    "src": "Common_Line_Dot",
+    "w": 10,
+    "wo29": "T16 #1 / T07 CONFIRMED"
+  },
+  "line_raius10": {
+    "border": [
+      10,
+      10,
+      10,
+      10
+    ],
+    "h": 22,
+    "page": "Common",
+    "src": "Common_Line_Raius10px",
+    "w": 22,
+    "wo29": "T16 #1 / T07 CONFIRMED"
+  },
+  "menu_bg": {
+    "border": [
+      310,
+      20,
+      0,
+      0
+    ],
+    "h": 166,
+    "page": "Common",
+    "src": "Common_Top_Menu_Bg",
+    "w": 343
+  },
+  "outline_w_bg": {
+    "border": [
+      20,
+      20,
+      20,
+      25
+    ],
+    "h": 57,
+    "page": "Common",
+    "src": "Common_Outline_W_Bg",
+    "w": 51,
+    "wo29": "T16 #1 / T07 CONFIRMED"
+  },
+  "popup_bg": {
+    "border": [
+      48,
+      48,
+      145,
+      65
+    ],
+    "h": 215,
+    "page": "Common",
+    "src": "Common_Popup_Bg",
+    "w": 118
+  },
+  "radio_bg": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 60,
+    "page": "Common",
+    "src": "Common_Btn_Radio_BG",
+    "w": 60
+  },
+  "radio_on": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 60,
+    "page": "Common",
+    "src": "Common_Btn_Radio_On",
+    "w": 60
+  },
+  "raius10": {
+    "border": [
+      10,
+      10,
+      10,
+      10
+    ],
+    "h": 24,
+    "page": "Common",
+    "src": "Common_Bg_Raius10px",
+    "w": 24
+  },
+  "raius20": {
+    "border": [
+      22,
+      22,
+      22,
+      22
+    ],
+    "h": 54,
+    "page": "Common",
+    "src": "Common_Bg_Raius20px",
+    "w": 54
+  },
+  "raius5": {
+    "border": [
+      5,
+      5,
+      5,
+      5
+    ],
+    "h": 12,
+    "page": "Combat",
+    "src": "Common_Bg_Raius5px",
+    "w": 12
+  },
+  "slide_bg": {
+    "border": [
+      60,
+      60,
+      0,
+      0
+    ],
+    "h": 54,
+    "page": "Common",
+    "src": "Common_Sound_SlideBg",
+    "w": 123
+  },
+  "square_bg": {
+    "border": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "h": 4,
+    "page": "Common",
+    "src": "Common_Square_Bg",
+    "w": 4,
+    "wo29": "T16 #1 / T07 CONFIRMED"
+  },
+  "tab_btn": {
+    "border": [
+      30,
+      30,
+      30,
+      30
+    ],
+    "h": 79,
+    "page": "Combat",
+    "src": "Common_Tab_Normal_Btn",
+    "w": 76
+  },
+  "title_bg": {
+    "border": [
+      11,
+      11,
+      12,
+      9
+    ],
+    "h": 24,
+    "page": "Common",
+    "src": "Common_Bg_Raius10px_TitleBg",
+    "w": 24
+  },
+  "loading_n1": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 80,
+    "page": "Common",
+    "src": "Loading_n1",
+    "w": 60
+  },
+  "loading_o": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 68,
+    "page": "Common",
+    "src": "Loading_o",
+    "w": 58
+  },
+  "loading_w": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 66,
+    "page": "Common",
+    "src": "Loading_w",
+    "w": 76
+  },
+  "loading_l": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 80,
+    "page": "Common",
+    "src": "Loading_l",
+    "w": 54
+  },
+  "loading_a": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 66,
+    "page": "Common",
+    "src": "Loading_a",
+    "w": 54
+  },
+  "loading_d": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 82,
+    "page": "Common",
+    "src": "Loading_d",
+    "w": 56
+  },
+  "loading_i": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 82,
+    "page": "Common",
+    "src": "Loading_i",
+    "w": 34
+  },
+  "loading_n": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 66,
+    "page": "Common",
+    "src": "Loading_n",
+    "w": 56
+  },
+  "loading_g": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 80,
+    "page": "Common",
+    "src": "Loading_g",
+    "w": 54
+  },
+  "loading_dot": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 38,
+    "page": "Common",
+    "src": "Loading_dot",
+    "w": 34
+  },
+  "loading_arona": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 136,
+    "page": "Common",
+    "src": "Loading_Arona",
+    "w": 116
+  },
+  "loading_halo": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 26,
+    "page": "Common",
+    "src": "Loading_Halo",
+    "w": 48
+  },
+  "loading_halo_2": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 42,
+    "page": "Common",
+    "src": "Loading_Halo_2",
+    "w": 44
+  }
 }

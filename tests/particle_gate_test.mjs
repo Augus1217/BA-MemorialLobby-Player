@@ -102,15 +102,18 @@ ok(akari.includes('FX_Light'), 'Akari FX_Light 必須被擋（rate=1000/s 的真
     'gated 無窗仍應擋（control 合併不得放寬無窗行為）');
   setAW({});
 
-  // 7b. 真資料：sources 的 control 貢獻＝345 唯一 pid／358 窗條目／39 廳（T2 驗收數字）
+  // 7b. 真資料：sources 的 control 貢獻＝701 唯一 pid／722 窗條目／48 廳
+  // 2026-12-21：資料真的長大（activation_windows_sources.json 同步出貨 meta 2026.1220.1，
+  // 併入 C04 九廳的 control 窗：原 345 pid／358 條／39 廳 ＋ 九廳 356 pid／364 條／9 廳
+  // ＝701／722／48）——不是放寬斷言。
   const ctl = Object.entries(src.windows).flatMap(([l, pm]) =>
     Object.entries(pm).flatMap(([pid, ws]) =>
       ws.filter((w) => w.sources.some((c) => c.kind === 'control')).map((w) => [l, pid, w])));
   const ctlLobbies = new Set(ctl.map(([l]) => l));
   const ctlPids = new Set(ctl.map(([l, pid]) => `${l}/${pid}`));
-  ok(ctl.length === 358, `control 窗條目數應 358（got ${ctl.length}）`);
-  ok(ctlPids.size === 345, `control 窗唯一 pid 應 345（got ${ctlPids.size}）`);
-  ok(ctlLobbies.size === 39, `control 窗廳數應 39（got ${ctlLobbies.size}）`);
+  ok(ctl.length === 722, `control 窗條目數應 722（got ${ctl.length}）`);
+  ok(ctlPids.size === 701, `control 窗唯一 pid 應 701（got ${ctlPids.size}）`);
+  ok(ctlLobbies.size === 48, `control 窗廳數應 48（got ${ctlLobbies.size}）`);
 
   // 7c. 每個含 control 貢獻的窗都真的在 actwin 裡（T2 落地證據）
   let inAct = 0;

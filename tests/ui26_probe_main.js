@@ -7,6 +7,7 @@
 //      S02-F3（hudRestore 首擊提示）、S03-F3（滑鼠點卡後不殘留焦點）、S08-F1（autostart 手勢不再重播 PV 音軌）。
 // 用法：DISPLAY=:0 W=1920 H=1040 LOBBY=Hanako_home WAIT_S=40 ./node_modules/.bin/electron tests/ui26_probe_main.js
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio');   // 啟動即靜音（視窗建立後另有 setAudioMuted雙保險）
 const { spawn } = require('child_process');
 const path = require('path');
 const http = require('http');

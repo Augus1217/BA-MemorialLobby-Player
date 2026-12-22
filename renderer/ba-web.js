@@ -808,7 +808,7 @@ const ba = {
         // 漏了它們，舊安裝 backfill 出的 core 清單會認領不到這些檔 → 被當無主檔
         // 刪掉（refcount 失效）。與 main.js packPaths('core') 保持一致。
         const CORE_DIRS = ['students/', 'ui/', 'loading/', 'fonts/', 'voice_title/', 'clickfx/',
-                           'particles/', 'spine_noise/'];
+                           'particles/', 'spine_noise/', 'sfx/'];
         const rebuilt = {};
         for (const k of unmapped) {
           let list = null;

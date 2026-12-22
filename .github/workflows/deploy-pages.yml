@@ -24,15 +24,22 @@ jobs:
         run: |
           python3 scripts/check_i18n.py
           python3 scripts/check_asset_core_parity.py
-      - name: Unit tests (web installer tar/sha pipeline + fetch retry)
+      - name: Unit tests (web installer tar/sha pipeline + fetch retry + packaging whitelist)
         run: |
           node tests/tar_stream_test.mjs
           node tests/fetch_retry_test.mjs
+          # 打包白名單閘（2026-12-20）：main-i18n.js 自 10-22 起沒列進 build.files → 每個桌面包
+          # 啟動即閃退、兩個月沒人發現（桌面包 workflow 只 build 不啟動）。每次 push 都先擋。
+          node tests/package_files_test.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      # 卸載鍵閘（2026-12-20 缺陷⑤，打包版專屬）：app.js 的 unloadLobbyAssets 卸載鍵必須涵蓋載入鍵。
+      # 需要 node_modules（用 Pixi 真實的 path.toAbsolute 當鍵規則），所以排在 npm ci 之後。
+      - name: Asset unload-key check (packaged app:// URLs)
+        run: node tests/unload_lobby_assets_test.mjs
       - name: Download boot assets from Worker
         run: |
           echo "=== Downloading boot assets from Worker ==="

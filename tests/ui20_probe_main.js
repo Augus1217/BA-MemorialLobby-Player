@@ -6,6 +6,7 @@
 // 輸出到 ~/.cache/ba-probe/ui20/。
 // 用法：DISPLAY=:0 LOBBY=Hanako_home WAIT_S=40 ./node_modules/.bin/electron tests/ui20_probe_main.js
 const { app, BrowserWindow } = require('electron');
+app.commandLine.appendSwitch('mute-audio');   // 啟動即靜音（視窗建立後另有 setAudioMuted雙保險）
 const { spawn, spawnSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -797,7 +798,14 @@ app.whenReady().then(async () => {
 
   // UI 2.5j（P16）：旋轉提示＝遊戲「通知」框縮小版（1066×520u＋陰影 23；標題「通知」＋✕＋本文＋單顆「確認」）
   await js(`document.getElementById('rotateHint')?.classList.add('open')`);
-  await sleep(400);
+  // 2026-12-21：等開啟動畫跑完再量（baPopupMove 0% 是 scaleY(.5)＋位移 1552u；有一次執行在量測當下
+  // 動畫仍停在 0%，vol 高度量到 544（應 1088）、rotate 量到 0。斷言不變，只等 animation finished）。
+  await js(`(async () => {
+    const el = document.getElementById('rotateHint');
+    const as = el && el.getAnimations ? el.getAnimations({ subtree: true }) : [];
+    await Promise.race([Promise.all(as.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 900))]);
+  })()`);
+  await sleep(80);
   await shot('08_rotate');
   const rot = await js(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -859,7 +867,13 @@ app.whenReady().then(async () => {
     const r = (s) => { const el = q(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
     const out = {};
     try { localStorage.removeItem('ba_vol'); } catch {}
-    document.getElementById('btnCtlBgm')?.click(); await sleep(400);
+    document.getElementById('btnCtlBgm')?.click();
+    await (async () => {
+      const el = document.getElementById('volPanel');
+      const as = el && el.getAnimations ? el.getAnimations({ subtree: true }) : [];
+      await Promise.race([Promise.all(as.map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 900))]);
+    })();
+    await sleep(80);
     const vp = document.getElementById('volPanel');
     out.open = vp?.classList.contains('open');
     out.bgmBtnOff0 = document.getElementById('btnCtlBgm')?.classList.contains('off');

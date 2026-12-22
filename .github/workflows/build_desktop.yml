@@ -25,6 +25,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 打包白名單閘（2026-12-20）：main-i18n.js 自 10-22 起沒列進 build.files → 這條管線產出的
+      # 每個桌面包啟動即閃退（Cannot find module './main-i18n'），而管線只 build 不啟動，
+      # 兩個月沒人發現。純 Node 內建模組，npm ci 前就能跑；三個平台 job 都先擋。
+      - name: Packaging whitelist check (main-process require graph ⊆ build.files)
+        run: node tests/package_files_test.mjs
+
       - name: Install dependencies
         run: npm ci
 
@@ -83,6 +89,18 @@ jobs:
       - name: Build renderer (Vite)
         run: npx vite build
 
+      # 建置後的 HTML 才是打包版真正載入的東西：vite 會把 <img> 小圖 inline 成 data:，
+      # 改寫 src 的程式若沒防護就會變成 app://data:…（2026-12-20：Now Loading 16 張全破圖；dev 的 src 是相對路徑所以看不到）。
+      - name: Built HTML check (Now Loading sprite URLs survive the packaging rewrite)
+        run: node tests/nl_sprite_src_test.mjs
+
+      # 卸載鍵閘（2026-12-20 缺陷⑤）：打包版資源 URL 帶協議（app://…），Pixi 的快取鍵不會消掉「./」；
+      # 拆廳只卸載去掉「./」的寫法 → Assets.unload 靜默 no-op → 重訪大廳沿用已銷毀貼圖 → 渲染拋例外
+      # 殺死 ticker → 畫面永久停在白閃。dev 是相對路徑所以重現不了。用 Pixi 真實的 path.toAbsolute
+      # 當鍵規則跑 app.js 的 unloadLobbyAssets／ensureLiveAtlas（需要 node_modules，排在 npm ci 之後）。
+      - name: Asset unload-key check (packaged app:// URLs, revisiting a lobby stays alive)
+        run: node tests/unload_lobby_assets_test.mjs
+
       # 不帶 --publish：只出包，統一由 release job 上傳（避免三 job race 觸發 secondary rate limit）
       - name: Build Linux packages (AppImage x64+arm64, deb, rpm)
         run: npx electron-builder --linux --publish never
@@ -111,6 +129,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Packaging whitelist check (main-process require graph ⊆ build.files)
+        run: node tests/package_files_test.mjs
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -171,6 +192,18 @@ jobs:
 
       - name: Build renderer (Vite)
         run: npx vite build
+
+      # 建置後的 HTML 才是打包版真正載入的東西：vite 會把 <img> 小圖 inline 成 data:，
+      # 改寫 src 的程式若沒防護就會變成 app://data:…（2026-12-20：Now Loading 16 張全破圖；dev 的 src 是相對路徑所以看不到）。
+      - name: Built HTML check (Now Loading sprite URLs survive the packaging rewrite)
+        run: node tests/nl_sprite_src_test.mjs
+
+      # 卸載鍵閘（2026-12-20 缺陷⑤）：打包版資源 URL 帶協議（app://…），Pixi 的快取鍵不會消掉「./」；
+      # 拆廳只卸載去掉「./」的寫法 → Assets.unload 靜默 no-op → 重訪大廳沿用已銷毀貼圖 → 渲染拋例外
+      # 殺死 ticker → 畫面永久停在白閃。dev 是相對路徑所以重現不了。用 Pixi 真實的 path.toAbsolute
+      # 當鍵規則跑 app.js 的 unloadLobbyAssets／ensureLiveAtlas（需要 node_modules，排在 npm ci 之後）。
+      - name: Asset unload-key check (packaged app:// URLs, revisiting a lobby stays alive)
+        run: node tests/unload_lobby_assets_test.mjs
 
       - name: Build Windows packages (NSIS + portable)
         run: npx electron-builder --win --publish never
@@ -194,6 +227,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Packaging whitelist check (main-process require graph ⊆ build.files)
+        run: node tests/package_files_test.mjs
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -254,6 +290,18 @@ jobs:
 
       - name: Build renderer (Vite)
         run: npx vite build
+
+      # 建置後的 HTML 才是打包版真正載入的東西：vite 會把 <img> 小圖 inline 成 data:，
+      # 改寫 src 的程式若沒防護就會變成 app://data:…（2026-12-20：Now Loading 16 張全破圖；dev 的 src 是相對路徑所以看不到）。
+      - name: Built HTML check (Now Loading sprite URLs survive the packaging rewrite)
+        run: node tests/nl_sprite_src_test.mjs
+
+      # 卸載鍵閘（2026-12-20 缺陷⑤）：打包版資源 URL 帶協議（app://…），Pixi 的快取鍵不會消掉「./」；
+      # 拆廳只卸載去掉「./」的寫法 → Assets.unload 靜默 no-op → 重訪大廳沿用已銷毀貼圖 → 渲染拋例外
+      # 殺死 ticker → 畫面永久停在白閃。dev 是相對路徑所以重現不了。用 Pixi 真實的 path.toAbsolute
+      # 當鍵規則跑 app.js 的 unloadLobbyAssets／ensureLiveAtlas（需要 node_modules，排在 npm ci 之後）。
+      - name: Asset unload-key check (packaged app:// URLs, revisiting a lobby stays alive)
+        run: node tests/unload_lobby_assets_test.mjs
 
       - name: Build macOS packages (DMG + zip, universal)
         run: npx electron-builder --mac --publish never
