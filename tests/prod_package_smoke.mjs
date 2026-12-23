@@ -94,7 +94,7 @@ const snap = () => page.evaluate(() => {
   return {
     fadeOn: !!fade && (fade.classList.contains('on') || parseFloat(getComputedStyle(fade).opacity) > 0.05),
     lsOn: vis(q('#loadingScreen')),
-    hud: !!q('#hudNav'),
+    hud: !!q('#hudCapsule') && !!q('#hudLeft'),
     introBlock: window.ba_debug?.state?.().introBlock ?? null,
     nlImgs: imgs.length,
     nlLoaded: imgs.filter((i) => i.complete && i.naturalWidth > 0).length,
@@ -295,7 +295,7 @@ try {
     out.scripts = [...document.scripts].map((s) => s.src ? s.src.split('/').pop() : '(inline ' + s.textContent.trim().length + 'ch)');
     out.baKeys = Object.keys(window.ba || {});
     out.lang = document.documentElement.lang;
-    out.hudText = (document.querySelector('#hudNav')?.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    out.hudText = (document.querySelector('#hudLeft')?.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80);
     return out;
   });
   check('C1-protocol-file', a.protocol === 'file:', a.protocol);
@@ -495,7 +495,7 @@ try {
   }
   const fin = await watchUntil(isReady, 120000, null);
   await page.waitForTimeout(1500);
-  const alive = await page.evaluate(() => ({ hud: !!document.getElementById('hudNav'), bgm: window.ba_debug?.bgm?.() || null }));
+  const alive = await page.evaluate(() => ({ hud: !!document.getElementById('hudCapsule'), bgm: window.ba_debug?.bgm?.() || null }));
   check('S1-rapid-lobby-switches-survive', switches === 6 && fin.ok && alive.hud, `switches=${switches} fin.ok=${fin.ok} ${Math.round(fin.ms / 1000)}s`);
   check('S2-bgm-playing-after-stress', bgmOk(alive.bgm), JSON.stringify(alive.bgm));
   await shot('prod_09_after_stress.png');

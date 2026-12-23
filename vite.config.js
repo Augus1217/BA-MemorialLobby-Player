@@ -3,8 +3,12 @@ import { readFileSync, writeFileSync, createReadStream, statSync } from 'fs';
 import { resolve, join } from 'path';
 import { createHash } from 'crypto';
 
+// 2026-12-22：標題畫面右上「Ver : x.y.z」用 build 時版本號（dev／Pages／桌面打包同一來源）。
+const PKG = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf-8'));
+
 export default defineConfig({
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(PKG.version) },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

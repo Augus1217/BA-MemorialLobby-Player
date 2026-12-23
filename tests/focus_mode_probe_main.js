@@ -71,9 +71,9 @@ async function shot(name) {
 }
 
 // 玩家 UI：專注模式裡必須全部不可見
-const CHROME_IDS = ['hud', 'hudTop', 'hudBottom', 'hudNav', 'btnStudents', 'btnCtlFocus',
+const CHROME_IDS = ['hud', 'hudTop', 'hudCapsule', 'hudLeft', 'hudBottom', 'btnStudents', 'btnCtlFocus',
   'sidePanel', 'exportPanel', 'settingsPanel', 'settingsBackdrop', 'skipConfirm',
-  'infoPanel', 'rankPanel', 'volPanel', 'postPanel', 'previewBar', 'spHelpPop', 'spFilterPop', 'toast'];
+  'infoPanel', 'rankPanel', 'volPanel', 'previewBar', 'spHelpPop', 'spFilterPop', 'toast', 'statsPrompt'];
 
 // 列出「目前真的看得到」的 body 直屬元素 + HUD 按鈕（computed display/visibility/opacity/rect，往上檢查祖先）
 const VIS_JS = `(() => {
@@ -90,13 +90,14 @@ const VIS_JS = `(() => {
     }
     return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x), y: Math.round(r.y), pe: cs.pointerEvents };
   };
-  const ids = ['hud','hudTop','hudBottom','hudNav','btnStudents','sidePanel','exportPanel','settingsPanel','settingsBackdrop','skipConfirm','appConfirm','infoPanel','rankPanel','volPanel','postPanel','previewBar','rotateHint','toast','err','chatDialog','loadingScreen','loading','whiteflash','fade','recBadge','spHelpPop','spFilterPop'];
+  const ids = ['hud','hudTop','hudCapsule','hudLeft','hudBottom','btnStudents','sidePanel','exportPanel','settingsPanel','settingsBackdrop','skipConfirm','appConfirm','infoPanel','rankPanel','volPanel','previewBar','rotateHint','toast','statsPrompt','err','chatDialog','loadingScreen','loading','whiteflash','fade','recBadge','spHelpPop','spFilterPop'];
   const out = {};
   for (const id of ids) { const el = document.getElementById(id); if (el) { const v = vis(el); if (v) out[id] = v; } }
   const btns = [...document.querySelectorAll('#hudBottom button')].filter((b) => vis(b)).map((b) => b.id);
   const hudBtns = [...document.querySelectorAll('#hud button')].filter((b) => vis(b)).map((b) => b.id);
+  const allBtns = [...document.querySelectorAll('#hud button, #hudBottom button')].filter((b) => vis(b)).map((b) => b.id);
   const chat = document.getElementById('chatDialog');
-  return { focusMode: document.body.classList.contains('focusMode'), visible: out, visibleHudBottomBtns: btns, visibleHudBtns: hudBtns,
+  return { focusMode: document.body.classList.contains('focusMode'), visible: out, visibleHudBottomBtns: btns, visibleHudBtns: hudBtns, visibleAllHudBtns: allBtns,
     chatDisplay: chat ? getComputedStyle(chat).display : null };
 })()`;
 
@@ -143,10 +144,10 @@ app.whenReady().then(async () => {
   await sleep(1200);
   await shot('01-normal');
 
-  // A. 一般畫面基準
+  // A. 一般畫面基準（HUD 分散化：膠囊 3＋右上列 3＋左欄 3＋右下匯出 1＝10 顆；#hud 本身 fixed inset 0）
   const before = await js(VIS_JS);
-  check('normal-hud-visible', !!before.visible.hud && !!before.visible.hudBottom, { hud: !!before.visible.hud, hudBottom: !!before.visible.hudBottom });
-  check('normal-hudBottom-btns-visible', before.visibleHudBottomBtns.length >= 6, { n: before.visibleHudBottomBtns.length });
+  check('normal-hud-visible', !!before.visible.hud && before.visibleAllHudBtns.length >= 9, { hud: !!before.visible.hud, btns: before.visibleAllHudBtns.length });
+  check('normal-hud-btns-visible', before.visibleHudBtns.length >= 8 && before.visibleHudBottomBtns.length === 1, { hudBtns: before.visibleHudBtns, bottom: before.visibleHudBottomBtns });
 
   // B. 進專注模式
   await js(`document.getElementById('btnCtlFocus').click()`);
@@ -190,7 +191,10 @@ app.whenReady().then(async () => {
   await esc();
   const outFocus = await js(VIS_JS);
   check('esc-exits-focus', outFocus.focusMode === false, { focusMode: outFocus.focusMode });
-  check('esc-restores-hud', !!outFocus.visible.hud && !!outFocus.visible.hudBottom, { hud: !!outFocus.visible.hud, hudBottom: !!outFocus.visible.hudBottom });
+  check('esc-restores-hud', !!outFocus.visible.hud && outFocus.visibleAllHudBtns.length >= 9, { hud: !!outFocus.visible.hud, btns: outFocus.visibleAllHudBtns.length });
+  // 1. 專注模式開啟又關閉後，按鈕不得變半透明（不可殘留 .off）
+  const focusBtnAfter = await js(`(() => { const b = document.getElementById('btnCtlFocus'); return { op: getComputedStyle(b).opacity, cls: b.className }; })()`);
+  check('focus-btn-not-semitransparent-after-toggle', focusBtnAfter.op === '1' && !/\\boff\\b/.test(focusBtnAfter.cls), focusBtnAfter);
   await shot('04-after-esc');
 
   // E. recording／wallpaperMode 也不得露出底列（UI 2.0 同型漏清單）
@@ -201,14 +205,15 @@ app.whenReady().then(async () => {
     for (const cls of ['recording', 'wallpaperMode']) {
       document.body.classList.add(cls);
       await new Promise((r) => setTimeout(r, 80));
-      out[cls] = { visible: vis(document.getElementById('hudBottom')), btns: [...document.querySelectorAll('#hudBottom button')].filter(vis).length };
+      out[cls] = { visible: vis(document.getElementById('hudBottom')), btns: [...document.querySelectorAll('#hudBottom button')].filter(vis).length,
+        hudBtns: [...document.querySelectorAll('#hud button')].filter(vis).length };
       document.body.classList.remove(cls);
       await new Promise((r) => setTimeout(r, 80));
     }
     return out;
   })()`);
-  check('recording-hides-hudBottom', modeChecks.recording.visible === false && modeChecks.recording.btns === 0, modeChecks.recording);
-  check('wallpaper-hides-hudBottom', modeChecks.wallpaperMode.visible === false && modeChecks.wallpaperMode.btns === 0, modeChecks.wallpaperMode);
+  check('recording-hides-hudBottom', modeChecks.recording.visible === false && modeChecks.recording.btns === 0 && modeChecks.recording.hudBtns === 0, modeChecks.recording);
+  check('wallpaper-hides-hudBottom', modeChecks.wallpaperMode.visible === false && modeChecks.wallpaperMode.btns === 0 && modeChecks.wallpaperMode.hudBtns === 0, modeChecks.wallpaperMode);
   check('no-console-errors', pageErrors.length === 0, pageErrors.slice(0, 3));
 
   finish(results.every((r) => r.ok) ? 0 : 1);

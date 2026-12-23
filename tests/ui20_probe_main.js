@@ -96,8 +96,11 @@ app.whenReady().then(async () => {
     const q = (s) => !!document.querySelector(s);
     const cs = (s, p) => { const el = document.querySelector(s); return el ? getComputedStyle(el)[p] : null; };
     return {
-      hudNav: q('#hudBottom #hudNav'),
-      navItems: document.querySelectorAll('#hudNav .ctl-btn').length,
+      hudCapsule: q('#hudCapsule'),
+      hudLeft: q('#hudLeft'),
+      hudBottom: q('#hudBottom'),
+      hudNavGone: !q('#hudNav'),
+      navItems: document.querySelectorAll('#hud .ctl-btn, #hudBottom .ctl-btn').length,
       titleCap: q('#titleBlock #titleCap'),
       titleHidden: cs('#titleBlock', 'display') === 'none',
       settingsHead: q('#settingsPanel .sp-title'),   // UI 2.5g：u20-head → 遊戲彈窗標題帶 .sp-title
@@ -108,8 +111,8 @@ app.whenReady().then(async () => {
     };
   })()`);
   console.log('[ui20] 結構=' + JSON.stringify(checks));
-  const structOk = checks.hudNav && checks.navItems === 8 && checks.titleCap && checks.titleHidden
-    && checks.settingsHead && checks.setCloseX && checks.spTitle;
+  const structOk = checks.hudCapsule && checks.hudLeft && checks.hudBottom && checks.hudNavGone && checks.navItems === 8
+    && checks.titleCap && checks.titleHidden && checks.settingsHead && checks.setCloseX && checks.spTitle;
   console.log('[ui20] 結構斷言=' + (structOk ? 'PASS' : 'FAIL'));
 
   // UI 2.0 追加：介面字體（TW=Noto Sans TC；JP/KR/EN=Malgun）＋ UI 音效檔可取得
@@ -726,7 +729,7 @@ app.whenReady().then(async () => {
     });
     return {
       svgs: svgIds.every(hasSvg), noGlyph,
-      navFont: parseFloat(cs('#hudNav .ctl-btn .tt', 'fontSize')) || 0,
+      navFont: parseFloat(cs('#hudLeft .side-btn .tt', 'fontSize')) || 0,
       titleHidden: cs('#titleBlock', 'display') === 'none',
       titleCap: parseFloat(cs('#titleCap', 'fontSize')) || 0,
       // UI 2.5 起卡名字級照遊戲（36 單位，5 字以上逐級縮）：取前 40 張的最大字級當「一般名字」的字級
@@ -749,21 +752,13 @@ app.whenReady().then(async () => {
     && /^url\(/.test(polish.selBg || '');
   console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
 
-  // UI 2.2（2026-12-18 使用者裁決）：底列＝遊戲式整條白霧條（全寬、圓角 ≤14、白霧漸層）
-  // ＋ 底列/HUD 圖示＝彩色插畫 SVG（多色 fill/stroke、不是單色線性 currentColor）。
-  // 遊戲量測（shot_016 1920×1040）：條寬 96.7vw、高 5.7vh、圓角 10px、圖示約 5.2vw 浮在條頂上。
+  // UI 2.7（2026-12-22 使用者裁決）：HUD 分散化——底列不再是主體，控制項分散到多處（像遊戲 HUD）
+  // 右上膠囊 3 顆（音樂/全螢幕/設定）＋右上第二列 3 顆（資訊/跳過/專注）＋左側直欄 3 顆（學生/排行/濾鏡）
+  // ＋右下匯出大鈕 1 顆；圖示仍是彩色插畫 SVG（多色 fill/stroke）。
   const fog = await js(`(() => {
-    const nav = document.getElementById('hudNav');
-    const nb = nav.getBoundingClientRect();
-    const cs = getComputedStyle(nav);
-    const icoEls = [...document.querySelectorAll('#hudNav .ctl-btn .ico')];
-    const floating = icoEls.filter((el) => {
-      const r = el.getBoundingClientRect();
-      return r.height > 0 && r.top < nb.top - 8;
-    }).length;
-    const colors = new Set();
-    let multi = 0;
-    const allSvgs = [...document.querySelectorAll('#hudNav .ctl-btn .ico svg, #icoInfo svg, #icoSkip svg')];
+    const r = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, right: b.right, bottom: b.bottom }; };
+    const colors = new Set(); let multi = 0;
+    const allSvgs = [...document.querySelectorAll('#hud .ctl-btn .ico svg, #hudBottom .ctl-btn .ico svg, #icoInfo svg, #icoSkip svg')];
     for (const svg of allSvgs) {
       const cs2 = new Set();
       svg.querySelectorAll('[fill],[stroke]').forEach((n) => {
@@ -775,26 +770,28 @@ app.whenReady().then(async () => {
       if (cs2.size >= 3) multi++;
       cs2.forEach((v) => colors.add(v));
     }
-    const ico0 = icoEls[0] ? icoEls[0].getBoundingClientRect() : null;
-    const voiceInSettings = !!document.querySelector('#settingsPanel #ctlVoiceSegs') && !document.querySelector('#hudNav #ctlVoiceSegs');
-    const alphas = [...(cs.backgroundImage || '').matchAll(/rgba\\([^)]*?,\\s*([\\d.]+)\\)/g)].map((m) => parseFloat(m[1]));
+    const cap = r('#hudCapsule'), left = r('#hudLeft'), exp = r('#btnCtlExport');
+    const expBg = getComputedStyle(document.getElementById('btnCtlExport')).backgroundImage || '';
+    const voiceInSettings = !!document.querySelector('#settingsPanel #ctlVoiceSegs') && !document.querySelector('#hud #ctlVoiceSegs');
     return {
-      maxAlpha: alphas.length ? Math.max(...alphas) : 1,
-      widthPct: Math.round((nb.width / innerWidth) * 100),
-      leftPx: Math.round(nb.left),
-      radius: parseFloat(cs.borderTopLeftRadius) || 0,
-      bgGrad: /gradient/.test(cs.backgroundImage || ''),
-      barH: Math.round(nb.height),
-      icoH: ico0 ? Math.round(ico0.height) : 0,
-      floatAbove: ico0 ? Math.round(nb.top - ico0.top) : 0,
-      floating, multi, total: allSvgs.length, colorCount: colors.size, voiceInSettings,
+      hudNavGone: !document.getElementById('hudNav'),
+      capBtns: document.querySelectorAll('#hudCapsule .cap-btn').length,
+      sideBtns: document.querySelectorAll('#hudLeft .side-btn').length,
+      topBtns: document.querySelectorAll('#hudTopBtns > *').length,
+      bottomBtns: document.querySelectorAll('#hudBottom button').length,
+      cap: cap ? { rightVw: (innerWidth - cap.right) / innerWidth * 100, topVh: cap.y / innerHeight * 100, hVh: cap.h / innerHeight * 100 } : null,
+      left: left ? { leftVw: left.x / innerWidth * 100, topVh: left.y / innerHeight * 100 } : null,
+      exp: exp ? { rightVw: (innerWidth - exp.right) / innerWidth * 100, bottomVh: (innerHeight - exp.bottom) / innerHeight * 100, wVw: exp.w / innerWidth * 100, hVh: exp.h / innerHeight * 100, bgGrad: /gradient/.test(expBg) } : null,
+      multi, total: allSvgs.length, colorCount: colors.size, voiceInSettings,
     };
   })()`);
-  const fogOk = fog.bgGrad && fog.maxAlpha <= 0.88 && fog.voiceInSettings
-    && fog.widthPct >= (desk ? 93 : 90)
-    && fog.multi >= 9 && fog.colorCount >= 20
-    && (desk ? (fog.floating >= 7 && fog.floatAbove >= 24 && fog.radius <= 14) : true);
-  console.log('[ui20] ui22-fogbar=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
+  const nearHud = (a, b, tol) => Math.abs(a - b) <= tol;
+  const fogOk = fog.hudNavGone && fog.capBtns === 3 && fog.sideBtns === 3 && fog.topBtns === 3 && fog.bottomBtns === 1
+    && fog.voiceInSettings && fog.multi >= 9 && fog.colorCount >= 20
+    && fog.cap && nearHud(fog.cap.rightVw, 1.7, 0.35) && nearHud(fog.cap.topVh, 0, 0.3)
+    && fog.left && nearHud(fog.left.leftVw, 2.0, 0.35) && nearHud(fog.left.topVh, 17, 0.8)
+    && fog.exp && nearHud(fog.exp.rightVw, 0, 0.5) && nearHud(fog.exp.wVw, 10.4, 0.8) && fog.exp.bgGrad;
+  console.log('[ui20] ui27-hud-scatter=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
 
   // UI 2.5j（P16）：旋轉提示＝遊戲「通知」框縮小版（1066×520u＋陰影 23；標題「通知」＋✕＋本文＋單顆「確認」）
   await js(`document.getElementById('rotateHint')?.classList.add('open')`);
@@ -919,75 +916,34 @@ app.whenReady().then(async () => {
   await js(`document.getElementById('volCloseX')?.click()`);
   await sleep(200);
 
-  // UI 2.5m（P10）：濾鏡彈窗（4 滑桿＋ON/OFF 開關＋取消／套用；點底列開彈窗不再直接切換）
+  // UI 2.7（2026-12-22 使用者裁決）：濾鏡全部套遊戲值，只留點擊按鈕開關（不再開彈窗／滑桿倍率）
   const post = await js(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const narrow = innerWidth / innerHeight <= 1.2 + 1e-6;
-    const u = narrow ? Math.min(innerWidth * 0.94 / 2090, innerHeight / 1600) : Math.min(innerWidth / 2960, innerHeight / 1600);
-    const q = (s) => document.querySelector(s);
-    const r = (s) => { const el = q(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
     const out = {};
-    try { localStorage.removeItem('ba_post_user'); } catch {}
-    const wasOn = !document.getElementById('btnCtlPost')?.classList.contains('off');
-    out.wasOn = wasOn;
-    document.getElementById('btnCtlPost')?.click(); await sleep(400);
-    const pp = document.getElementById('postPanel');
-    out.open = pp?.classList.contains('open');
-    out.stillOn = !document.getElementById('btnCtlPost')?.classList.contains('off');   // 點底列不再直接切換
-    const frame = r('#postPanel .sp-frame'), tb = r('#postPanel .sp-titleband'), xb = r('#postCloseX');
-    out.w = frame ? frame.w / u : 0; out.h = frame ? frame.h / u : 0;
-    out.title = q('#postPanel .sp-title')?.textContent?.trim();
-    out.titleFs = q('#postPanel .sp-title') ? parseFloat(getComputedStyle(q('#postPanel .sp-title')).fontSize) / u : 0;
-    out.bandH = tb ? tb.h / u : 0;
-    out.xR = (xb && frame) ? (frame.x + frame.w - xb.x - xb.w / 2) / u : 0;
-    out.xY = (xb && frame) ? (xb.y + xb.h / 2 - frame.y) / u : 0;
-    out.swOn = document.getElementById('postSw')?.classList.contains('on');
-    out.swBg = document.getElementById('postSw') ? getComputedStyle(document.getElementById('postSw')).backgroundColor : '';
-    out.sliders = [...document.querySelectorAll('#postPanel input[type=range]')].map((el) => el.value);
-    const s1 = document.getElementById('postStrength');
-    s1.value = '50'; s1.dispatchEvent(new Event('input', { bubbles: true })); await sleep(60);
-    document.getElementById('postApply')?.click(); await sleep(250);
-    out.appliedClosed = !pp.classList.contains('open');
-    out.saved1 = JSON.parse(localStorage.getItem('ba_post_user') || 'null');
-    out.baPost1 = localStorage.getItem('ba_post');
-    document.getElementById('btnCtlPost')?.click(); await sleep(350);
-    out.reopenStrength = document.getElementById('postStrength')?.value;
-    s1.value = '80'; s1.dispatchEvent(new Event('input', { bubbles: true })); await sleep(60);
-    document.getElementById('postCancel')?.click(); await sleep(250);
-    out.cancelClosed = !pp.classList.contains('open');
-    out.savedAfterCancel = JSON.parse(localStorage.getItem('ba_post_user') || 'null');
-    // 開關 OFF + 套用 → ba_post '0'、底列鈕 off；再還原
-    document.getElementById('btnCtlPost')?.click(); await sleep(350);
-    document.getElementById('postSw')?.click(); await sleep(250);   // 等 background .12s 過渡完
-    out.swOffClass = !document.getElementById('postSw')?.classList.contains('on');
-    out.swOffBg = getComputedStyle(document.getElementById('postSw')).backgroundColor;
-    document.getElementById('postApply')?.click(); await sleep(250);
-    out.baPostOff = localStorage.getItem('ba_post');
-    out.btnOff = document.getElementById('btnCtlPost')?.classList.contains('off');
-    document.getElementById('btnCtlPost')?.click(); await sleep(350);
-    document.getElementById('postSw')?.click(); await sleep(60);
-    const sl = [...document.querySelectorAll('#postPanel input[type=range]')];
-    for (const el of sl) { el.value = '100'; el.dispatchEvent(new Event('input', { bubbles: true })); }
-    document.getElementById('postApply')?.click(); await sleep(250);
-    out.restoredOn = !document.getElementById('btnCtlPost')?.classList.contains('off');
-    out.restoredVol = JSON.parse(localStorage.getItem('ba_post_user') || 'null');
+    try { localStorage.removeItem('ba_post_user'); localStorage.setItem('ba_post', '1'); } catch {}
+    const btn = document.getElementById('btnCtlPost');
+    const onState = () => !!window.ba_debug.post.status.on;
+    const probe = () => { try { return window.ba_debug.post.test([120, 130, 140]); } catch (e) { return null; } };
+    if (!btn.classList.contains('on')) { btn.click(); await sleep(150); }   // 正規化：前次執行可能停在 off
+    out.panelGone = !document.getElementById('postPanel');
+    out.on0 = btn?.classList.contains('on'); out.off0 = btn?.classList.contains('off'); out.active0 = onState();
+    out.base = probe();
+    btn.click(); await sleep(220);
+    out.afterOff = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: onState() };
+    btn.click(); await sleep(220);
+    out.afterOn = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: onState(), cfg: probe() };
+    out.userStored = localStorage.getItem('ba_post_user');
     return out;
   })()`);
-  const nearP10 = (a, b, tol) => Math.abs(a - b) <= tol;
-  const postOk = post.wasOn && post.open && post.stillOn && nearP10(post.w, 2090, 2) && nearP10(post.h, 1289, 2)
-    && post.title === '濾鏡效果' && nearP10(post.titleFs, 70, 1) && nearP10(post.bandH, 130, 1) && nearP10(post.xR, 79.5, 2) && nearP10(post.xY, 61, 1)
-    && post.swOn === true && post.swBg === 'rgb(7, 128, 253)'
-    && JSON.stringify(post.sliders) === JSON.stringify(['100', '100', '100', '100'])
-    && post.appliedClosed && post.saved1 && nearP10(post.saved1.strength, 0.5, 0.01) && post.baPost1 === '1'
-    && post.reopenStrength === '50' && post.cancelClosed && post.savedAfterCancel && nearP10(post.savedAfterCancel.strength, 0.5, 0.01)
-    && post.swOffClass && post.swOffBg === 'rgb(243, 244, 244)' && post.baPostOff === '0' && post.btnOff
-    && post.restoredOn && post.restoredVol && nearP10(post.restoredVol.strength, 1, 0.001);
-  console.log('[ui20] ui25m-post=' + JSON.stringify(post) + ' → ' + (postOk ? 'PASS' : 'FAIL'));
+  const jpost = (x) => x ? JSON.stringify(x.cfg ? { ch: x.cfg.ch, e: x.cfg.e, s: x.cfg.s, p: x.cfg.p } : null) : '';
+  const postOk = post.panelGone && post.on0 === true && post.off0 === false && post.active0 === true
+    && post.afterOff.on === false && post.afterOff.off === false && post.afterOff.stored === '0' && post.afterOff.active === false
+    && post.afterOn.on === true && post.afterOn.off === false && post.afterOn.stored === '1' && post.afterOn.active === true
+    && jpost(post.afterOn.cfg) === jpost(post.base) && post.userStored === null;
+  console.log('[ui20] ui27-post-toggle=' + JSON.stringify(post) + ' → ' + (postOk ? 'PASS' : 'FAIL'));
+  await shot('10_post_toggle_off');
   await js(`document.getElementById('btnCtlPost')?.click()`);
-  await sleep(400);
-  await shot('10_post');
-  await js(`document.getElementById('postCancel')?.click()`);
-  await sleep(200);
+  await sleep(150);
 
   // UI 2.5n（P13）：換頁黑場＝Now Loading（2026-12-19 像素重測：卡亮框 (374,219,1172,596)、框 3px #b2ddec、漸層 #bfe5f4→#eae7ed、
   // Tip! 在卡上緣上方奶白＋天藍描邊、Now Loading 白字 3px #06539b 描邊斜體；body.fade-on 期間 #loading 必須隱藏）
@@ -1147,20 +1103,26 @@ app.whenReady().then(async () => {
   const p14Ok = p14.n === 0;
   console.log('[ui20] ui25i-press=' + JSON.stringify(p14) + ' → ' + (p14Ok ? 'PASS' : 'FAIL'));
 
-  // UI 2.5f（P01／P02）：HUD 頂部按鈕直徑 clamp(42, 2.6vw, 56)、間距 clamp(8, 0.6vw, 14)、右 1.7vw／上 0.4vh、圓形；底列 5.7vh 條高
+  // UI 2.7：HUD 頂部幾何（右上膠囊＋右上第二列 3 顆白圓鈕；手動隱藏鈕維持遊戲位置）
   const hudTop = await js(`(() => {
-    const b = document.getElementById('btnInfo').getBoundingClientRect(), s = document.getElementById('btnSkip').getBoundingClientRect();
+    const r = (s) => { const el = document.querySelector(s); const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, right: b.right, bottom: b.bottom }; };
+    const b = r('#btnInfo'), s = r('#btnSkip'), f = r('#btnCtlFocus');
     const cs = getComputedStyle(document.getElementById('hudTopBtns'));
-    const nav = document.getElementById('hudNav').getBoundingClientRect();
-    return { d: b.width, d2: b.height, d3: s.width, gap: parseFloat(cs.columnGap || cs.gap || cs.gapSize || 0),
-      right: (innerWidth - Math.max(b.right, s.right)) / innerWidth * 100, top: Math.min(b.top, s.top) / innerHeight * 100,
-      radius: getComputedStyle(document.getElementById('btnInfo')).borderRadius, barH: nav.height / innerHeight * 100 };
+    const cap = r('#hudCapsule');
+    const hide = r('#btnHudHide');
+    return { d: b.w, d2: b.h, d3: s.w, d4: f.w, gap: parseFloat(cs.columnGap || cs.gap || cs.gapSize || 0),
+      right: (innerWidth - Math.max(b.right, s.right, f.right)) / innerWidth * 100, top: Math.min(b.y, s.y, f.y) / innerHeight * 100,
+      radius: getComputedStyle(document.getElementById('btnInfo')).borderRadius,
+      capRight: (innerWidth - cap.right) / innerWidth * 100, capTop: cap.y / innerHeight * 100, capH: cap.h / innerHeight * 100,
+      hideLeft: (innerWidth - hide.right) / innerWidth * 100, hideTop: hide.y / innerHeight * 100 };
   })()`);
   const expD = Math.min(56, Math.max(42, W * 0.026)), expGap = Math.min(14, Math.max(8, W * 0.006));
-  const hudTopOk = Math.abs(hudTop.d - expD) <= 1 && Math.abs(hudTop.d2 - expD) <= 1 && Math.abs(hudTop.d3 - expD) <= 1
-    && Math.abs(hudTop.gap - expGap) <= 0.6 && Math.abs(hudTop.right - 1.7) <= 0.35 && Math.abs(hudTop.top - 0.4) <= 0.25
-    && hudTop.radius === '50%' && (W <= 760 || Math.abs(hudTop.barH - 5.7) <= 0.6);   // ≤760px 的媒體查詢把底列縮到 44px（既有小螢幕規則）
-  console.log('[ui20] ui25f-hudtop=' + JSON.stringify(hudTop) + ' expD=' + expD.toFixed(1) + ' expGap=' + expGap.toFixed(1) + ' → ' + (hudTopOk ? 'PASS' : 'FAIL'));
+  const hudTopOk = Math.abs(hudTop.d - expD) <= 1 && Math.abs(hudTop.d2 - expD) <= 1 && Math.abs(hudTop.d3 - expD) <= 1 && Math.abs(hudTop.d4 - expD) <= 1
+    && Math.abs(hudTop.gap - expGap) <= 0.6 && Math.abs(hudTop.right - 7.25) <= 0.5 && Math.abs(hudTop.top - 10.96) <= 0.4
+    && hudTop.radius === '50%'
+    && Math.abs(hudTop.capRight - 1.7) <= 0.35 && Math.abs(hudTop.capTop) <= 0.3 && Math.abs(hudTop.capH - 7.4) <= 0.6
+    && Math.abs(hudTop.hideLeft - 1.78) <= 0.35 && Math.abs(hudTop.hideTop - 10.96) <= 0.4;
+  console.log('[ui20] ui27-hudtop=' + JSON.stringify(hudTop) + ' expD=' + expD.toFixed(1) + ' expGap=' + expGap.toFixed(1) + ' → ' + (hudTopOk ? 'PASS' : 'FAIL'));
 
   // UI 2.5e（P15）：HUD 兩態隱藏（GAME_UI_SPEC §2.7／§2.8／§10.5）
   // ① 閒置自動態：>70s（實測下界）→ 75s；#hud.idle 全 HUD 淡出 0.6s，單點畫面即回。

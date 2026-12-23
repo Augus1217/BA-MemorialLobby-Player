@@ -589,7 +589,7 @@
     /* 2026-12-22：UI 2.0 把底列搬成 body 直屬的 #hudBottom（不再是 #hud 的子樹）→ 三個隱藏清單
        （recording／focusMode／wallpaperMode）只寫舊的 #hud／#btnStudents 會漏掉整條底列，這裡補上。 */
     body.recording #hud, body.recording #hudBottom, body.recording #btnStudents,
-    body.recording #sidePanel, body.recording #exportPanel, body.recording #settingsPanel, body.recording #chatDialog, body.recording #infoPanel, body.recording #previewBar { display: none !important; }
+    body.recording #sidePanel, body.recording #exportPanel, body.recording #settingsPanel, body.recording #chatDialog, body.recording #infoPanel, body.recording #previewBar, body.recording #statsPrompt { display: none !important; }
 
     /* focus / cinema mode — only spine character + scene + particles + dialogue bubble visible.
        用意（使用者 2026-12-22 確認）：把播放器外殼全部拿掉、只當「遊戲大廳畫面」看。
@@ -600,14 +600,14 @@
     body.focusMode #sidePanel, body.focusMode #exportPanel, body.focusMode #settingsPanel, body.focusMode #settingsBackdrop,
     body.focusMode #skipConfirm, body.focusMode #infoPanel, body.focusMode #previewBar,
     body.focusMode #rankPanel, body.focusMode #volPanel, body.focusMode #postPanel,
-    body.focusMode #spHelpPop, body.focusMode #spFilterPop, body.focusMode #toast { display: none !important; }
+    body.focusMode #spHelpPop, body.focusMode #spFilterPop, body.focusMode #toast, body.focusMode #statsPrompt { display: none !important; }
     /* 桌布模式（wallpaper.js worker）：UI 全隱（對話框除外＝互動回饋）；
        游標不可 hide——Chromium 對 focusable 視窗的游標會被 compositor 採用，
        hide 掉會讓滑鼠移過桌面時整個消失 */
     body.wallpaperMode #hud, body.wallpaperMode #hudBottom, body.wallpaperMode #btnStudents,
     body.wallpaperMode #sidePanel, body.wallpaperMode #exportPanel, body.wallpaperMode #skipConfirm,
     body.wallpaperMode #settingsPanel, body.wallpaperMode #loadingScreen, body.wallpaperMode #infoPanel,
-    body.wallpaperMode #toast, body.wallpaperMode #whiteflash, body.wallpaperMode #previewBar { display: none !important; }
+    body.wallpaperMode #toast, body.wallpaperMode #whiteflash, body.wallpaperMode #previewBar, body.wallpaperMode #statsPrompt { display: none !important; }
 
     /* ---- 角色介紹面板（ⓘ）---- */
     #infoPanel {
@@ -3070,14 +3070,18 @@
     #sidePanel::before, #spHelpPop::before, #spFilterPop::before {
       animation: baPopupBg .3333s cubic-bezier(.33, 0, .67, 1) both;
     }
-    :is(#skipConfirm.show, #appConfirm.show, #exportPanel.open, #infoPanel.open, #settingsPanel.open, #rankPanel.open, #volPanel.open, #postPanel.open, #rotateHint.open) {
+    /* 2026-12-22：設定面板是「置中盒子＋獨立 #settingsBackdrop」——不能吃 baPopupBgDim：
+       那條動畫會把 #settingsPanel 自己的盒子背景塗成 rgba(0,0,0,.55)（開場前先出現一塊黑色長方形，
+       動畫 fill both 之後也永久墊在面板下；使用者回報）。遮罩淡入改掛在 #settingsBackdrop 上。 */
+    :is(#skipConfirm.show, #appConfirm.show, #exportPanel.open, #infoPanel.open, #rankPanel.open, #volPanel.open, #postPanel.open, #rotateHint.open) {
       animation: baPopupBgDim .3333s cubic-bezier(.33, 0, .67, 1) both;
     }
+    #settingsBackdrop.open { animation: spFadeIn .3333s cubic-bezier(.33, 0, .67, 1) both; }
     @media (prefers-reduced-motion: reduce) {
       :is(#sidePanel, #spHelpPop, #spFilterPop) .sp-frame, #skipConfirmBox, #appConfirmBox,
       :is(#exportPanel, #infoPanel, #settingsPanel, #rankPanel, #rotateHint, #volPanel, #postPanel) .sp-frame,
-      #sidePanel::before, #spHelpPop::before, #spFilterPop::before,
-      :is(#skipConfirm.show, #appConfirm.show, #exportPanel.open, #infoPanel.open, #settingsPanel.open, #rankPanel.open, #volPanel.open, #postPanel.open, #rotateHint.open) {
+      #sidePanel::before, #spHelpPop::before, #spFilterPop::before, #settingsBackdrop.open,
+      :is(#skipConfirm.show, #appConfirm.show, #exportPanel.open, #infoPanel.open, #rankPanel.open, #volPanel.open, #postPanel.open, #rotateHint.open) {
         animation: none !important;
       }
     }
@@ -3243,6 +3247,213 @@
       position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0;
       overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
     }
+
+    /* ════════════════════════════════════════════════════════════════════════
+       UI 2.7（2026-12-22 使用者裁決）：HUD 分散化——底列不再是主體
+       「下面那一排 HUD 太佔空間、太突兀，請像遊戲那樣，它不是主體，改成分散到多處。」
+       遊戲 HUD（S03 002_tap.png）：右上三圖示管理膠囊＋下方白按鈕列、左側圖示直欄、
+       右下深藍斜切「任務」大鈕。本區塊把 Player 的 8 顆控制鈕照同一套文法分散：
+         · 右上膠囊：音樂／全螢幕／設定（icon-only）
+         · 右上第二列：資訊／跳過／專注（白圓鈕）＋手動隱藏鈕
+         · 左側直欄：學生／人氣排行／濾鏡（圖示＋標籤，透明底）
+         · 右下：匯出影片（深藍斜切大鈕）
+       ════════════════════════════════════════════════════════════════════════ */
+    #hudTop { top: 0; height: 0; padding: 0; justify-content: flex-end; align-items: flex-start; pointer-events: none; }
+    #hudCapsule {
+      position: absolute; top: var(--sa-t); right: calc(1.7vw + var(--sa-r));
+      display: flex; align-items: center; gap: clamp(2px, .2vw, 4px);
+      height: clamp(54px, 7.4vh, 82px); padding: 0 clamp(4px, .5vw, 10px);
+      background: rgba(232, 242, 246, .78);
+      border: 1px solid rgba(255, 255, 255, .65); border-top: 0;
+      border-radius: 0 0 clamp(10px, .9vw, 16px) clamp(10px, .9vw, 16px);
+      box-shadow: 0 4px 14px rgba(10, 40, 72, .18);
+      -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1);
+      pointer-events: auto;
+    }
+    #hudCapsule .cap-btn {
+      position: relative; flex: none; width: clamp(38px, 2.9vw, 56px); height: clamp(38px, 2.9vw, 56px);
+      min-width: 0; padding: 0; border: 0; border-radius: clamp(6px, .5vw, 10px);
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; box-shadow: none; color: #2d4663;
+    }
+    #hudCapsule .cap-btn:hover { background: rgba(255, 255, 255, .7); color: var(--u20-deep); }
+    #hudCapsule .cap-btn .ico { position: static; transform: none; width: 82%; height: 82%; margin: 0; }
+    #hudCapsule .cap-btn .ico svg { filter: drop-shadow(0 1px 1px rgba(255, 255, 255, .85)); }
+    #hudCapsule .cap-btn .tt { display: none; }
+    #hudCapsule .cap-btn.off { opacity: .42; }
+    #hudCapsule .cap-btn.on { background: rgba(45, 76, 114, .14); box-shadow: inset 0 0 0 1px rgba(45, 76, 114, .25); color: #2d4663; }
+
+    #hudTopBtns {
+      position: absolute; top: calc(var(--sa-t) + 10.96vh);
+      right: calc(1.78vw + 4.47vw + 1.0vw + var(--sa-r));
+      display: flex; align-items: center; gap: clamp(8px, .6vw, 14px);
+      pointer-events: none;
+    }
+    #hudTopBtns > * { pointer-events: auto; }
+    #btnCtlFocus.focus-btn {
+      position: relative; flex: none; width: clamp(42px, 2.6vw, 56px); height: clamp(42px, 2.6vw, 56px);
+      min-width: 0; padding: 0; border: 0; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(180deg, #ffffff 0%, #eef8ff 100%);
+      box-shadow: 0 3px 12px rgba(12, 44, 76, .28), inset 0 -2px 0 rgba(109, 208, 253, .35);
+      color: var(--u20-ink);
+    }
+    #btnCtlFocus.focus-btn:hover { background: linear-gradient(180deg, #ffffff, #dff4ff); color: var(--u20-deep);
+      box-shadow: 0 0 0 3px rgba(109, 208, 253, .5), 0 3px 12px rgba(12, 44, 76, .28); }
+    #btnCtlFocus.focus-btn .ico { position: static; transform: none; width: 72%; height: 72%; }
+    #btnCtlFocus.focus-btn .tt { display: none; }
+    #btnCtlFocus.focus-btn.on { background: linear-gradient(180deg, #3a608c 0%, #27486e 60%, #1f3d5f 100%);
+      box-shadow: 0 2px 8px rgba(8, 30, 60, .28), inset 0 1px 0 rgba(255, 255, 255, .22); color: #ffffff; }
+    #btnCtlFocus.focus-btn.on .ico svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
+
+    #hudLeft {
+      position: absolute; left: calc(2.0vw + var(--sa-l)); top: 17vh;
+      display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 2.4vh, 30px);
+      pointer-events: none; transition: opacity .6s ease, transform .6s ease;
+    }
+    #hudLeft .side-btn {
+      pointer-events: auto; position: relative; flex: none; width: clamp(84px, 6.4vw, 128px);
+      height: auto; min-height: 0; padding: 6px 4px 4px;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 2px;
+      border: 0; border-radius: 14px; background: transparent; box-shadow: none;
+      color: #1c3550; font-size: clamp(14px, 1.05vw, 20px); font-weight: 800; letter-spacing: .02em;
+      transition: background .15s, transform .12s;
+    }
+    #hudLeft .side-btn:hover { background: rgba(255, 255, 255, .32); color: #1c3550; }
+    #hudLeft .side-btn .ico {
+      position: static; transform: none; width: clamp(48px, 4.0vw, 76px); height: clamp(48px, 4.0vw, 76px);
+      display: flex; align-items: center; justify-content: center;
+    }
+    #hudLeft .side-btn .ico svg { width: 100%; height: 100%; display: block;
+      filter: drop-shadow(0 0 1.2px rgba(255, 255, 255, .95)) drop-shadow(0 0 1.2px rgba(255, 255, 255, .95)) drop-shadow(0 2px 4px rgba(10, 40, 72, .22)); }
+    #hudLeft .side-btn .tt {
+      max-width: 100%; white-space: nowrap; padding: 0 2px; color: #1c3550;
+      text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 2px #fff, 0 1px 0 #fff, 1px 0 0 #fff, -1px 0 0 #fff, 0 -1px 0 #fff, 0 2px 4px rgba(10, 40, 72, .25);
+    }
+    #hudLeft .side-btn.on, #hudLeft .side-btn.is-open { background: rgba(255, 255, 255, .22); color: #1c3550; box-shadow: none; }
+    #hudLeft .side-btn.on .tt, #hudLeft .side-btn.is-open .tt { color: #005e87; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 1px 0 #fff; }
+
+    #hudBottom {
+      position: absolute; left: auto; right: 0; bottom: 0;
+      display: block; padding: 0; pointer-events: none;
+    }
+    #hudBottom #btnCtlExport.task-btn {
+      pointer-events: auto; position: fixed; right: 0; bottom: calc(2.2vh + var(--sa-b));
+      width: clamp(150px, 10.4vw, 220px); height: clamp(48px, 5.8vh, 68px);
+      display: flex; flex-direction: row; align-items: center; justify-content: center; gap: clamp(4px, .4vw, 8px);
+      padding: 0 clamp(8px, .8vw, 16px); border: 0; border-radius: 0;
+      background: linear-gradient(90deg, #2b5a87 0%, #2b5a87 14%, #2a486d 14%, #2a486d 100%);
+      clip-path: polygon(4.5% 0, 100% 0, 100% 100%, 0 100%);
+      color: #ffffff; font-size: clamp(15px, 1.3vw, 26px); font-weight: 800; letter-spacing: .06em;
+      box-shadow: 0 6px 18px rgba(8, 20, 40, .35);
+      transition: filter .15s;
+    }
+    #hudBottom #btnCtlExport.task-btn:hover { filter: brightness(1.08); color: #ffffff; }
+    #hudBottom #btnCtlExport.task-btn .ico { position: static; transform: none; width: clamp(22px, 1.8vw, 34px); height: clamp(22px, 1.8vw, 34px); flex: none; }
+    #hudBottom #btnCtlExport.task-btn .ico svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .25)); }
+    #hudBottom #btnCtlExport.task-btn .tt { max-width: none; padding: 0; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); white-space: nowrap; }
+
+    #hud.idle #hudLeft { opacity: 0; transform: translateX(-12px); pointer-events: none; }
+    #hud.idle #hudLeft .side-btn, #hud.idle #hudCapsule, #hud.idle #hudCapsule .cap-btn, #hud.idle #hudTopBtns > * { pointer-events: none !important; }
+    #hud.hud-manual-hidden #hudLeft .side-btn, #hud.hud-manual-hidden #hudCapsule, #hud.hud-manual-hidden #hudCapsule .cap-btn,
+    #hud.hud-manual-hidden #hudTopBtns > * { pointer-events: none !important; }
+
+    /* 2026-12-22：首次匿名使用統計詢問卡（頁面內非模態；遊戲右上通知氣泡同色系） */
+    #statsPrompt {
+      position: fixed; z-index: 55; top: 18.8vh; right: 1.6vw;
+      width: min(380px, calc(100vw - 24px)); padding: 14px 16px 12px;
+      background: rgba(66, 99, 130, .96); color: #ffffff;
+      border-radius: 10px; box-shadow: 0 10px 28px rgba(8, 20, 40, .35);
+      font-family: inherit; display: none;
+    }
+    #statsPrompt.show { display: block; animation: statsPromptIn .2s ease-out both; }
+    @keyframes statsPromptIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    #statsPromptTitle { font-size: 15px; font-weight: 800; letter-spacing: .06em; color: #bfe8ff; margin-bottom: 6px; }
+    #statsPromptMsg { font-size: 14px; line-height: 1.6; white-space: pre-line; }
+    #statsPromptBtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+    #statsPromptBtns button {
+      padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .4);
+      background: transparent; color: #ffffff; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    #statsPromptBtns button:hover { background: rgba(255, 255, 255, .16); }
+    #statsPromptYes { background: #ffffff !important; color: #426382 !important; border-color: #ffffff !important; }
+    #statsPromptYes:hover { background: #eaf6ff !important; }
+
+
+    /* ════════════════════════════════════════════════════════════════════════
+       UI 2.7（2026-12-22 使用者裁決）：開場畫面＝遊戲標題畫面
+       「開場的 TAP TO START 請像我們的 NOW LOADING 一樣，改成與遊戲相同設計。
+         並請仔細鑽研開場畫面，也讓他更像遊戲。」
+       依遊戲截圖（S05 117_117_launch_tap.png／ui20 bt_04.png／118_118_title_touch.png，1920×1040）：
+         · 左上遊戲 logo（Title_Logo_tw，1024×256）；右上 UID/Ver/Region 白粗字描邊
+         · 左下「公告」「MENU」白底深藍字斜切鈕（分級標／版權列依使用者 2026-12-23 指示不顯示）
+         · 下中半透明白帶（x 555..1375、y 877..920）＋藍字 #5c83bb（文字框 794..1126、885..913）
+         · 載入中＝原本的藍色旋轉圈＋「檢查更新中……」
+       ════════════════════════════════════════════════════════════════════════ */
+    #titleOverlay { position: absolute; inset: 0; z-index: 220; pointer-events: none; }
+    #titleLogo {
+      position: absolute; left: 1.6vw; top: 1.5vh; width: 27.2vw; height: auto; max-width: 46vw;
+      filter: drop-shadow(0 2px 6px rgba(0, 20, 50, .35));
+    }
+    #titleInfo {
+      position: absolute; top: 2.4vh; right: 1.4vw; text-align: right;
+      font-family: 'BA Font', 'Noto Sans TC', 'Segoe UI', system-ui, sans-serif;
+      font-size: clamp(13px, 1.12vw, 22px); font-weight: 800; line-height: 1.35; color: #ffffff; letter-spacing: .02em;
+      text-shadow: 0 0 2px #0b2a40, 0 0 2px #0b2a40, 1px 0 1px #0b2a40, -1px 0 1px #0b2a40, 0 1px 1px #0b2a40, 0 -1px 1px #0b2a40, 0 2px 4px rgba(0, 0, 0, .45);
+    }
+    #titleMenuBtns {
+      position: absolute; left: 2.1vw; bottom: 9.2vh;
+      display: flex; flex-direction: column; gap: 1.45vh; pointer-events: none;
+    }
+    #titleMenuBtns button {
+      pointer-events: auto; min-width: 4.7vw; height: 5.3vh; padding: 0 1.2vw;
+      border: 0; border-radius: .45vw; background: #f7f8f8; color: #2d4664;
+      font-family: 'BA Font', 'Noto Sans TC', 'Segoe UI', system-ui, sans-serif;
+      font-size: clamp(15px, 1.35vw, 26px); font-weight: 700; letter-spacing: .01em;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, .22);
+      transform: skewX(-8deg); cursor: pointer; transition: filter .12s;
+    }
+    #titleMenuBtns button > span { display: inline-block; transform: skewX(8deg); }
+    #titleMenuBtns button:hover { filter: brightness(1.04); }
+    #titleNotice {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      width: min(620px, 76vw); padding: 0 0 22px; pointer-events: auto; z-index: 230;
+      background: #f0f0ef; border-radius: 14px; box-shadow: 0 18px 54px rgba(0, 0, 0, .5);
+      color: #2d4663; font-family: 'BA Font', 'Noto Sans TC', 'Segoe UI', system-ui, sans-serif; text-align: center;
+    }
+    #titleNotice[hidden] { display: none; }
+    #titleNotice h2 {
+      margin: 0; padding: 18px 0 12px; font-size: clamp(20px, 2.2vw, 34px); font-weight: 800; position: relative;
+      border-bottom: 3px solid #dcdddd; background: #f0f3f4; border-radius: 14px 14px 0 0;
+    }
+    #titleNotice h2::after { content: ''; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: 84px; height: 5px; border-radius: 2px; background: #fcef62; }
+    #titleNoticeBody { padding: 22px 28px 18px; font-size: clamp(15px, 1.15vw, 20px); line-height: 1.7; text-align: left; white-space: pre-line; }
+    #titleNoticeOk {
+      padding: 10px 42px; border: 0; border-radius: 10px; background: #77ddff; color: #2d4663;
+      font-family: inherit; font-size: clamp(16px, 1.2vw, 22px); font-weight: 800; cursor: pointer;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5);
+    }
+    #titleNoticeOk:hover { filter: brightness(1.04); }
+
+    /* TAP TO START：遊戲 TOUCH TO START 設計（半透明白帶＋藍字，置中於畫面下方） */
+    #tapToStart {
+      position: absolute; left: 50%; bottom: 11.54vh; transform: translateX(-50%);
+      width: 42.7vw; height: 4.23vh; margin: 0; padding: 0;
+      display: none; align-items: center; justify-content: center; z-index: 210;
+      background: linear-gradient(90deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, .62) 3%, rgba(255, 255, 255, .62) 97%, rgba(255, 255, 255, 0) 100%);
+      cursor: pointer; user-select: none; -webkit-user-select: none;
+      animation: none; text-shadow: none; color: inherit;
+    }
+    #tapToStart > span {
+      display: block; white-space: nowrap;
+      font-family: 'BA Font', 'Noto Sans TC', 'Segoe UI', system-ui, sans-serif;
+      font-size: clamp(18px, 1.95vw, 40px); font-weight: 700; letter-spacing: .07em; line-height: 1;
+      color: #5c83bb; text-transform: uppercase; text-shadow: none;
+      animation: tapPulse 2.2s ease-in-out infinite;
+    }
+    @keyframes tapPulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+    body.title-menu-open #loadingScreen { z-index: 50; }
+
   </style>
   <script>
     // Scale the BA cursor image with the window (3840-wide design reference).
@@ -3284,11 +3495,26 @@
         <div id="titleCap" data-i18n="hud.caption">紀念大廳</div>
         <div id="charName"></div>
       </div>
+      <div id="hudCapsule" role="toolbar" aria-label="右上工具">
+      <button id="btnCtlBgm" class="ctl-btn cap-btn" title="音樂"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23BgmA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient><linearGradient id="u23BgmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient></defs><path d="M26 14 50 8.5v8.5L26 22.5z" fill="url(#u23BgmA)" stroke="#2f7cc0" stroke-width="1.9" stroke-linejoin="round"/><path d="M26 14v31M50 8.5v31" stroke="#2f7cc0" stroke-width="5.6" stroke-linecap="round"/><path d="M26 14v31M50 8.5v31" stroke="#7fd0fb" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="20.5" cy="45.5" rx="9.4" ry="7" transform="rotate(-18 20.5 45.5)" fill="url(#u23BgmB)" stroke="#2f7cc0" stroke-width="1.9"/><ellipse cx="44.5" cy="40" rx="9.4" ry="7" transform="rotate(-18 44.5 40)" fill="url(#u23BgmB)" stroke="#2f7cc0" stroke-width="1.9"/><path d="M15 42.5c1.8-1.7 4.3-2.4 6.8-1.9M39 37c1.8-1.7 4.3-2.4 6.8-1.9" stroke="#7fc4ee" stroke-width="1.4" stroke-linecap="round" fill="none" opacity=".8"/><path d="M10.5 13l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="bgm">音樂</span></button>
+      <button id="btnCtlFull" class="ctl-btn cap-btn" title="全螢幕"><span class="ico"><svg class="fs-in" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23FullA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><linearGradient id="u23FullScrA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd0fb"/><stop offset="1" stop-color="#4aa6ea"/></linearGradient></defs><rect x="6.5" y="10" width="51" height="37" rx="7" fill="url(#u23FullA)" stroke="#2f7cc0" stroke-width="2"/><rect x="11" y="14.5" width="42" height="28" rx="4.2" fill="url(#u23FullScrA)" stroke="#2f7cc0" stroke-width="1.2"/><path d="M19.5 24.5v-4.5h4.5M44.5 24.5v-4.5h-4.5M19.5 32v4.5h4.5M44.5 32v4.5h-4.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.8 23l8.4 4.6-8.4 4.6z" fill="#ffc078" stroke="#c98a3a" stroke-width="1.2" stroke-linejoin="round"/><rect x="26" y="49.5" width="12" height="4.6" rx="2.3" fill="#3b86c6"/></svg><svg class="fs-out" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23FullB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><linearGradient id="u23FullScrB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd0fb"/><stop offset="1" stop-color="#4aa6ea"/></linearGradient></defs><rect x="6.5" y="10" width="51" height="37" rx="7" fill="url(#u23FullB)" stroke="#2f7cc0" stroke-width="2"/><rect x="11" y="14.5" width="42" height="28" rx="4.2" fill="url(#u23FullScrB)" stroke="#2f7cc0" stroke-width="1.2"/><path d="M24 19.5v4.5h-4.5M40 19.5v4.5h4.5M24 37.5V33h-4.5M40 37.5V33h4.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.8 23l8.4 4.6-8.4 4.6z" fill="#ffc078" stroke="#c98a3a" stroke-width="1.2" stroke-linejoin="round"/><rect x="26" y="49.5" width="12" height="4.6" rx="2.3" fill="#3b86c6"/></svg></span><span class="tt" data-ck="full">全螢幕</span></button>
+      <button id="btnCtlSettings" class="ctl-btn cap-btn" title="設定"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23SetA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient></defs><path d="M27.5 15.4 L27.2 9.5 L36.8 9.5 L36.5 15.4 L40.6 17.1 L44.5 12.7 L51.3 19.5 L46.9 23.4 L48.6 27.5 L54.5 27.2 L54.5 36.8 L48.6 36.5 L46.9 40.6 L51.3 44.5 L44.5 51.3 L40.6 46.9 L36.5 48.6 L36.8 54.5 L27.2 54.5 L27.5 48.6 L23.4 46.9 L19.5 51.3 L12.7 44.5 L17.1 40.6 L15.4 36.5 L9.5 36.8 L9.5 27.2 L15.4 27.5 L17.1 23.4 L12.7 19.5 L19.5 12.7 L23.4 17.1 Z" fill="url(#u23SetA)" stroke="#2f7cc0" stroke-width="2" stroke-linejoin="round"/><path d="M21.5 20.5a19 19 0 0 1 11-6.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".85"/><circle cx="32" cy="32" r="9.2" fill="#eaf7ff" stroke="#2f7cc0" stroke-width="1.6"/><circle cx="32" cy="32" r="4" fill="#43a7ee"/></svg></span><span class="tt" data-ck="settings">設定</span></button>
+      </div>
       <div id="hudTopBtns">
         <button id="btnInfo" class="btn" data-i18n-title="hud.info" title="角色介紹"><span class="btn-ico" id="icoInfo" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23InfoA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient></defs><circle cx="32" cy="32" r="22" fill="url(#u23InfoA)" stroke="#2f7cc0" stroke-width="2"/><circle cx="32" cy="32" r="17" fill="#43a7ee" stroke="#2f7cc0" stroke-width="1.2"/><circle cx="32" cy="21.8" r="3.1" fill="#ffffff"/><path d="M32 28v14.5" stroke="#ffffff" stroke-width="4.8" stroke-linecap="round"/></svg></span></button>
         <button id="btnSkip" class="btn" data-i18n-title="hud.skip" title="跳過開始動畫"><span class="btn-ico" id="icoSkip" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23SkipA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient></defs><path d="M11 14l20.5 18L11 50z" fill="url(#u23SkipA)" stroke="#2f7cc0" stroke-width="2" stroke-linejoin="round"/><path d="M33 14l20.5 18L33 50z" fill="url(#u23SkipA)" stroke="#2f7cc0" stroke-width="2" stroke-linejoin="round"/><path d="M15.5 21l10.5 11-10.5 11z" fill="#43a7ee" stroke="#2f7cc0" stroke-width="1" stroke-linejoin="round"/><path d="M37.5 21L48 32 37.5 43z" fill="#43a7ee" stroke="#2f7cc0" stroke-width="1" stroke-linejoin="round"/></svg></span></button>
+      <button id="btnCtlFocus" class="ctl-btn focus-btn" title="專注模式"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23FocA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><radialGradient id="u23FocB" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#d9f4ff"/><stop offset="1" stop-color="#4fa9e8"/></radialGradient></defs><circle cx="31" cy="33" r="21.5" fill="url(#u23FocA)" stroke="#2f7cc0" stroke-width="2"/><circle cx="31" cy="33" r="15.6" fill="#eaf7ff" stroke="#bfe3fa" stroke-width="1.1"/><circle cx="31" cy="33" r="10.2" fill="url(#u23FocB)" stroke="#2f7cc0" stroke-width="1.5"/><path d="M31 22.8a10.2 10.2 0 0 1 8.8 5.1L31 33z" fill="#ffffff" opacity=".5"/><circle cx="27.4" cy="29" r="2.2" fill="#ffffff" opacity=".95"/><path d="M50 7.5l1.7 3.9 3.9 1.7-3.9 1.7L50 18.7l-1.7-3.9-3.9-1.7 3.9-1.7z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="focus">專注模式</span></button>
       </div>
     </div>
+    <!-- UI 2.7（2026-12-22 使用者裁決）：HUD 分散化——底列不再是主體，控制項分散到多處（像遊戲 HUD）：
+         右上＝管理膠囊（音樂／全螢幕／設定，遊戲右上三圖示膠囊文法）；
+         右上第二列＝資訊／跳過／專注（白圓鈕，遊戲 ⤡ 列）＋手動隱藏鈕；
+         左側直欄＝學生／人氣排行／濾鏡（遊戲左側圖示欄文法）；右下＝匯出影片（遊戲「任務」深藍斜切大鈕）。 -->
+    <nav id="hudLeft" role="toolbar" aria-label="左側工具">
+      <button id="btnStudents" class="ctl-btn side-btn" data-i18n-title="hud.students" title="學生列表"><span class="ico"><span class="btn-ico" id="icoStudents" aria-hidden="true"><span class="ico-menu"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23StuA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#45a8ef"/></linearGradient><linearGradient id="u23StuB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2f4ff"/></linearGradient></defs><g transform="rotate(-8 32 32)"><rect x="15" y="7" width="34" height="50" rx="6" fill="url(#u23StuA)" stroke="#2f7cc0" stroke-width="2"/><rect x="19.5" y="11.5" width="25" height="41" rx="4" fill="url(#u23StuB)" stroke="#2f7cc0" stroke-width="1.5"/><rect x="24" y="16" width="16" height="16" rx="3" fill="#43a7ee"/><circle cx="32" cy="22.3" r="3.1" fill="#ffffff"/><path d="M26.6 30.2c1.3-2.8 3.2-4.2 5.4-4.2s4.1 1.4 5.4 4.2z" fill="#ffffff"/><path d="M24 39.5h16M24 43.5h11.5M24 47.5h13.5" stroke="#8ccdf6" stroke-width="2" stroke-linecap="round"/><path d="M17 14v36" stroke="#ffffff" stroke-width="1.2" opacity=".55" stroke-linecap="round"/></g></svg></span><span class="ico-close"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23StuX" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#45a8ef"/></linearGradient></defs><circle cx="32" cy="32" r="22" fill="url(#u23StuX)" stroke="#2f7cc0" stroke-width="2"/><circle cx="32" cy="32" r="17" fill="none" stroke="#dff4ff" stroke-width="1.8" opacity=".8"/><path d="M23 23l18 18M41 23 23 41" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></span></span></span><span class="tt" data-i18n="nav.students">學生</span></button>
+      <button id="btnCtlRank" class="ctl-btn side-btn" title="人氣排行"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23RankA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><linearGradient id="u23RankB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient></defs><path d="M20 8h24v13.5a12 12 0 0 1-24 0z" fill="url(#u23RankA)" stroke="#2f7cc0" stroke-width="2"/><path d="M20 11.5h-6.2a1.8 1.8 0 0 0-1.8 1.8c0 5.4 3.6 9 8 10" fill="none" stroke="#2f7cc0" stroke-width="3.4" stroke-linecap="round"/><path d="M20 11.5h-6.2a1.8 1.8 0 0 0-1.8 1.8c0 5.4 3.6 9 8 10" fill="none" stroke="#8fd8ff" stroke-width="1.3" stroke-linecap="round"/><path d="M44 11.5h6.2a1.8 1.8 0 0 1 1.8 1.8c0 5.4-3.6 9-8 10" fill="none" stroke="#2f7cc0" stroke-width="3.4" stroke-linecap="round"/><path d="M44 11.5h6.2a1.8 1.8 0 0 1 1.8 1.8c0 5.4-3.6 9-8 10" fill="none" stroke="#8fd8ff" stroke-width="1.3" stroke-linecap="round"/><path d="M32 13.6l1.8 3.8 4.2.6-3 2.9.7 4.1-3.7-2-3.7 2 .7-4.1-3-2.9 4.2-.6z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1" stroke-linejoin="round"/><path d="M29.6 33.5h4.8v5.6h-4.8z" fill="#7fd0fb" stroke="#2f7cc0" stroke-width="1.6"/><rect x="21.5" y="39.5" width="21" height="8.6" rx="2.8" fill="url(#u23RankB)" stroke="#2f7cc0" stroke-width="2"/><rect x="26.5" y="49.5" width="11" height="4.2" rx="2.1" fill="#3b86c6"/></svg></span><span class="tt" data-ck="rank">人氣排行</span></button>
+      <button id="btnCtlPost" class="ctl-btn side-btn" title="濾鏡效果"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23PostA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient></defs><path d="M13 52 37.5 26" stroke="#2f7cc0" stroke-width="6.2" stroke-linecap="round"/><path d="M13 52 37.5 26" stroke="#8fd8ff" stroke-width="3" stroke-linecap="round"/><path d="M14.5 48.5l4.5 4.5" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/><path d="M45 6.5l2.4 5.8 5.8 2.4-5.8 2.4L45 22.9l-2.4-5.8-5.8-2.4 5.8-2.4z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1.1" stroke-linejoin="round"/><path d="M53.5 30l1.5 3.7 3.7 1.5-3.7 1.5-1.5 3.7-1.5-3.7-3.7-1.5 3.7-1.5z" fill="#ffb8d2" stroke="#c56a8e" stroke-width="1" stroke-linejoin="round"/><path d="M27 7.5l1.3 3.2 3.2 1.3-3.2 1.3L27 16.5l-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#b6e9ff" stroke="#4a9fe0" stroke-width="1" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="post">濾鏡效果</span></button>
+    </nav>
     <!-- UI 2.5：畫面左右緣輪播箭頭（遊戲 (30,520)／(1880,520) 的白色箭頭；在值日生之間切換）。
        放在 #hud 內：跟著 HUD 閒置淡出、錄影／專注／桌布模式一起隱藏。 -->
     <div id="lobbyArrows" hidden>
@@ -3442,18 +3668,9 @@
     </div>
   </div>
 
-  <!-- UI 2.0：BA 大廳式底部導覽列（原 #sbCtrl 控制區整組搬進這裡，ids 不變） -->
-  <div id="hudBottom" class="hudbar">
-    <nav id="hudNav" role="toolbar" aria-label="底部導覽" data-i18n-aria-label="a11y.hudNav">
-      <button id="btnStudents" class="ctl-btn" data-i18n-title="hud.students" title="學生列表"><span class="ico"><span class="btn-ico" id="icoStudents" aria-hidden="true"><span class="ico-menu"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23StuA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#45a8ef"/></linearGradient><linearGradient id="u23StuB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e2f4ff"/></linearGradient></defs><g transform="rotate(-8 32 32)"><rect x="15" y="7" width="34" height="50" rx="6" fill="url(#u23StuA)" stroke="#2f7cc0" stroke-width="2"/><rect x="19.5" y="11.5" width="25" height="41" rx="4" fill="url(#u23StuB)" stroke="#2f7cc0" stroke-width="1.5"/><rect x="24" y="16" width="16" height="16" rx="3" fill="#43a7ee"/><circle cx="32" cy="22.3" r="3.1" fill="#ffffff"/><path d="M26.6 30.2c1.3-2.8 3.2-4.2 5.4-4.2s4.1 1.4 5.4 4.2z" fill="#ffffff"/><path d="M24 39.5h16M24 43.5h11.5M24 47.5h13.5" stroke="#8ccdf6" stroke-width="2" stroke-linecap="round"/><path d="M17 14v36" stroke="#ffffff" stroke-width="1.2" opacity=".55" stroke-linecap="round"/></g></svg></span><span class="ico-close"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23StuX" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#45a8ef"/></linearGradient></defs><circle cx="32" cy="32" r="22" fill="url(#u23StuX)" stroke="#2f7cc0" stroke-width="2"/><circle cx="32" cy="32" r="17" fill="none" stroke="#dff4ff" stroke-width="1.8" opacity=".8"/><path d="M23 23l18 18M41 23 23 41" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/></svg></span></span></span><span class="tt" data-i18n="nav.students">學生</span></button>
-      <button id="btnCtlBgm" class="ctl-btn" title="音樂"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23BgmA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient><linearGradient id="u23BgmB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient></defs><path d="M26 14 50 8.5v8.5L26 22.5z" fill="url(#u23BgmA)" stroke="#2f7cc0" stroke-width="1.9" stroke-linejoin="round"/><path d="M26 14v31M50 8.5v31" stroke="#2f7cc0" stroke-width="5.6" stroke-linecap="round"/><path d="M26 14v31M50 8.5v31" stroke="#7fd0fb" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="20.5" cy="45.5" rx="9.4" ry="7" transform="rotate(-18 20.5 45.5)" fill="url(#u23BgmB)" stroke="#2f7cc0" stroke-width="1.9"/><ellipse cx="44.5" cy="40" rx="9.4" ry="7" transform="rotate(-18 44.5 40)" fill="url(#u23BgmB)" stroke="#2f7cc0" stroke-width="1.9"/><path d="M15 42.5c1.8-1.7 4.3-2.4 6.8-1.9M39 37c1.8-1.7 4.3-2.4 6.8-1.9" stroke="#7fc4ee" stroke-width="1.4" stroke-linecap="round" fill="none" opacity=".8"/><path d="M10.5 13l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="bgm">音樂</span></button>
-      <button id="btnCtlFull" class="ctl-btn" title="全螢幕"><span class="ico"><svg class="fs-in" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23FullA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><linearGradient id="u23FullScrA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd0fb"/><stop offset="1" stop-color="#4aa6ea"/></linearGradient></defs><rect x="6.5" y="10" width="51" height="37" rx="7" fill="url(#u23FullA)" stroke="#2f7cc0" stroke-width="2"/><rect x="11" y="14.5" width="42" height="28" rx="4.2" fill="url(#u23FullScrA)" stroke="#2f7cc0" stroke-width="1.2"/><path d="M19.5 24.5v-4.5h4.5M44.5 24.5v-4.5h-4.5M19.5 32v4.5h4.5M44.5 32v4.5h-4.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.8 23l8.4 4.6-8.4 4.6z" fill="#ffc078" stroke="#c98a3a" stroke-width="1.2" stroke-linejoin="round"/><rect x="26" y="49.5" width="12" height="4.6" rx="2.3" fill="#3b86c6"/></svg><svg class="fs-out" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23FullB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><linearGradient id="u23FullScrB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd0fb"/><stop offset="1" stop-color="#4aa6ea"/></linearGradient></defs><rect x="6.5" y="10" width="51" height="37" rx="7" fill="url(#u23FullB)" stroke="#2f7cc0" stroke-width="2"/><rect x="11" y="14.5" width="42" height="28" rx="4.2" fill="url(#u23FullScrB)" stroke="#2f7cc0" stroke-width="1.2"/><path d="M24 19.5v4.5h-4.5M40 19.5v4.5h4.5M24 37.5V33h-4.5M40 37.5V33h4.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M27.8 23l8.4 4.6-8.4 4.6z" fill="#ffc078" stroke="#c98a3a" stroke-width="1.2" stroke-linejoin="round"/><rect x="26" y="49.5" width="12" height="4.6" rx="2.3" fill="#3b86c6"/></svg></span><span class="tt" data-ck="full">全螢幕</span></button>
-      <button id="btnCtlFocus" class="ctl-btn" title="專注模式"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23FocA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><radialGradient id="u23FocB" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#d9f4ff"/><stop offset="1" stop-color="#4fa9e8"/></radialGradient></defs><circle cx="31" cy="33" r="21.5" fill="url(#u23FocA)" stroke="#2f7cc0" stroke-width="2"/><circle cx="31" cy="33" r="15.6" fill="#eaf7ff" stroke="#bfe3fa" stroke-width="1.1"/><circle cx="31" cy="33" r="10.2" fill="url(#u23FocB)" stroke="#2f7cc0" stroke-width="1.5"/><path d="M31 22.8a10.2 10.2 0 0 1 8.8 5.1L31 33z" fill="#ffffff" opacity=".5"/><circle cx="27.4" cy="29" r="2.2" fill="#ffffff" opacity=".95"/><path d="M50 7.5l1.7 3.9 3.9 1.7-3.9 1.7L50 18.7l-1.7-3.9-3.9-1.7 3.9-1.7z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="focus">專注模式</span></button>
-      <button id="btnCtlExport" class="ctl-btn" title="匯出影片"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23ExpA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><linearGradient id="u23ExpB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient></defs><rect x="5.5" y="17" width="33" height="30" rx="6.5" fill="url(#u23ExpA)" stroke="#2f7cc0" stroke-width="2"/><rect x="9.5" y="21" width="25" height="22" rx="4" fill="#dff3ff" stroke="#bfe3fa" stroke-width="1"/><path d="M18.8 26.8l9.4 5.2-9.4 5.2z" fill="#ffc078" stroke="#c98a3a" stroke-width="1.2" stroke-linejoin="round"/><path d="M38.5 27.5l17-8.5v26l-17-8.5z" fill="url(#u23ExpB)" stroke="#2f7cc0" stroke-width="2" stroke-linejoin="round"/><path d="M42.5 28.2l8.5-4.2v15.6l-8.5-4.2z" fill="#ffffff" opacity=".45"/></svg></span><span class="tt" data-ck="export">匯出影片</span></button>
-      <button id="btnCtlSettings" class="ctl-btn" title="設定"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23SetA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient></defs><path d="M27.5 15.4 L27.2 9.5 L36.8 9.5 L36.5 15.4 L40.6 17.1 L44.5 12.7 L51.3 19.5 L46.9 23.4 L48.6 27.5 L54.5 27.2 L54.5 36.8 L48.6 36.5 L46.9 40.6 L51.3 44.5 L44.5 51.3 L40.6 46.9 L36.5 48.6 L36.8 54.5 L27.2 54.5 L27.5 48.6 L23.4 46.9 L19.5 51.3 L12.7 44.5 L17.1 40.6 L15.4 36.5 L9.5 36.8 L9.5 27.2 L15.4 27.5 L17.1 23.4 L12.7 19.5 L19.5 12.7 L23.4 17.1 Z" fill="url(#u23SetA)" stroke="#2f7cc0" stroke-width="2" stroke-linejoin="round"/><path d="M21.5 20.5a19 19 0 0 1 11-6.5" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".85"/><circle cx="32" cy="32" r="9.2" fill="#eaf7ff" stroke="#2f7cc0" stroke-width="1.6"/><circle cx="32" cy="32" r="4" fill="#43a7ee"/></svg></span><span class="tt" data-ck="settings">設定</span></button>
-      <button id="btnCtlRank" class="ctl-btn" title="人氣排行"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23RankA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><linearGradient id="u23RankB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient></defs><path d="M20 8h24v13.5a12 12 0 0 1-24 0z" fill="url(#u23RankA)" stroke="#2f7cc0" stroke-width="2"/><path d="M20 11.5h-6.2a1.8 1.8 0 0 0-1.8 1.8c0 5.4 3.6 9 8 10" fill="none" stroke="#2f7cc0" stroke-width="3.4" stroke-linecap="round"/><path d="M20 11.5h-6.2a1.8 1.8 0 0 0-1.8 1.8c0 5.4 3.6 9 8 10" fill="none" stroke="#8fd8ff" stroke-width="1.3" stroke-linecap="round"/><path d="M44 11.5h6.2a1.8 1.8 0 0 1 1.8 1.8c0 5.4-3.6 9-8 10" fill="none" stroke="#2f7cc0" stroke-width="3.4" stroke-linecap="round"/><path d="M44 11.5h6.2a1.8 1.8 0 0 1 1.8 1.8c0 5.4-3.6 9-8 10" fill="none" stroke="#8fd8ff" stroke-width="1.3" stroke-linecap="round"/><path d="M32 13.6l1.8 3.8 4.2.6-3 2.9.7 4.1-3.7-2-3.7 2 .7-4.1-3-2.9 4.2-.6z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1" stroke-linejoin="round"/><path d="M29.6 33.5h4.8v5.6h-4.8z" fill="#7fd0fb" stroke="#2f7cc0" stroke-width="1.6"/><rect x="21.5" y="39.5" width="21" height="8.6" rx="2.8" fill="url(#u23RankB)" stroke="#2f7cc0" stroke-width="2"/><rect x="26.5" y="49.5" width="11" height="4.2" rx="2.1" fill="#3b86c6"/></svg></span><span class="tt" data-ck="rank">人氣排行</span></button>
-      <button id="btnCtlPost" class="ctl-btn" title="濾鏡效果"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23PostA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient></defs><path d="M13 52 37.5 26" stroke="#2f7cc0" stroke-width="6.2" stroke-linecap="round"/><path d="M13 52 37.5 26" stroke="#8fd8ff" stroke-width="3" stroke-linecap="round"/><path d="M14.5 48.5l4.5 4.5" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/><path d="M45 6.5l2.4 5.8 5.8 2.4-5.8 2.4L45 22.9l-2.4-5.8-5.8-2.4 5.8-2.4z" fill="#ffe08a" stroke="#c9a23a" stroke-width="1.1" stroke-linejoin="round"/><path d="M53.5 30l1.5 3.7 3.7 1.5-3.7 1.5-1.5 3.7-1.5-3.7-3.7-1.5 3.7-1.5z" fill="#ffb8d2" stroke="#c56a8e" stroke-width="1" stroke-linejoin="round"/><path d="M27 7.5l1.3 3.2 3.2 1.3-3.2 1.3L27 16.5l-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#b6e9ff" stroke="#4a9fe0" stroke-width="1" stroke-linejoin="round"/></svg></span><span class="tt" data-ck="post">濾鏡效果</span></button>
-    </nav>
+  <!-- UI 2.7：底部只剩右下角深藍斜切「匯出影片」大鈕（遊戲右下「任務」鈕文法）；不再有整條底列 -->
+  <div id="hudBottom">
+      <button id="btnCtlExport" class="ctl-btn task-btn" title="匯出影片"><span class="ico"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="u23ExpA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#bfe3fb"/></linearGradient><linearGradient id="u23ExpB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd8ff"/><stop offset="1" stop-color="#4aacf0"/></linearGradient></defs><rect x="5.5" y="17" width="33" height="30" rx="6.5" fill="url(#u23ExpA)" stroke="#2f7cc0" stroke-width="2"/><rect x="9.5" y="21" width="25" height="22" rx="4" fill="#dff3ff" stroke="#bfe3fa" stroke-width="1"/><path d="M18.8 26.8l9.4 5.2-9.4 5.2z" fill="#ffc078" stroke="#c98a3a" stroke-width="1.2" stroke-linejoin="round"/><path d="M38.5 27.5l17-8.5v26l-17-8.5z" fill="url(#u23ExpB)" stroke="#2f7cc0" stroke-width="2" stroke-linejoin="round"/><path d="M42.5 28.2l8.5-4.2v15.6l-8.5-4.2z" fill="#ffffff" opacity=".45"/></svg></span><span class="tt" data-ck="export">匯出影片</span></button>
   </div>
 
   <div id="loading" role="status" aria-live="polite"><div class="spin"></div><span id="loadingText" data-i18n="loading.loading">載入中</span></div>
@@ -3470,6 +3687,15 @@
   <!-- 螢幕閱讀器：錯誤用 alert 立即播報；toast/載入用 polite 不打斷 -->
   <div id="err" role="alert" aria-live="assertive"></div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <!-- 2026-12-22：首次匿名使用統計詢問＝頁面內非模態提示卡（取代 #appConfirm 彈窗；使用者要求「我們網頁自己呈現，而不是第二個視窗」） -->
+  <div id="statsPrompt" role="dialog" aria-modal="false" aria-labelledby="statsPromptTitle" hidden>
+    <div id="statsPromptTitle" data-i18n="set.statsTitle">使用統計</div>
+    <div id="statsPromptMsg" data-i18n="set.statsInvite"></div>
+    <div id="statsPromptBtns">
+      <button id="statsPromptNo" type="button" data-i18n="set.statsSkip">不要</button>
+      <button id="statsPromptYes" type="button" data-i18n="set.statsJoin">參加</button>
+    </div>
+  </div>
 
   <div id="chatDialog">
     <div id="chatBubble"></div>
@@ -3898,62 +4124,6 @@
     </div>
   </div>
 
-  <!-- UI 2.5m（P10）：濾鏡彈窗＝遊戲「選項」視窗文法（4 條滑桿＋ON/OFF 開關 #0780fd／#f3f4f4＋底部取消／套用）：
-       強度／色散／LGG／Panini 是乘在遊戲原值上的倍率（100%＝遊戲原值，localStorage ba_post_user）；啟用＝既有 ba_post。 -->
-  <div id="postPanel" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="postDialogTitle">
-    <div class="sp-frame">
-      <i class="sp-bg" aria-hidden="true"></i>
-      <div class="sp-inner post">
-        <i class="sp-deco top" aria-hidden="true"></i>
-        <i class="sp-deco bottom" aria-hidden="true"></i>
-        <div class="sp-titleband">
-          <h2 id="postDialogTitle" class="sp-title sp-title-solo" data-i18n="post.title">濾鏡效果</h2>
-          <button id="postCloseX" class="sp-xbtn" type="button" data-i18n-title="sidebar.close" data-i18n-aria-label="sidebar.close" title="關閉" aria-label="關閉"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg></button>
-        </div>
-        <div class="exp-body">
-          <div class="exp-cards">
-            <div class="exp-card">
-              <div class="exp-head"><span data-i18n="post.on">啟用濾鏡</span></div>
-              <div class="exp-ctl"><button id="postSw" class="sp-sw" type="button" role="switch" aria-checked="true" data-i18n-aria-label="post.on" aria-label="啟用濾鏡"></button></div>
-            </div>
-            <div class="exp-card">
-              <div class="exp-head"><span data-i18n="post.strength">強度</span></div>
-              <div class="exp-ctl">
-                <div class="exp-slider"><input type="range" id="postStrength" data-i18n-aria-label="post.strength" min="0" max="200" step="1" value="100" /></div>
-                <span class="vol-val" id="postStrengthV">100</span>
-              </div>
-            </div>
-            <div class="exp-card">
-              <div class="exp-head"><span data-i18n="post.chroma">色散</span></div>
-              <div class="exp-ctl">
-                <div class="exp-slider"><input type="range" id="postChroma" data-i18n-aria-label="post.chroma" min="0" max="200" step="1" value="100" /></div>
-                <span class="vol-val" id="postChromaV">100</span>
-              </div>
-            </div>
-            <div class="exp-card">
-              <div class="exp-head"><span>LGG</span></div>
-              <div class="exp-ctl">
-                <div class="exp-slider"><input type="range" id="postLgg" data-i18n-aria-label="post.lgg" min="0" max="200" step="1" value="100" /></div>
-                <span class="vol-val" id="postLggV">100</span>
-              </div>
-            </div>
-            <div class="exp-card">
-              <div class="exp-head"><span>Panini</span></div>
-              <div class="exp-ctl">
-                <div class="exp-slider"><input type="range" id="postPanini" data-i18n-aria-label="post.panini" min="0" max="200" step="1" value="100" /></div>
-                <span class="vol-val" id="postPaniniV">100</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div id="postBtns" class="dlg-btns">
-          <button id="postCancel" class="sp-bigbtn cancel" type="button" data-i18n="dlg.cancel">取消</button>
-          <button id="postApply" class="sp-bigbtn ok" type="button" data-i18n="post.apply">套用</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="recBadge">
     <span class="rec-dot"></span> REC <span id="recTime">0:00</span>
     <span class="rec-sep">/</span> <span id="recDur">0:10</span>
@@ -3961,7 +4131,9 @@
   </div>
 
   <!-- Asset download overlay -->
-  <!-- Loading screen: intro video + spinner + 確認中です…… -->
+  <!-- Loading screen（2026-12-22 依遊戲標題畫面重做）：PV 影片＋遊戲 logo（左上）＋Ver/Region（右上）＋
+       公告／MENU（左下）＋半透明白帶藍字 TAP TO START（下中；遊戲 TOUCH TO START 設計）（依使用者指示不顯示版權列）；
+       載入中＝原本的藍色旋轉圈＋「檢查更新中……」小字進度。 -->
   <div id="loadingScreen">
     <video id="loadingVideo" autoplay muted loop playsinline
       style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:1;">
@@ -3971,13 +4143,29 @@
       <source src="assets/loading/title_h264.mp4" type="video/mp4">
       <source src="assets/intro/title_h264.mp4" type="video/mp4">
     </video>
+    <div id="titleOverlay">
+      <img id="titleLogo" alt="Blue Archive">
+      <div id="titleInfo">
+        <div id="titleVer">Ver : 0.5.0</div>
+        <div id="titleRegion">Region : TW</div>
+      </div>
+      <div id="titleMenuBtns">
+        <button id="titleNoticeBtn" type="button"><span data-i18n="title.notice">公告</span></button>
+        <button id="titleMenuBtn" type="button"><span data-i18n="title.menu">MENU</span></button>
+      </div>
+      <div id="titleNotice" role="dialog" aria-modal="true" aria-labelledby="titleNoticeHead" hidden>
+        <h2 id="titleNoticeHead" data-i18n="title.notice">公告</h2>
+        <div id="titleNoticeBody"></div>
+        <button id="titleNoticeOk" type="button"><span data-i18n="dlg.ok">確認</span></button>
+      </div>
+    </div>
     <div id="loadingIndicator">
       <img id="loadingSpinner" alt="" src="assets/loading/spinner.png"
         style="width:5.55vh;height:5.55vh;animation:spin 3s linear infinite;image-rendering:auto;filter:none;">
       <span id="bootLoadingText" data-i18n="boot.checking">檢查更新中……</span>
     </div>
-    <!-- 檢查完成後顯示，點擊進入 lobby -->
-    <div id="tapToStart" style="display:none">TAP TO START</div>
+    <!-- 檢查完成後顯示（遊戲 TOUCH TO START：半透明白帶＋藍字），點擊進入 lobby -->
+    <div id="tapToStart" style="display:none"><span>TAP TO START</span></div>
   </div>
 
   <script>

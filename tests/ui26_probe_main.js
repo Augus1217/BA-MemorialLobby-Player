@@ -73,7 +73,7 @@ app.whenReady().then(async () => {
     const ok = await js(`(() => {
       const ls = document.getElementById('loadingScreen');
       if (ls) { const cs = getComputedStyle(ls); if (cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity) > 0.05) return false; }
-      if (!document.querySelector('#hudNav')) return false;
+      if (!document.querySelector('#hudCapsule')) return false;
       const fade = document.getElementById('fade');
       if (fade && (fade.classList.contains('on') || parseFloat(getComputedStyle(fade).opacity) > 0.05)) return false;
       const hud = document.getElementById('hud');
@@ -124,7 +124,7 @@ app.whenReady().then(async () => {
   // ── 3) 模態開關：aria-hidden 同步＋焦點移入/trap/歸還（S02-F1/S04-F1/S05-F3/S08-F2、S03-F1/S04-F2/S07-F2）──
   const modalDefs = [
     ['settingsPanel', 'btnCtlSettings'], ['rankPanel', 'btnCtlRank'], ['exportPanel', 'btnCtlExport'],
-    ['volPanel', 'btnCtlBgm'], ['postPanel', 'btnCtlPost'], ['infoPanel', 'btnInfo'],
+    ['volPanel', 'btnCtlBgm'], ['infoPanel', 'btnInfo'],
   ];
   const modalOut = {};
   for (const [pid, bid] of modalDefs) {
@@ -317,32 +317,31 @@ app.whenReady().then(async () => {
     && expOut.talk.voiceDisabled === false && expOut.talk.voiceChecked === true && expOut.talk.dialogVisible === true;
   check('ui26-export-fps-idle-talk', expOk, expOut);
 
-  // ── 7b) 濾鏡即時預覽（S06-F2）：滑桿 input 即變、取消還原、未套用不寫入 ──
+  // ── 7b) 濾鏡（2026-12-22 使用者裁決）：全部套遊戲值、只留點擊按鈕開關（不再有彈窗／滑桿倍率）──
   const postOut = await js(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    // 用 CPU 路徑的 effective cfg（與 GPU 同一份 effectivePostCfg）判定，不量動態場景像素
     const probePost = () => { try { return window.ba_debug.post.test([120, 130, 140]); } catch (e) { return null; } };
     const out = {};
     try { localStorage.removeItem('ba_post_user'); localStorage.setItem('ba_post', '1'); } catch {}
-    document.getElementById('btnCtlPost').click(); await sleep(450);
+    out.panelGone = !document.getElementById('postPanel');
+    const btn = document.getElementById('btnCtlPost');
+    const onState = () => !!window.ba_debug.post.status.on;
+    if (!btn.classList.contains('on')) { btn.click(); await sleep(150); }   // 正規化：前次執行可能停在 off
+    out.on0 = btn?.classList.contains('on'); out.off0 = btn?.classList.contains('off'); out.active0 = onState();
     out.base = probePost();
-    const s1 = document.getElementById('postChroma');
-    s1.value = '200'; s1.dispatchEvent(new Event('input', { bubbles: true })); await sleep(150);
-    out.mid = probePost();
-    out.storedMid = localStorage.getItem('ba_post_user');
-    document.getElementById('postCancel').click(); await sleep(350);
-    out.after = probePost();
-    // 還原：重新開→滑桿回 100→套用（不改持久設定）
-    document.getElementById('btnCtlPost').click(); await sleep(350);
-    const s2 = document.getElementById('postChroma'); s2.value = '100'; s2.dispatchEvent(new Event('input', { bubbles: true })); await sleep(100);
-    document.getElementById('postApply').click(); await sleep(300);
-    try { localStorage.removeItem('ba_post_user'); localStorage.setItem('ba_post', '1'); } catch {}
+    btn.click(); await sleep(200);
+    out.afterOff = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: onState() };
+    btn.click(); await sleep(200);
+    out.afterOn = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: onState(), cfg: probePost() };
+    out.userStored = localStorage.getItem('ba_post_user');
     return out;
   })()`);
   const jpost = (x) => x ? JSON.stringify(x.cfg ? { ch: x.cfg.ch, e: x.cfg.e, s: x.cfg.s, p: x.cfg.p } : null) : '';
-  const postOk = !!postOut.base && !!postOut.mid && !!postOut.after
-    && jpost(postOut.mid) !== jpost(postOut.base) && postOut.storedMid === null && jpost(postOut.after) === jpost(postOut.base);
-  check('ui26-post-live-preview', postOk, postOut);
+  const postOk = postOut.panelGone && postOut.on0 === true && postOut.off0 === false && postOut.active0 === true
+    && postOut.afterOff.on === false && postOut.afterOff.off === false && postOut.afterOff.stored === '0' && postOut.afterOff.active === false
+    && postOut.afterOn.on === true && postOut.afterOn.off === false && postOut.afterOn.stored === '1' && postOut.afterOn.active === true
+    && jpost(postOut.afterOn.cfg) === jpost(postOut.base) && postOut.userStored === null;
+  check('ui26-post-toggle-game-values', postOk, postOut);
 
   // ── 7c) REC 徽章（S06-F6）：recDur 只由 showRecBadge 設總時長，不再被幀計數覆寫 ──
   const recSrc = await js(`fetch('/renderer/app.js').then((r) => r.text()).then((s) => ({

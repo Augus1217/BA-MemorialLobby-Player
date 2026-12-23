@@ -102,7 +102,7 @@ const infoLines = document.getElementById('infoLines');
 // ---- UI 2.6（2026-12-20）模態對話框可及性共用：aria-hidden 同步＋焦點移入／focus trap／焦點歸還 ----
 // 修 S02-F1/S04-F1/S05-F3/S08-F2（六個 role=dialog 打開時 aria-hidden 仍 true）、
 // S03-F1/S04-F2/S07-F2（無 focus trap、開不焦點移入、關不歸還）、S07-F3（對話框缺可及名稱，HTML 補 aria-labelledby）。
-const MODAL_TOP_ORDER = ['spHelpPop', 'spFilterPop', 'appConfirm', 'skipConfirm', 'rotateHint', 'postPanel', 'volPanel', 'exportPanel', 'rankPanel', 'settingsPanel', 'infoPanel', 'sidePanel'];
+const MODAL_TOP_ORDER = ['spHelpPop', 'spFilterPop', 'appConfirm', 'skipConfirm', 'rotateHint', 'volPanel', 'exportPanel', 'rankPanel', 'settingsPanel', 'infoPanel', 'sidePanel'];
 const MODAL_FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const _modalPrevFocus = new WeakMap();
 let _sharedLobbyHint = null;
@@ -6736,6 +6736,7 @@ function toggleSettingsPanel(force) {
   }
   settingsPanel.classList.toggle('open', open);
   settingsBackdrop?.classList.toggle('open', open);
+  if (!open) document.body.classList.remove('title-menu-open');
   if (open) switchSettingsTab('main');   // 開啟預設回設定頁
   if (open) modalOpened(settingsPanel, trigger || btnCtlSettings);
   else if (wasOpen) modalClosed(settingsPanel);
@@ -8987,19 +8988,9 @@ function loadPostConfig() {
 }
 let baPostOn = true;   // 預設開：還原遊戲內建後製（光環色散等全 lobby 都有）
 try { if (localStorage.getItem('ba_post') === '0') baPostOn = false; } catch {}
-// UI 2.5m（P10）：濾鏡彈窗的使用者倍率（100%＝遊戲原值；localStorage ba_post_user）
-const POST_USER_DEF = { on: true, strength: 1, chroma: 1, lgg: 1, panini: 1 };
-let POST_USER = { ...POST_USER_DEF };
-// UI 2.6（S06-F2）：濾鏡彈窗滑桿即時預覽——_postDraftPreview 覆蓋 POST_USER 的倍率（不入 localStorage），
-// 取消/關閉清掉後 applyPostGrade 回到已套用的 POST_USER。
-let _postDraftPreview = null;
-try {
-  const raw = JSON.parse(localStorage.getItem('ba_post_user') || 'null');
-  if (raw && typeof raw === 'object') {
-    if (typeof raw.on === 'boolean') POST_USER.on = raw.on;
-    for (const k of ['strength', 'chroma', 'lgg', 'panini']) if (typeof raw[k] === 'number' && isFinite(raw[k])) POST_USER[k] = Math.min(2, Math.max(0, raw[k]));
-  }
-} catch {}
+// 2026-12-22（使用者裁決）：濾鏡全部套用遊戲值，只留點擊開關——移除 UI 2.5m 的
+// 使用者倍率（POST_USER／ba_post_user）與滑桿草稿預覽；舊設定殘留不再生效。
+try { localStorage.removeItem('ba_post_user'); } catch {}
 // mild 模式跳過 exposure（官方 5.5EV 是補償遊戲內更暗的客製 shader；我們的
 // unlit 重現直接套會爆白）。panini/chroma/LGG 兩種模式都套。
 let POST_MODE = 'mild';
@@ -9253,25 +9244,7 @@ function effectivePostCfg(lobby, cfg) {
     // hueShift（ch0325 −86°）：idle 值＝deg×w_static（URP _HueSatCon.x＝deg/360）
     if (c.hue != null) out.hue = c.hue * w;
   }
-  // UI 2.5m（P10）：使用者倍率（100%＝原值；強度=分級、LGG=增益/伽瑪/提升、色散、Panini）
-  {
-    const U = (typeof _postDraftPreview !== 'undefined' && _postDraftPreview) || POST_USER;
-    const k = U.strength, kl = U.lgg, kc = U.chroma, kp = U.panini;
-    if (k !== 1) {
-      if (out.e != null) out.e = Math.pow(out.e, k);
-      if (out.c != null) out.c = 1 + (out.c - 1) * k;
-      if (out.s != null) out.s = 1 + (out.s - 1) * k;
-      if (out.cf) out.cf = out.cf.map((v) => 1 + (v - 1) * k);
-      if (out.hue != null) out.hue = out.hue * k;
-    }
-    if (kl !== 1) {
-      if (out.g) out.g = out.g.map((v) => 1 + (v - 1) * kl);
-      if (out.gm) out.gm = out.gm.map((v) => 1 + (v - 1) * kl);
-      if (out.l) out.l = out.l.map((v) => v * kl);
-    }
-    if (kc !== 1 && out.ch != null) out.ch = out.ch * kc;
-    if (kp !== 1 && out.p) out.p = [out.p[0] * kp, out.p.length > 1 ? out.p[1] : 1];
-  }
+  // 2026-12-22：濾鏡只留開關、全部套用遊戲原值（不再乘使用者倍率）。
   return out;
 }
 // URP Panini：viewExtents = (aspect*tan(fov/2), tan(fov/2))；fov 取自遊戲
@@ -9295,7 +9268,7 @@ function postPaniniParams(cfg) {
 }
 function applyPostGrade(lobby) {
   if (!ensurePostFilter()) return null;
-  const onNow = (typeof _postDraftPreview !== 'undefined' && _postDraftPreview) ? !!_postDraftPreview.on : baPostOn;
+  const onNow = baPostOn;
   const cfg = onNow ? effectivePostCfg(lobby, baPostCfgFor(lobby)) : null;
   const w = ensurePostWrap();
   // chain=1：逐像素分級移入 encode（線性域、URP 順序），baPostFilter 只留
@@ -9636,6 +9609,25 @@ function statsSetOptIn(on) {
       _statsLobby = null;
     }
   } catch {}
+}
+// 2026-12-22：首次統計詢問＝頁面內非模態提示卡（#statsPrompt），取代 #appConfirm 模態
+// （使用者：「請也改成我們網頁自己呈現，而不是第二個視窗」）。
+let _statsPromptResolve = null;
+function closeStatsPrompt(join) {
+  const el = document.getElementById('statsPrompt');
+  if (el) { el.classList.remove('show'); el.hidden = true; }
+  if (join === true) statsSetOptIn(true);
+  else if (join === false) statsSetOptIn(false);
+  if (setStatsCk) setStatsCk.checked = statsEnabled();
+  const r = _statsPromptResolve; _statsPromptResolve = null;
+  if (r) r(join === true);
+}
+function showStatsPrompt() {
+  const el = document.getElementById('statsPrompt');
+  if (!el) return Promise.resolve(false);
+  el.hidden = false;
+  el.classList.add('show');
+  return new Promise((resolve) => { _statsPromptResolve = resolve; });
 }
 function statsInstallId(create = true) {
   try {
@@ -10065,7 +10057,7 @@ async function loadLobby(name) {
       markStatsAsked();
       setTimeout(async () => {
         try {
-          if (await showConfirm({ title: t('set.statsTitle'), msg: t('set.statsInvite'), ok: t('dlg.ok') })) statsSetOptIn(true);
+          await showStatsPrompt();
           if (setStatsCk) setStatsCk.checked = statsEnabled();
         } catch {}
         afterPromptHints();
@@ -10773,16 +10765,33 @@ function showTapToStart() {
       finished = true;
       clearTimeout(guard);
       document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
       // TAP 後不掐 intro 音軌：讓它續播進大廳，由標題 BGM 接手時停掉
       // （playTitleBgm 會 pause _introAudio；靜音設定時亦然）——Web 版否則永遠聽不到。
       fadeOutLoadingScreen();
       resolve();
     };
     const onKey = (e) => {
+      // 從標題畫面 MENU 開起來的設定面板：按鍵先交給它（Esc 直接關），不可觸發 TAP TO START
+      if (document.getElementById('settingsPanel')?.classList.contains('open')) {
+        if (e.key === 'Escape') { e.preventDefault(); try { toggleSettingsPanel(false); } catch {} }
+        return;
+      }
+      if (e.key === 'Escape') {
+        const notice = document.getElementById('titleNotice');
+        if (notice && !notice.hidden) { e.preventDefault(); notice.hidden = true; return; }
+      }
       if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finish(); }
     };
+    const onPointer = (e) => {
+      // 2026-12-22：標題畫面的「公告」「MENU」與公告面板不可觸發 TAP TO START
+      if (e.target && e.target.closest && e.target.closest('#titleNoticeBtn, #titleMenuBtn, #titleNotice')) return;
+      const notice = document.getElementById('titleNotice');
+      if (notice && !notice.hidden) return;   // 公告面板開著時，點外面也不跳過標題畫面
+      finish();
+    };
     if (indicator) indicator.style.display = 'none';
-    if (tts) tts.style.display = 'block';
+    if (tts) tts.style.display = 'flex';
     // 標題畫面出現：隨機播放一位學生的「ブルーアーカイブ！」開場喊聲
     // （遊戲同款時機；語音位於 core 包 voice_title/，此時必已下載）
     try {
@@ -10799,11 +10808,52 @@ function showTapToStart() {
         }
       }
     } catch {}
-    document.addEventListener('pointerdown', finish, { once: true });
+    document.addEventListener('pointerdown', onPointer);
     document.addEventListener('keydown', onKey);
     // 60 秒保險：無論如何都放行，避免卡在標題畫面
     guard = setTimeout(finish, 60000);
   });
+}
+
+// ---- 2026-12-22：標題畫面（遊戲標題畫面元素：logo／Ver-Region／公告／MENU）----
+function wireTitleScreen() {
+  try {
+    const verEl = document.getElementById('titleVer');
+    const appVer = (typeof __APP_VERSION__ !== 'undefined') ? __APP_VERSION__ : '0.5.0';
+    if (verEl) verEl.textContent = `Ver : ${appVer}`;
+    const regMap = { tw: 'TW', cn: 'CN', jp: 'JP', en: 'EN', kr: 'KR' };
+    const regEl = document.getElementById('titleRegion');
+    if (regEl) regEl.textContent = `Region : ${regMap[uiLang] || 'TW'}`;
+    const logo = document.getElementById('titleLogo');
+    if (logo) {
+      logo.onerror = () => { logo.style.display = 'none'; };
+      logo.src = `assets/loading/${uiLang === 'jp' ? 'title_logo_jp.png' : uiLang === 'kr' ? 'title_logo_kr.png' : 'title_logo_tw.png'}`;
+    }
+  } catch {}
+  const notice = document.getElementById('titleNotice');
+  const noticeBody = document.getElementById('titleNoticeBody');
+  document.getElementById('titleNoticeBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!notice) return;
+    if (noticeBody) {
+      const appVer = (typeof __APP_VERSION__ !== 'undefined') ? __APP_VERSION__ : '0.5.0';
+      noticeBody.textContent = `${t('set.aboutDesc')}\n\nVer : ${appVer}`;
+    }
+    notice.hidden = false;
+  });
+  document.getElementById('titleNoticeOk')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (notice) notice.hidden = true;
+  });
+  document.getElementById('titleMenuBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    // 設定面板在標題畫面之上：body.title-menu-open 把 #loadingScreen z-index 50 降到面板（60）之下
+    document.body.classList.add('title-menu-open');
+    try { toggleSettingsPanel(true); } catch { document.body.classList.remove('title-menu-open'); }
+  });
+  // 標題畫面期間 init 還停在 await showTapToStart()：設定面板的關閉鈕／Esc 尚未接線 → 這裡先接
+  document.getElementById('setCloseX')?.addEventListener('click', () => { if (document.body.classList.contains('title-menu-open')) toggleSettingsPanel(false); });
+  document.getElementById('settingsBackdrop')?.addEventListener('click', () => { if (document.body.classList.contains('title-menu-open')) toggleSettingsPanel(false); });
 }
 
 // ---- init ----
@@ -11225,6 +11275,7 @@ async function init() {
   buildLangSegs();
   applyI18n();
   applyDocLang();
+  wireTitleScreen();
   // 主程序（系統匣/桌面通知）也需要 app 語言：OS 語言常與 app 語言不同
   try { window.ba?.setUiLang?.(i18nTag(uiLang)); } catch {}
 
@@ -12041,6 +12092,9 @@ async function init() {
     if (e.target && e.target.id === 'skipConfirm') closeSkipConfirm();   // 點背景也可關
   });
   skipConfirmEl?.addEventListener('click', (e) => { if (e.target === skipConfirmEl) closeSkipConfirm(); });
+  // 2026-12-22：頁面內統計詢問卡（非模態）——按鈕與 Esc
+  document.getElementById('statsPromptYes')?.addEventListener('click', () => closeStatsPrompt(true));
+  document.getElementById('statsPromptNo')?.addEventListener('click', () => closeStatsPrompt(false));
   // ---- focus mode (cinema) ---- 底列「專注模式」開關
   // 用意（使用者 2026-12-22 確認）：把播放器外殼全部拿掉、只當「遊戲大廳畫面」看——
   // 只留 Spine 角色／場景／粒子／對話氣泡，互動與語音照常；Esc 退出。
@@ -12054,9 +12108,9 @@ async function init() {
     try { if (infoPanel?.classList.contains('open')) toggleInfoPanel(false); } catch {}
     try { if (document.getElementById('rankPanel')?.classList.contains('open')) toggleRankPanel(false); } catch {}
     try { if (document.getElementById('volPanel')?.classList.contains('open')) toggleVolPanel(false); } catch {}
-    try { if (document.getElementById('postPanel')?.classList.contains('open')) togglePostPanel(false); } catch {}
     try { if (exportPanel.classList.contains('open')) closeExportPanel(); } catch {}
     try { if (skipConfirmEl?.classList.contains('show')) closeSkipConfirm(); } catch {}
+    try { if (document.getElementById('statsPrompt')?.classList.contains('show')) closeStatsPrompt(false); } catch {}
     try { if (toastEl?.classList.contains('show')) { clearTimeout(toastTimer); toastEl.classList.remove('show'); } } catch {}
   };
   const toggleFocusMode = (on) => {
@@ -12064,7 +12118,9 @@ async function init() {
     if (on) closeFocusLeaks();
     document.body.classList.toggle('focusMode', on);
     btnCtlFocus?.classList.toggle('on', on);
-    btnCtlFocus?.classList.toggle('off', !on);
+    // 2026-12-22：專注模式關閉＝預設狀態，不可掛 .off（.ctl-btn.off 是 opacity .42 →
+    // 開關一次後按鈕永久半透明，使用者回報「開啟又關閉後按鈕會變得半透明」）。
+    btnCtlFocus?.classList.remove('off');
     log('focus mode ' + (on ? 'on' : 'off'));
   };
   btnCtlFocus.addEventListener('click', () => toggleFocusMode());
@@ -12074,87 +12130,27 @@ async function init() {
       e.preventDefault();
     }
   });
-  // 應用內確認框：Esc ＝ 取消（原生 confirm 的鍵盤行為）
+  // 應用內確認框：Esc ＝ 取消（原生 confirm 的鍵盤行為）；統計詢問卡 Esc＝不要
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && confirmOpen()) { closeConfirm(false); e.preventDefault(); }
+    if (e.key !== 'Escape') return;
+    if (confirmOpen()) { closeConfirm(false); e.preventDefault(); return; }
+    if (document.getElementById('statsPrompt')?.classList.contains('show')) { closeStatsPrompt(false); e.preventDefault(); }
   });
 
   // ---- 後製濾鏡（Volume 色散/LGG/Panini）開關，持久化（預設開） ----
-  // ---- UI 2.5m（P10）：濾鏡彈窗（draft → 套用才寫 ba_post／ba_post_user；取消丟棄）----
-  let _postDraft = null;
-  const syncPostPanelUI = () => {
-    const d = _postDraft || POST_USER;
-    const sw = document.getElementById('postSw');
-    if (sw) { sw.classList.toggle('on', !!d.on); sw.setAttribute('aria-checked', d.on ? 'true' : 'false'); }
-    for (const [id, key] of [['postStrength', 'strength'], ['postChroma', 'chroma'], ['postLgg', 'lgg'], ['postPanini', 'panini']]) {
-      const el = document.getElementById(id); const lbl = document.getElementById(id + 'V');
-      if (el) el.value = String(Math.round(d[key] * 100));
-      if (lbl) lbl.textContent = String(Math.round(d[key] * 100));
-    }
-  };
-  const applyPostDraftPreview = () => {
-    if (!_postDraft) return;
-    _postDraftPreview = { ..._postDraft };
-    try { applyPostGrade(currentLobby); } catch {}
-  };
-  const togglePostPanel = (force) => {
-    const pp = document.getElementById('postPanel');
-    if (!pp) return;
-    const on = typeof force === 'boolean' ? force : !pp.classList.contains('open');
-    const wasOpen = pp.classList.contains('open');
-    const trigger = on ? (_lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null) || btnCtlPost) : null;
-    if (on) {
-      _postDraft = { ...POST_USER, on: baPostOn };
-      _postDraftPreview = null;
-      syncPostPanelUI();
-      try { toggleSettingsPanel(false); } catch {}
-      try { if (exportPanel.classList.contains('open')) closeExportPanel(); } catch {}
-    }
-    pp.classList.toggle('open', on);
-    if (on) modalOpened(pp, trigger || btnCtlPost);
-    else {
-      // 取消／✕／Esc／點遮罩：丟掉草稿預覽並恢復已套用的 POST_USER 濾鏡
-      const hadPreview = !!_postDraftPreview;
-      _postDraftPreview = null;
-      _postDraft = null;
-      if (hadPreview) { try { applyPostGrade(currentLobby); } catch {} }
-      if (wasOpen) modalClosed(pp);
-    }
-  };
+  // 2026-12-22（使用者裁決）：濾鏡全部套用遊戲值，只留點擊按鈕開關（不再開彈窗／滑桿倍率）。
   const syncPostUI = () => {
     btnCtlPost?.classList.toggle('on', baPostOn);
-    btnCtlPost?.classList.toggle('off', !baPostOn);
+    btnCtlPost?.classList.remove('off');   // 同專注模式：關閉＝預設狀態，不可留 .off 半透明
   };
-  btnCtlPost?.addEventListener('click', () => togglePostPanel());   // UI 2.5m（P10）：點底列開濾鏡彈窗（不再直接切換）
-  // 彈窗控制項：滑桿／開關只改 draft；套用才寫入並重繪；取消丟棄
-  document.getElementById('postSw')?.addEventListener('click', () => {
-    if (!_postDraft) return;
-    _postDraft.on = !_postDraft.on;
-    syncPostPanelUI();
-    applyPostDraftPreview();   // UI 2.6（S06-F2）：即時預覽
-  });
-  for (const [id, key] of [['postStrength', 'strength'], ['postChroma', 'chroma'], ['postLgg', 'lgg'], ['postPanini', 'panini']]) {
-    document.getElementById(id)?.addEventListener('input', (e) => {
-      if (!_postDraft) return;
-      _postDraft[key] = Math.min(2, Math.max(0, Number(e.target.value) / 100));
-      syncPostPanelUI();
-      applyPostDraftPreview();   // UI 2.6（S06-F2）：滑桿即時預覽（取消還原）
-    });
-  }
-  document.getElementById('postApply')?.addEventListener('click', () => {
-    if (!_postDraft) return;
-    _postDraftPreview = null;   // 正式套用：以寫入的 POST_USER 為準
-    POST_USER = { ...POST_USER, strength: _postDraft.strength, chroma: _postDraft.chroma, lgg: _postDraft.lgg, panini: _postDraft.panini, on: _postDraft.on };
-    try { localStorage.setItem('ba_post_user', JSON.stringify({ strength: POST_USER.strength, chroma: POST_USER.chroma, lgg: POST_USER.lgg, panini: POST_USER.panini })); } catch {}
-    baPostOn = !!_postDraft.on;
+  const togglePostFilter = () => {
+    baPostOn = !baPostOn;
     try { localStorage.setItem('ba_post', baPostOn ? '1' : '0'); } catch {}
     if (baPostOn) applyPostGrade(currentLobby); else syncFlashFilters();
     syncPostUI();
-    togglePostPanel(false);
-  });
-  document.getElementById('postCancel')?.addEventListener('click', () => togglePostPanel(false));
-  document.getElementById('postCloseX')?.addEventListener('click', () => togglePostPanel(false));
-  document.getElementById('postPanel')?.addEventListener('click', (e) => { if (e.target === document.getElementById('postPanel')) togglePostPanel(false); });
+    log('filter ' + (baPostOn ? 'on' : 'off'));
+  };
+  btnCtlPost?.addEventListener('click', togglePostFilter);
   syncPostUI();
 
   // ---- settings panel ----
@@ -12416,7 +12412,6 @@ async function onSpaceVerify() {
     if (e.key === 'Escape' && settingsPanel.classList.contains('open')) toggleSettingsPanel(false);
     if (e.key === 'Escape' && document.getElementById('rankPanel')?.classList.contains('open')) toggleRankPanel(false);
     if (e.key === 'Escape' && document.getElementById('volPanel')?.classList.contains('open')) toggleVolPanel(false);
-    if (e.key === 'Escape' && document.getElementById('postPanel')?.classList.contains('open')) togglePostPanel(false);
   });
 
   // ---- video export UI ----
@@ -17554,7 +17549,7 @@ init().then(() => (window.__probeWaterRun || window.__probeBeamRun || window.__p
 // ═══════════════════════════════════════════════════════════════════════════
 var UI_SFX_FILES = { click: 'ui_button_touch', back: 'ui_button_back', loading: 'ui_loading' };
 var UI_SFX_GAIN = Math.pow(10, -2 / 20);   // 遊戲 DefaultMix：Fx UI 0 dB 疊 Fx Bus -2 dB
-var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, rotateX: 1, rotateOk: 1, volCloseX: 1, postCancel: 1, postCloseX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1 };
+var UI_SFX_BACK_IDS = { setCloseX: 1, setClose: 1, sbClose: 1, infoClose: 1, expCancel: 1, expX: 1, rankClose: 1, rankCloseX: 1, rotateX: 1, rotateOk: 1, volCloseX: 1, skipNo: 1, appConfirmNo: 1, appConfirmX: 1, skipX: 1, statsPromptNo: 1 };
 var UI_SFX_SILENT_IDS = { btnSkip: 1 };     // 遊戲 SkipButton：SoundUniqueId=""、PlaySound=0
 var uiSfxBuf = new Map();
 function uiSfxEnabled() { try { return localStorage.getItem('ba_uisound') !== '0'; } catch { return true; } }

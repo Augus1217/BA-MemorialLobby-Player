@@ -4,12 +4,12 @@
 // 2026-12-22：UI 2.0 把底部導覽列搬成 body 直屬的 #hudBottom（不再是 #hud 的子樹），而 focusMode／
 // recording／wallpaperMode 三個隱藏清單還只寫舊的 #hud／#btnStudents → 進專注模式整條底列仍看得到
 // （真 Electron 行為探針＝tests/focus_mode_probe_main.js）。這支釘住：
-//   A. index.html 的 body.focusMode 隱藏清單包含所有播放器 UI（含 #hudBottom、#toast、各彈窗），
+//   A. index.html 的 body.focusMode 隱藏清單包含所有播放器 UI（含 #hudBottom、#toast、#statsPrompt、各彈窗），
 //      且不得誤藏對話氣泡 #chatDialog／canvas／黑邊。
 //   B. body.recording／body.wallpaperMode 也要有 #hudBottom（同型漏清單）。
 //   C. renderer/app.js：showToast 在專注模式早退；toggleFocusMode 進入時呼叫 closeFocusLeaks，
-//      後者收掉 preview／sidePanel／settingsPanel／infoPanel／rankPanel／volPanel／postPanel／
-//      exportPanel／skipConfirm／toast。
+//      後者收掉 preview／sidePanel／settingsPanel／infoPanel／rankPanel／volPanel／
+//      exportPanel／skipConfirm／statsPrompt／toast；且關閉時不可留 .off（按鈕半透明回歸）。
 //   D. 突變測試：把上面任一守衛拿掉（記憶體內）→ 本測試的檢查必須紅。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,8 +23,8 @@ const check = (cond, msg) => { if (cond) { pass++; console.log('  OK   ' + msg);
 
 // ---- A. focusMode 隱藏清單 ----
 const FOCUS_REQUIRED = ['hud', 'hudBottom', 'btnStudents', 'sidePanel', 'exportPanel', 'settingsPanel',
-  'settingsBackdrop', 'skipConfirm', 'infoPanel', 'previewBar', 'rankPanel', 'volPanel', 'postPanel',
-  'spHelpPop', 'spFilterPop', 'toast'];
+  'settingsBackdrop', 'skipConfirm', 'infoPanel', 'previewBar', 'rankPanel', 'volPanel',
+  'spHelpPop', 'spFilterPop', 'toast', 'statsPrompt'];
 const FOCUS_KEEP = ['chatDialog', 'app', 'lbTop', 'lbBottom', 'whiteflash', 'fade', 'appConfirm', 'err', 'loadingScreen', 'rotateHint'];
 
 function focusRule(text) {
@@ -62,12 +62,11 @@ const wp = idsOf(bodyRule(html, 'wallpaperMode'), 'wallpaperMode');
 check(rec.has('hudBottom'), 'body.recording 隱藏清單含 #hudBottom');
 check(wp.has('hudBottom'), 'body.wallpaperMode 隱藏清單含 #hudBottom');
 
-// ---- C. app.js：showToast 早退＋toggleFocusMode closeFocusLeaks ----
+// ---- C. app.js：showToast 早退＋toggleFocusMode closeFocusLeaks＋關閉不留 .off ----
 function extractFn(src, marker) {
   const i = src.indexOf(marker);
   if (i < 0) return '';
-  // 從 marker 起往後抓 900 字（夠涵蓋 showToast／toggleFocusMode／closeFocusLeaks 區塊）
-  return src.slice(i, i + 1400);
+  return src.slice(i, i + 1600);
 }
 const toastFn = extractFn(appjs, 'function showToast(msg) {');
 const toastGuard = "if (document.body.classList.contains('focusMode')) return;";
@@ -78,9 +77,13 @@ const tfGuard = 'if (on) closeFocusLeaks();';
 check(tf.includes('const closeFocusLeaks = () => {'), 'app.js 有 closeFocusLeaks');
 check(tf.includes(tfGuard), 'toggleFocusMode 進入時呼叫 closeFocusLeaks');
 const CLOSE_TOKENS = ['stopPreview()', 'toggleSidebar(false)', 'toggleSettingsPanel(false)', 'toggleInfoPanel(false)',
-  'toggleRankPanel(false)', 'toggleVolPanel(false)', 'togglePostPanel(false)', 'closeExportPanel()', 'closeSkipConfirm()', 'toastEl'];
+  'toggleRankPanel(false)', 'toggleVolPanel(false)', 'closeExportPanel()', 'closeSkipConfirm()', 'closeStatsPrompt(false)', 'toastEl'];
 const missingClose = CLOSE_TOKENS.filter((t) => !tf.includes(t));
-check(missingClose.length === 0, `closeFocusLeaks 收掉所有開著的彈窗／toast（漏=${missingClose.join(',') || '無'}）`);
+check(missingClose.length === 0, `closeFocusLeaks 收掉所有開著的彈窗／提示（漏=${missingClose.join(',') || '無'}）`);
+
+const focusOff = appjs.includes("btnCtlFocus?.classList.remove('off')");
+const focusOldOff = appjs.includes("btnCtlFocus?.classList.toggle('off', !on)");
+check(focusOff && !focusOldOff, 'toggleFocusMode 關閉時移除 .off（不再把預設狀態變半透明）');
 
 // ---- D. 突變測試：守衛拿掉必須紅 ----
 function mutateRemove(text, needle) {
@@ -95,7 +98,7 @@ function mutateRemove(text, needle) {
 }
 // D2: focusMode 清單拿掉 #toast
 {
-  const m = mutateRemove(html, ', body.focusMode #toast { display: none !important; }');
+  const m = mutateRemove(html, ', body.focusMode #toast');
   const r = auditFocus(m);
   check(!r.ok && r.missing.includes('toast'), '突變：focusMode 清單拿掉 #toast → 必須被抓到');
 }
@@ -126,6 +129,17 @@ function mutateRemove(text, needle) {
 {
   const m = tf.replace(tfGuard, '');
   check(!m.includes(tfGuard), '突變：toggleFocusMode 拿掉 closeFocusLeaks 呼叫 → 必須被抓到');
+}
+// D8: focusMode 清單拿掉 #statsPrompt
+{
+  const m = mutateRemove(html, ', body.focusMode #statsPrompt');
+  const r = auditFocus(m);
+  check(!r.ok && r.missing.includes('statsPrompt'), '突變：focusMode 清單拿掉 #statsPrompt → 必須被抓到');
+}
+// D9: toggleFocusMode 又把 .off 加回來
+{
+  const m = appjs.replace("btnCtlFocus?.classList.remove('off');", "btnCtlFocus?.classList.toggle('off', !on);");
+  check(!m.includes("btnCtlFocus?.classList.remove('off')"), '突變：toggleFocusMode 關閉時加回 .off → 必須被抓到');
 }
 
 console.log(`focus_mode_css_test: ${pass} pass / ${fail} fail`);

@@ -834,3 +834,13 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
   - **S07-F5** zh-CN 學生介紹回退繁中：**UNRESOLVED（資料缺口）**——`assets/data/char_profiles.json` 291 檔 0 筆 `cn`（只有 tw/jp/en/kr）；需 Assets 端 CN 語料，Player 不硬做繁簡轉換。
 - **探針／驗證**：新 `tests/ui26_probe_main.js` 13 項全 PASS（1920×1040；Electron 啟動 `webContents.setAudioMuted(true)`）；`tests/ui20_probe_main.js`（已加 `setAudioMuted(true)`）1920×1040 **112 條 PASS、0 FAIL、像素層 83/83**、console 零錯誤；`tests/gcl_row_probes_test.mjs` 重錨後 99/99 ±3；`check_i18n.py`／`check_asset_core_parity.py` PASS；`post_weights_test`／`post_gaps_probe` 補注入預設 `POST_USER` 後 28／274 斷言 PASS；Electron 收尾 `pgrep` 歸零。
 - **如實記錄**：① 試播舞台只改呈現層，Talk clip 對應／逐句語音排程沿用原 `preview` 狀態機（未改資料面）。② 音效聽覺仍受 Xvfb 無音訊限制（狀態驗證）；本輪所有 Electron 啟動皆靜音。③ zh-CN 介紹語料缺（見上）。④ 對 `tests/ui20_probe_main.js` 的期望更新僅 `ui25c-export` 的 `expVoice`（Idle 改為不預勾＋禁用，係 S06-F3 的刻意行為變更）。
+
+## UI 2.7（2026-12-22）：六項使用者回報修正（詳見 `docs/parity-20261221.md` §5）
+
+- **專注模式按鈕**：`toggleFocusMode` 關閉時移除 `.off`（原本 `.ctl-btn.off{opacity:.42}` 殘留 → 開關後永久半透明）；`btnCtlPost` 同型。
+- **設定視窗黑底**：`#settingsPanel.open` 移出 `baPopupBgDim`（那是全螢幕遮罩容器的動畫；置中盒子＋`#settingsBackdrop` 不該吃）；遮罩淡入改掛 `#settingsBackdrop.open`。
+- **首次統計詢問**：`showConfirm`（`#appConfirm` 模態「第二個視窗」）→ 頁面內非模態 `#statsPrompt`（右上深藍通知卡；「不要／參加」；五語 `set.statsJoin`／`set.statsSkip`）。
+- **濾鏡**：移除 `#postPanel` 彈窗與 `POST_USER` 倍率（`ba_post_user`）；`#btnCtlPost` 直接切換 `baPostOn`（持久化 `ba_post`），全部套遊戲原值。
+- **HUD 分散化（UI 2.7）**：移除 `#hudNav` 整條白霧底列 → 右上 `#hudCapsule`（音樂／全螢幕／設定）、右上第二列 `#hudTopBtns`（資訊／跳過／專注）、左側 `#hudLeft`（學生／人氣排行／濾鏡）、右下 `#hudBottom`（匯出影片深藍斜切大鈕＝遊戲「任務」鈕文法）。
+- **開場畫面＝遊戲標題畫面**：左上 `title_logo_{tw,jp,kr}.png`（game `Title_Logo` 抽出）＋右上 `Ver／Region`（vite `__APP_VERSION__`）＋左下「公告／MENU」＋下中半透明白帶藍字 `TAP TO START`（量測：寬 42.7vw、高 4.23vh、bottom 11.54vh、文字 `#5c83bb` 37.44px）（分級標／版權列依使用者 2026-12-23 指示移除）；載入中為原本的藍色旋轉圈＋「檢查更新中……」。
+- **探針**：`focus_mode_css_test` 20、`ui_polish_static_test` 66、`focus_mode_probe_main` 17/17、`ui_polish_probe_main` 17/17、`ui26_probe_main` 13/13、`ui20_probe_main`（1920×1040）exit 0／像素 83/83、`prod_package_smoke` 62/62。
