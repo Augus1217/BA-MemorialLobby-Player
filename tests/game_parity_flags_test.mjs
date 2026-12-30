@@ -54,8 +54,8 @@ const contains = (needle, msg) => ok(appSrc.includes(needle), msg);
       const v = s[key];
       return v === undefined || v === null || v === '' ? dflt : v === '1';
     };
-    return new Function('location', 'settingsPref', `${fnSrc}\nreturn particlesFxEnabled();`)(
-      { search: search || '', hash: hash || '' }, settingsPref);
+    return new Function('location', 'settingsPref', '_fxUrlIgnored', `${fnSrc}\nreturn particlesFxEnabled();`)(
+      { search: search || '', hash: hash || '' }, settingsPref, false); // 2026-12-29：注入模組級 _fxUrlIgnored=false（同 app.js:16454 初值）
   };
 
   ok(makeEnabled('', '') === true, '不帶 query／無 localStorage → true（預設開）');
@@ -117,8 +117,10 @@ const contains = (needle, msg) => ok(appSrc.includes(needle), msg);
     'UNKNOWN: ba_cursor 仍預設 true');
   contains("if (setClickFxCk) setClickFxCk.checked = settingsPref('ba_clickfx', true);",
     'UNKNOWN: ba_clickfx 仍預設 true');
-  contains("if (setClickFxStyle) setClickFxStyle.value = settingsStr('ba_clickfx_style', 'legacy');",
-    "UNKNOWN: ba_clickfx_style 仍預設 'legacy'");
+  // 2026-12-24 使用者指定整包換 Touch-Effect：ba_clickfx_style 預設改 'authentic'（上游引擎），
+  // 舊版仿製仍可手動選 legacy。原 UNKNOWN 'legacy' 斷言隨決議更新。
+  contains("if (setClickFxStyle) setClickFxStyle.value = resolveClickFxStyle();",
+    "GAME_HAS_IT（使用者裁示）: ba_clickfx_style 選單與預設統一走 resolveClickFxStyle()（Touch-Effect）");
   contains("if (setJpOnlyCk) setJpOnlyCk.checked = settingsPref('ba_jpOnly', true);",
     'UNKNOWN: ba_jpOnly 仍預設 true');
 

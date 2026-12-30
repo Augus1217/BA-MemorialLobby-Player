@@ -1349,17 +1349,34 @@ export function normalizeTexST(st) {
 const MAT_FLOAT_DEFAULTS = {
   _Multiply: 1, _RGBRGBA: 0, _Main_Texture_No: 0, _Custom_Data_Offset_Use: 0,
 };
+// Linear 色彩空間（globalgamemanagers m_ActiveColorSpace=1；libunity Mathf.GammaToLinearSpace
+// 0xf4458 — notes_fs_cull_color §2.1、notes_fix2_particles §2）：粒子 vertex color（startColor）
+// 由 PSR m_ApplyActiveColorSpace=True 在 Gradient 烘焙 0x685ef0 做 inline g2l，只轉 rgb、alpha 不轉。
+// ≤0.04045 → v/12.92；<1 → ((v+0.055)/1.055)^2.4；≥1 → v^2.2。與 renderer/app.js 同名函式逐位相同。
+export function unityGammaToLinear(v) {
+  if (v <= 0.04045) return v / 12.92;
+  if (v < 1) return Math.pow((v + 0.055) / 1.055, 2.4);
+  return Math.pow(v, 2.2);
+}
+// 2026-12-30 libunity 逐指令閉合（notes_fs_deep2_color_shader_review.md＋notes_fs_deep2_bit30_final.md）：
+// 材質 m_Colors 的 g2l 由 PropertySheet per-value flags bit30(0x40000000) 控制——0x30989c
+// SetColorProperty 僅在 bit30 有設時轉 RGB（alpha 不轉）；0x313eb8 CBUpload 亦只依既有 bit30
+// 決定是否 g2l。而 bit30 的寫入者（0x3098f0 orr #0x40000000）只由 w3 bit0=1 觸發；Color 型別
+// 遷移分支 0x31d978（跳表 0x1039e58[1]=0x00）是 `and w22,w8,#0x20; lsr w2,w22,#5 → 0x30a6a4`，
+// 也就是取 m_Flags bit5。DSFX shader 的 _Color m_Flags=16（bit5=0），93 個 0x30989c 呼叫者
+// 全部分類後沒有任何路徑為它設 bit30；因此材質色的序列化值直接進 shader，不能再做一次 g2l。
 // 2026-11-20：改為 export，讓 tests/dsfx_binding_smoke_test.mjs 能直接驗證 22 家族的
 // uniform 表建構（原本未加 guard 的 `of family.matFloats` 就在這裡拋錯）。
 export function materialFromSystem(def, family) {
   const c = Array.isArray(def.matColor) && def.matColor.length >= 3 ? def.matColor : [1, 1, 1];
+  const ca = family.colorAlpha ? (Number(def.matColorA) || 1) : 1;
   const m = {
     ...ADDITIVE_PRESET,
     name: def.matShader || 'DSFX',
-    _Color: [c[0], c[1], c[2], family.colorAlpha ? (Number(def.matColorA) || 1) : 1],
+    _Color: [c[0], c[1], c[2], ca],
     // `_Color0` 是幾族的實際顏色槽（2_Roz／WAKAMOFire 的 fragment 讀它）；材質
-    // matParams.colors 沒給時沿用 matColor（WAKAMOFire 的橘紅就是走這條）。
-    _Color0: [c[0], c[1], c[2], family.colorAlpha ? (Number(def.matColorA) || 1) : 1],
+    // matParams.colors 沒給時沿用 matColor（WAKAMOFire 的橘紅就是走這條）。同為 m_Colors，不二次 g2l。
+    _Color0: [c[0], c[1], c[2], ca],
     _Texture_ST: normalizeTexST(def.matTexST),
   };
   // 2026-11-20 修：原本是 `for (const k of family.matFloats)`，但 2026-11-19 新增的 6 個
@@ -1378,8 +1395,9 @@ export function materialFromSystem(def, family) {
     for (const [k, v] of Object.entries(p.floats || {})) {
       if (typeof v === 'number') m[k] = v;
     }
+    // matParams.colors 也是材質 m_Colors，序列化值直通（bit30=0，不 g2l）；floats 不動。
     for (const [k, v] of Object.entries(p.colors || {})) {
-      if (Array.isArray(v) && v.length >= 4) m[k] = v;
+      if (Array.isArray(v) && v.length >= 4) m[k] = [v[0], v[1], v[2], v[3]];
     }
     // 多貼圖的 tiling/offset（fragment 自己乘）：每個 sampler 一個 _<slot>_ST。
     for (const slot of family.textures || []) {

@@ -94,7 +94,8 @@ const bokeDef = {
 };
 const bokeBind = dsfxBindingFor(bokeDef);
 ok(!!bokeBind, 'data-driven: Additive_0 材質自動綁定');
-ok(bokeBind.material._Color[0] === 2.996078 && bokeBind.material._Color[3] === 1, '_Color 來自 matColor');
+ok(bokeBind.material._Color[0] === 2.996078 && bokeBind.material._Color[3] === 1,
+  '_Color 來自 matColor（m_Flags bit5=0 ⇒ bit30=0 直通，不再 g2l；alpha 不轉）');
 assert.deepEqual(bokeBind.material._Texture_ST, [1, 1, 0, 0], 'ST (0,0) 歸一化為 identity');
 pass += 1;
 
@@ -273,7 +274,8 @@ const bRoz = dsfxBindingFor(rozDef);
 ok(!!bRoz && bRoz.family.key === 'alpha2Roz', 'AlphaBlend_2_Roz 綁定');
 assert.equal(bRoz.blendMode, 'normal-npm', '2_Roz 是 straight-over');
 assert.equal(bRoz.material._Float0, 1.35, '_Float0 從 matParams 取');
-assert.deepEqual(bRoz.material._Color0, [2.297, 2.297, 2.297, 1], '_Color0 取材質值（不是 matColor 別名）');
+assert.deepEqual(bRoz.material._Color0, [2.297, 2.297, 2.297, 1],
+  '_Color0 取材質值（直通，不是 matColor 別名）');
 pass += 4;
 
 const wakDef = {
@@ -289,7 +291,7 @@ ok(!!bWak && bWak.family.key === 'wakamoFire', 'WAKAMOFire 綁定（非 DSFX/ �
 ok(bWak.family.usesTime, 'WAKAMOFire 需要 _Time 捲動');
 assert.equal(bWak.textures._B, 'FX_TEX_Dirt_03');
 assert.deepEqual(bWak.material._Color0.slice(0, 3), [1, 0, 0.04265],
-  'matParams 沒有 _Color0 時沿用 matColor（火焰的橘紅）');
+  'matParams 沒有 _Color0 時沿用 matColor（火焰的橘紅；直通）');
 pass += 4;
 
 // ---- 2026-10-31 第八輪：AlphaBlend_Add_Mask_Channel_0（ch0092）----

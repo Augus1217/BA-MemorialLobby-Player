@@ -71,6 +71,15 @@ export function createSystem(def, opts = {}) {
   return sys;
 }
 
+// Linear 色彩空間（libunity Mathf.GammaToLinearSpace 0xf4458；notes_fs_cull_color §2.1）：
+// Unity Linear 專案把 startColor 的 rgb sRGB→Linear 後才送 shader（PSR m_ApplyActiveColorSpace=True）。
+// ≤0.04045 → v/12.92；<1 → ((v+0.055)/1.055)^2.4；≥1 → v^2.2。alpha 不轉。
+export function unityGammaToLinear(v) {
+  if (v <= 0.04045) return v / 12.92;
+  if (v < 1) return Math.pow((v + 0.055) / 1.055, 2.4);
+  return Math.pow(v, 2.2);
+}
+
 /** 依引擎契約抽一顆粒子的出生參數。 */
 export function spawnParticle(sys, opts = {}) {
   const d = sys.def;
@@ -251,7 +260,8 @@ export function spawnParticle(sys, opts = {}) {
     rot0,
     rotX0,
     rotY0,
-    rgb: sc.rgb,
+    // Linear 色彩空間：startColor rgb 進 shader 前 sRGB→Linear（alpha 不轉）— 與 app.js 同步。
+    rgb: [unityGammaToLinear(sc.rgb[0]), unityGammaToLinear(sc.rgb[1]), unityGammaToLinear(sc.rgb[2])],
     baseAlpha: sc.a,
     gradU,
     uvR,
@@ -417,7 +427,9 @@ export function particleView(sys, p) {
     sepY = rotationOverLifetime(d.rotationOLy, t, p.age, p.gradU);
   }
   const col = colorOverLifetime(d, t, p.gradU, sys.rng);
-  let rgb = col.rgb ? col.rgb : p.rgb;
+  // P6（libunity.so ColorModule::Update 0x968890，0x968a28-0x968a3c）：colorOverLifetime 與
+  // startColor（p.rgb）逐通道相乘（u8 4 通道乘法），不是取代。
+  let rgb = col.rgb ? [p.rgb[0] * col.rgb[0], p.rgb[1] * col.rgb[1], p.rgb[2] * col.rgb[2]] : p.rgb;
   let a = col.a;
   const cb = colorBySpeed(d, p.speedNow);
   if (cb.rgbMul) rgb = [rgb[0] * cb.rgbMul[0], rgb[1] * cb.rgbMul[1], rgb[2] * cb.rgbMul[2]];

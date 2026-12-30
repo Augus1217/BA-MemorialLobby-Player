@@ -109,6 +109,38 @@ function quadGeometry(tx, ty) {
   return g;
 }
 
+// 2026-12-29：工作頁 tilted 3D 系統（機制 B：夜 Floor Shadow 等）的「逐頂點 3D 透視投影」細分網格。
+// 有意**不進** `_quadGeomCache`（那是所有 billboard DSFX 共用的 4 頂點 1×1 方形，不能改）：
+// 每顆粒子自建一份獨立 MeshGeometry（W_ui/H_ui/theta 逐幀可變 → 由 app.js 寫 positions 並
+// 呼叫 geo.getBuffer('aPosition').update()），粒子銷毀時由 destroyParts 自行 geo.destroy()
+// （Pixi 的 Mesh.destroy() 不會銷毀幾何，見 quadGeometry 註解）。
+// 版面：side=(n+1) 頂點/邊 → side² 頂點、n²×2 三角形；索引繞序 (i00,i10,i11),(i00,i11,i01)
+// 與 quadGeometry 的 [0,1,2,0,2,3]（(u,v)=(0,0),(1,0),(1,1),(0,1)）完全一致。
+// UV：aUV = (u/tx, (1-v)/ty)（tx=ty=1 時＝(u,1-v)，與既有 quad 方向一致；P8 的 uCD[1] 補償無縫沿用）。
+export function createSubdividedQuadGeometry(n = 8, tx = 1, ty = 1) {
+  const N = Math.max(1, n | 0);
+  const side = N + 1;
+  const positions = new Float32Array(side * side * 2);   // 先填 0；由 app.js persp 分支寫入
+  const uvs = new Float32Array(side * side * 2);
+  const indices = new Uint32Array(N * N * 6);
+  for (let iv = 0; iv < side; iv++) {
+    for (let iu = 0; iu < side; iu++) {
+      const i = iv * side + iu;
+      uvs[i * 2] = (iu / N) / tx;
+      uvs[i * 2 + 1] = (1 - iv / N) / ty;
+    }
+  }
+  let k = 0;
+  for (let iv = 0; iv < N; iv++) {
+    for (let iu = 0; iu < N; iu++) {
+      const i00 = iv * side + iu, i10 = i00 + 1, i11 = i00 + side + 1, i01 = i00 + side;
+      indices[k++] = i00; indices[k++] = i10; indices[k++] = i11;
+      indices[k++] = i00; indices[k++] = i11; indices[k++] = i01;
+    }
+  }
+  return new MeshGeometry({ positions, uvs, indices });
+}
+
 const _vertCache = new Map();
 function vertexShader(family) {
   const k = family.key;

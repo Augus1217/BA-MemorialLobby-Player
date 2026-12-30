@@ -7,9 +7,8 @@ import { BatchableSpineSlot } from '@esotericsoftware/spine-pixi-v8/dist/Batchab
 import { initSpineNoise, spineNoiseRoute, tickSpineNoise } from './spine_noise.js';   // 工單18 T9
 import { Vector2, Skeleton, Physics } from '@esotericsoftware/spine-core';
 import { i as initClickFx } from '../assets/clickfx/clickFx.js';
-import { initClickFxAuthentic } from './clickfx-authentic.js';
-import { initClickFxAuthenticPixi } from './clickfx-authentic-pixi.js';
-import { createDsfxQuad, createDsfxMesh, dsfxBindingFor, DSFX_FAMILIES, updateDsfxTime, releaseDsfxMesh } from './dsfx.js';
+import { initClickFxTouchEffect } from './clickfx-touch-effect.js';
+import { createDsfxQuad, createDsfxMesh, createSubdividedQuadGeometry, dsfxBindingFor, DSFX_FAMILIES, updateDsfxTime, releaseDsfxMesh } from './dsfx.js';
 import { cdVecInto, distort1aVecs, doubleDistort1aVecs } from './custom-data.js';
 // 背景模糊：SpineBlurPanel 7 廳逐廳 alpha + FxComputeBlur kernel（spineblur_verdict.json PROVEN）。
 import { backdropBlurConfigFor, BLUR_CS_KERNEL, createBackdropBlur } from './backdrop-blur.js';
@@ -33,6 +32,9 @@ const errEl = document.getElementById('err');
 const fadeEl = document.getElementById('fade');
 const whiteFlashEl = document.getElementById('whiteflash');
 const btnSkip = document.getElementById('btnSkip');
+const btnHome = document.getElementById('btnHome');
+const btnWallpaper = document.getElementById('btnWallpaper');
+const navBar = document.getElementById('navBar');
 const btnStudents = document.getElementById('btnStudents');
 const sidePanel = document.getElementById('sidePanel');
 const sbSearch = document.getElementById('sbSearch');
@@ -41,6 +43,9 @@ const sbClose = document.getElementById('sbClose');
 const sbSort = document.getElementById('sbSort');
 let _sbSort = 'name';
 try { _sbSort = localStorage.getItem('ba_sbSort') === 'top' ? 'top' : 'name'; } catch {}
+// 2026-12-25（使用者要求）：「已選擇優先」＝核取方塊（可與名字／人氣排行並用，不是第三種排序鍵）。
+let _sbSelFirst = false;
+try { _sbSelFirst = localStorage.getItem('ba_sbSelFirst') === '1'; } catch {}
 // UI 2.5：排序按鈕＝遊戲「Lv 下拉」盒（漏斗＋目前排序名稱），點了開「顯示設定」彈窗；排序方向另一顆按鈕即時切換。
 let _sbDir = 'asc';
 try { _sbDir = localStorage.getItem('ba_sbDir') === 'desc' ? 'desc' : 'asc'; } catch {}
@@ -58,11 +63,9 @@ function groupBestRank(g) {
 }
 const btnCtlBgm = document.getElementById('btnCtlBgm');
 const btnCtlFull = document.getElementById('btnCtlFull');
-const btnCtlFocus = document.getElementById('btnCtlFocus');
 const btnCtlExport = document.getElementById('btnCtlExport');
 const btnCtlSettings = document.getElementById('btnCtlSettings');
 const btnCtlRank = document.getElementById('btnCtlRank');
-const btnCtlPost = document.getElementById('btnCtlPost');
 const ctlVoiceSegs = document.getElementById('ctlVoiceSegs');
 const exportPanel = document.getElementById('exportPanel');
 const expChar = document.getElementById('expChar');
@@ -707,12 +710,23 @@ const CTL_I18N = {
   bgm:       { 'zh-TW': '音樂',          'zh-CN': '音乐',      'ja': '音楽',                'en': 'Music',                'ko': '음악' },
   full:      { 'zh-TW': '全螢幕',        'zh-CN': '全屏',      'ja': 'フルスクリーン',      'en': 'Fullscreen',           'ko': '전체 화면' },
   fullExit:  { 'zh-TW': '結束全螢幕',    'zh-CN': '退出全屏',  'ja': 'フルスクリーン解除',  'en': 'Exit fullscreen',      'ko': '전체 화면 종료' },
-  focus:     { 'zh-TW': '專注模式',      'zh-CN': '专注模式',  'ja': 'フォーカスモード',    'en': 'Focus mode',           'ko': '집중 모드' },
   export:    { 'zh-TW': '匯出影片',      'zh-CN': '导出视频',  'ja': '動画を書き出す',      'en': 'Export video',         'ko': '영상 내보내기' },
   settings:  { 'zh-TW': '設定',          'zh-CN': '设置',      'ja': '設定',                'en': 'Settings',             'ko': '설정' },
+  // 首頁底部導覽列新增兩項＋值日生（UX-SPEC §2）
+  home:      { 'zh-TW': '首頁',          'zh-CN': '首页',      'ja': 'ホーム',              'en': 'Home',                 'ko': '홈' },
+  duty:      { 'zh-TW': '值日生',        'zh-CN': '值日生',    'ja': '当番',                'en': 'Duty students',        'ko': '당번' },
+  wallpaper: { 'zh-TW': '桌布',          'zh-CN': '壁纸',      'ja': '壁紙',                'en': 'Wallpaper',            'ko': '배경화면' },
   rank:      { 'zh-TW': '人氣排行',      'zh-CN': '人气排行',  'ja': '人気ランキング',      'en': 'Top lobbies',          'ko': '인기 순위' },
-  post:      { 'zh-TW': '濾鏡效果',        'zh-CN': '滤镜效果',       'ja': 'フィルター効果',      'en': 'Filter',               'ko': '필터 효과' },
+  // 2026-12-27：#navBar 的 aria-label（原寫死繁中「底部導覽」）→ 跟介面語言五語
+  navAria:   { 'zh-TW': '底部導覽',      'zh-CN': '底部导航',  'ja': 'ボトムナビゲーション', 'en': 'Bottom navigation',    'ko': '하단 내비게이션' },
   voiceLang: { 'zh-TW': '語音',          'zh-CN': '语音',      'ja': 'ボイス',              'en': 'Voice',                'ko': '보이스' },
+  // NIGHT-SPEC §2：首頁右上第二列日夜兩段式開關（純文字標籤，無自繪太陽／月亮圖示）；下方 3 項＝2026-12-29 #wpTimeToggle 的 aria／title 五語
+  wpDay:     { 'zh-TW': '白天',          'zh-CN': '白天',      'ja': '昼',                  'en': 'Day',                  'ko': '낮' },
+  wpNight:   { 'zh-TW': '夜晚',          'zh-CN': '夜晚',      'ja': '夜',                  'en': 'Night',                'ko': '밤' },
+  wpAuto:    { 'zh-TW': '自動',          'zh-CN': '自动',      'ja': '自動',                'en': 'Auto',                 'ko': '자동' },
+  wpTogAria: { 'zh-TW': '日夜切換',      'zh-CN': '日夜切换',  'ja': '昼夜切替',            'en': 'Day/night switch',     'ko': '낮/밤 전환' },
+  wpAutoTip: { 'zh-TW': '依本機時鐘 07:00–19:00 白天、其餘夜間（套用到工作頁屬推論）', 'zh-CN': '依本机时钟 07:00–19:00 白天、其余夜间（套用到工作页属推论）', 'ja': '本機時計で 07:00–19:00 は昼、それ以外は夜（ワークページへの適用は推論）', 'en': 'Local clock 07:00–19:00 = day, otherwise night (applying this to the work page is inferred)', 'ko': '로컬 시계 07:00–19:00은 낮, 그 외는 밤 (워크 페이지 적용은 추론)' },
+  wpTimeTip: { 'zh-TW': '%cur%｜%auto%＝本機時鐘 07:00–19:00 %day%（套用到工作頁屬推論）', 'zh-CN': '%cur%｜%auto%＝本机时钟 07:00–19:00 %day%（套用到工作页属推论）', 'ja': '%cur%｜%auto%＝本機時計 07:00–19:00 %day%（ワークページへの適用は推論）', 'en': '%cur%｜%auto%＝07:00–19:00 local time %day% (applying this to the work page is inferred)', 'ko': '%cur%｜%auto%＝로컬 시계 07:00–19:00 %day% (워크 페이지 적용은 추론)' },
   voiceJp:   { 'zh-TW': '日語',          'zh-CN': '日语',      'ja': '日本語',              'en': 'JP',                   'ko': '일본어' },
   voiceKr:   { 'zh-TW': '韓語',          'zh-CN': '韩语',      'ja': '韓国語',              'en': 'KR',                   'ko': '한국어' },
 };
@@ -733,12 +747,27 @@ function applyCtlI18n() {
   setLabel('export', btnCtlExport);
   setLabel('settings', btnCtlSettings);
   setLabel('rank', btnCtlRank);
-  setLabel('focus', btnCtlFocus);
-  setLabel('post', btnCtlPost);
+  setLabel('home', btnHome);
+  setLabel('duty', btnStudents);
+  setLabel('wallpaper', btnWallpaper);
+  const wt = document.getElementById('wpTimeToggle');
+  if (wt) {
+    const d = wt.querySelector('[data-v="day"]'), n = wt.querySelector('[data-v="night"]'), a = wt.querySelector('[data-v="auto"]');
+    if (d) d.textContent = ctlText('wpDay');
+    if (n) n.textContent = ctlText('wpNight');
+    if (a) { a.textContent = ctlText('wpAuto'); a.title = ctlText('wpAutoTip'); }
+    // 說明文字明寫「套用到工作頁屬推論」（Landing-SPEC §6）：自動＝本機時鐘 07:00–19:00 白天
+    // （近似伺服器時間；遊戲常數 LobbyDayTimeFrom=7／LobbyNightTimeFrom=19）；三種模式都帶推論說明，title／aria 五語走 CTL_I18N。
+    const cur = wpTimeModeRaw() === 'auto' ? `${ctlText('wpAuto')}（07:00–19:00 ${ctlText('wpDay')}）` : ctlText(wpVariant === 'night' ? 'wpNight' : 'wpDay');
+    wt.setAttribute('aria-label', ctlText('wpTogAria')); wt.title = ctlText('wpTimeTip').replace('%cur%', cur).replace('%auto%', ctlText('wpAuto')).replace('%day%', ctlText('wpDay'));
+  }
   // UI 2.6（S05-F1）：全螢幕鈕也要跟介面語言（原本 applyCtlI18n 漏了它，切 EN 仍是「全螢幕」）
   setLabel(!!document.fullscreenElement ? 'fullExit' : 'full', btnCtlFull);
   const vl = document.getElementById('ctlVoiceLbl');
   if (vl) vl.textContent = ctlText('voiceLang');
+  // 2026-12-27：#navBar 的 aria-label 原寫死繁中「底部導覽」→ 跟介面語言（CTL_I18N.navAria 五語）
+  const nb = document.getElementById('navBar');
+  if (nb) nb.setAttribute('aria-label', ctlText('navAria'));
   for (const b of (ctlVoiceSegs?.querySelectorAll('button') ?? [])) {
     b.textContent = ctlText(b.dataset.ck || (b.dataset.v === 'kr' ? 'voiceKr' : 'voiceJp'));
   }
@@ -784,9 +813,6 @@ function applyI18n(root = document) {
 
 let toastTimer = null;
 function showToast(msg) {
-  // 專注模式（只當遊戲大廳畫面看，2026-12-22）：播放器提示 toast 一律不出——不顯示、退出後也不補放。
-  // 錯誤走 showErr（#appConfirm 通知框），不受影響。
-  if (document.body.classList.contains('focusMode')) return;
   toastEl.textContent = msg;
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
@@ -1251,6 +1277,35 @@ function aspectScaleFor(lobbyKey, vw, vh) {
   return wide + (narrow - wide) * t;
 }
 
+// ── 2026-12-26（使用者要求）：「彩奈的大廳」＝遊戲「任務」畫面的 Arona workpage spine ──
+// 來源 bundle：assets-_mx-spinebackground-arona_workpage_daytime_02（2026-03-24，skel/atlas/2 png，
+// 由 scripts/install_arona_lobby.py 安裝為 assets/spine/Arona_home）。骨架本身＝教室背景＋彩奈＋普拉娜
+// （不含任務畫面的按鈕 UI）。
+// 2026-12-26（使用者追問「把她在這場合的互動、語音、BGM 從遊戲資料堆挖出來」）：
+//   · 狀態機／互動＝prefab UIWorkAronaScene_02_Day 的 SpineSceneActor（7 個 actor）＋ il2cpp 反組譯
+//   · 對話／語音＝ExcelDB CharacterDialogDB（DialogCategory 12/18/19/20/51/54/78）＋ VoiceDB
+//   · BGM＝BGMUI xxhash32("UIWork") → BGMId 22 → Audio/BGM/Theme_22
+//   全數由 scripts/install_arona_workpage.py 抽成 assets/data/arona_workpage.json。
+// 骨架的 All_Layer 在 y=-500（不是大廳相機線 962；內容仍以 y≈962 為螢幕中線）→ 取景用 cameraY 962。
+const WORKPAGE_LOBBIES = {
+  Arona_home: {
+    bgAnim: 'Idle_background_00',   // track 0（SkeletonAnimation.animationName，loop）
+    bgm: 'Theme_22.ogg',            // BGMUI(UIWork) → BGMId 22 → Audio/BGM/Theme_22
+    cameraY: 962,
+  },
+};
+function workpageFor(lobbyKey) {
+  return (lobbyKey && WORKPAGE_LOBBIES[lobbyKey]) || null;
+}
+// 2026-12-26（使用者要求）：啟動預設大廳＝彩奈的大廳（除非 URL hash 明確指定 lobby=）。
+const DEFAULT_START_LOBBY = 'Arona_home';
+let WP_DATA = null;   // assets/data/arona_workpage.json（狀態機／對話／語音表）
+let WP_NAV_LINES = null;  // assets/data/arona_nav_lines.json（app-written 導覽台詞，只給 wpNavSay）
+// Landing-SPEC §3：工作頁說話口型（SpineLipsyncDBSchema → install_arona_lipsync.py）。
+// voices[clip 名] = { voiceId, characterId, items:[{begin,end,shape}] }（begin/end＝百分之一秒）；
+// mouthAttachments 記兩個站姿立繪骨架的嘴形 attachment 實名（彩奈 Mouse_01..13、普拉娜 Mouth_01..12）。
+let WP_LIPSYNC = null;
+
 let sceneXTarget = 0;        // 場景內容水平置中目標（stabilize 依動畫表演空間校正）
 let sceneBiasY = 0;
 let cameraTargetY = 0;       // 相機線骨架（Camera_Pos/Root/All_Layer）的 setup-pose 世界 Y
@@ -1275,7 +1330,7 @@ let idleTimer = null;
 // HUD idle 的正確語義：任何輸入都是活躍（立刻清除 idle＋刷新時間＋重起計時），
 // 只有真正安靜 2.6 秒才進 idle。舊寫法在事件裡拿過期時間戳判斷，導致第一次
 // 移動反而關掉 HUD 點擊（且 pointermove 從不刷新，觸控拖曳後 HUD 會卡死）。
-const HUD_IDLE_MS = 75000; let hudManualHidden = false, hudRestoreLast = 0;   // UI 2.5e（P15）：遊戲實測 >70s → 取下界 75s；手動隱藏旗標
+const HUD_IDLE_MS = 75000; let hudManualHidden = false;   // UI 2.5e（P15）：遊戲實測 >70s → 取下界 75s；手動隱藏旗標
 function markUserActive() {
   userActiveAt = performance.now(); hud.classList.remove('idle'); clearTimeout(idleTimer);
   if (hudManualHidden) return;   // 手動隱藏態：點畫面只觸發角色對話、不還原（GAME_UI_SPEC §10.5）
@@ -1423,7 +1478,9 @@ function fitScene() {
       spine.skeleton.findBone('Camera_Pos') ||
       spine.skeleton.findBone('Camera_Root') ||
       spine.skeleton.findBone('All_Layer');
-    cameraTargetY = camPos ? boneWorldY(camPos) : 962;   // 962 = 遊戲標準相機線
+    // 彩奈的大廳（workpage）：骨架的 All_Layer 在 y=-500（不是大廳相機線），內容仍以 y≈962 為螢幕中線
+    const wp = workpageFor(currentLobby);
+    cameraTargetY = wp ? wp.cameraY : (camPos ? boneWorldY(camPos) : 962);   // 962 = 遊戲標準相機線
     // 遊戲相機為透視（CameraFovScaler 保持水平 fov 恆定，SPEC §2.1），可見高 =
     // 2·D·tan(vfov/2)；以 spine 單位計除數 = 200·tan(5°)·4/3·D = 23.33·D。
     // 2800 目測值反解 D=119.99 ≈ 120（整數 authored 值）；舊 2900 反解 D=124.3
@@ -2139,13 +2196,21 @@ const TA_BALLOON_KEYS = [
   { time: 1, value: 1, inSlope: 0, outSlope: 0 },
 ];
 const TA_BALLOON = Object.freeze({ from: 0.01, to: 1, duration: 0.4, delay: 0 });
+// workpage（UIWork prefab 實測）：42 個 Label TextTween 為獨立線性 0.5s(Talk/UITalk) / 1.0s(Think)。
+const TA_WP_LABEL_DUR = (dtype) => (dtype === 'Think' ? 1.0 : 0.5);
 let taRaf = 0;
 let taFactor = 0;   // 對應 native mFactor（0..1 累加器）；淡入寫到 1 收尾、淡出寫到 0 收尾。
+let taLabelFactor = 0;
 let taMode = null;  // 'in' | 'out' | null
 function taStop() { if (taRaf) { cancelAnimationFrame(taRaf); taRaf = 0; } }
 function taWrite() {
   chatDialog.style.opacity =
     String(taAlphaAt(TA_BALLOON_KEYS, TA_BALLOON.from, TA_BALLOON.to, taFactor));
+  if (chatDialog.dataset.wp === '1') {
+    chatText.style.opacity = String(0.01 + 0.99 * Math.max(0, Math.min(1, taLabelFactor)));
+  } else if (chatText.style.opacity) {
+    chatText.style.opacity = '';
+  }
 }
 // 正向＝CoDialog 的 PlayForward()+ResetToBeginning()（0x20c9580/0x20c9598）：
 //   Play(false→true) 把 mAmountPerDelta 設 +1/duration（0x20c84b4 的 fcsel 正號），
@@ -2157,12 +2222,16 @@ function taRunForward() {
   taMode = 'in';
   chatDialog.classList.add('ta-live');
   const start = performance.now();
+  const isWp = chatDialog.dataset.wp === '1';
+  const lDur = isWp ? TA_WP_LABEL_DUR(chatDialog.dataset.dtype) * 1000 : 0;
   const step = (now) => {
     if (!chatDialog.classList.contains('show')) { taStop(); taMode = null; return; }
     const t = taTimeAt(now, start, (TA_BALLOON.delay || 0) * 1000, TA_BALLOON.duration * 1000);
+    const tl = isWp ? taTimeAt(now, start, 0, lDur) : 1;
     taFactor = t;
+    taLabelFactor = tl;
     taWrite();
-    if (t < 1) taRaf = requestAnimationFrame(step);
+    if (t < 1 || tl < 1) taRaf = requestAnimationFrame(step);
     else { taRaf = 0; taMode = null; }
   };
   taRaf = requestAnimationFrame(step);
@@ -2182,27 +2251,32 @@ function taRunReverse() {
   taMode = 'out';
   chatDialog.classList.add('ta-live');
   const f0 = Math.max(0, Math.min(1, taFactor));
+  const l0 = Math.max(0, Math.min(1, taLabelFactor));
+  const isWp = chatDialog.dataset.wp === '1';
+  const lDur = isWp ? TA_WP_LABEL_DUR(chatDialog.dataset.dtype) * 1000 : 0;
   const start = performance.now();
   const step = (now) => {
     if (!chatDialog.classList.contains('show')) { taStop(); taMode = null; return; }
     const u = Math.max(0, (now - start - (TA_BALLOON.delay || 0) * 1000) /
       (TA_BALLOON.duration * 1000));
     taFactor = Math.max(0, f0 - u);
+    taLabelFactor = isWp && lDur > 0 ? Math.max(0, l0 - Math.max(0, (now - start) / lDur)) : 0;
     taWrite();
-    if (taFactor > 0) taRaf = requestAnimationFrame(step);
+    if (taFactor > 0 || (isWp && taLabelFactor > 0)) taRaf = requestAnimationFrame(step);
     else { taRaf = 0; taMode = null; taSettleHide(); }
   };
   taRaf = requestAnimationFrame(step);
 }
 function taSettleHide() {
   chatDialog.style.opacity = '';
+  chatText.style.opacity = '';
   chatDialog.classList.remove('ta-live');
   chatDialog.classList.remove('show');
 }
 function taReset() {
   taStop();
   taMode = null;
-  if (TA_LIVE) { chatDialog.style.opacity = ''; chatDialog.classList.remove('ta-live'); }
+  if (TA_LIVE) { chatDialog.style.opacity = ''; chatText.style.opacity = ''; chatDialog.classList.remove('ta-live'); }
 }
 function showChat(name, text) {
   chatName.textContent = name || '';
@@ -2266,6 +2340,8 @@ function hideChat() {
 // Mixing them (old code) drifts the balloon off the head as charScale changes.
 function positionChat() {
   if (!chatDialog.classList.contains('show')) return;
+  if (workpageFor(currentLobby)) return positionWorkpageChat();   // 2026-12-26：彩奈的大廳（workpage 泡泡定位）
+  if (chatDialog.dataset.wp === '1') { delete chatDialog.dataset.wp; wpClearBoxStyle(); }
   applyBalloonPadding();   // per-hall NGUI anchor padding before measuring the box
   const bs = window.innerWidth / 3000;   // NGUI canvas scale (balloon SIZE only)
   const ws = charScale * (cam?.scale || 1);   // 世界投影（角色同款）：定位用
@@ -2325,7 +2401,7 @@ function positionChat() {
 }
 function speakerName() {
   const rec = studentForLobby(currentLobby);
-  return (rec && rec[langField(langMode)]) || (rec && (rec.name_tw || rec.name_en || rec.name_jp)) || prettyName(currentLobby);
+  return (rec && rec[langField(langMode)]) || (rec && (rec.name_tw || rec.name_en || rec.name_jp)) || lobbyDisplayLabel(currentLobby);
 }
 // 目前角色的邏輯 ID（如 "Airi"），來自 lobby_voice_schedule.json。
 function speakerCharacterId() {
@@ -2865,6 +2941,9 @@ function setWallpaperPaused(p) {
 // （Airi0_home）。用 lobbyGroupInfo 的核心名 + 大小寫不敏感去比對。
 function bgmForLobby(name) {
   if (!name || !BGM_MAP) return null;
+  // 2026-12-26：彩奈的大廳（workpage）＝遊戲任務畫面 BGM：BGMUI(UIWork) → BGMId 22 → Theme_22
+  const wp = workpageFor(name);
+  if (wp) return (WP_DATA && WP_DATA.lobby === name && WP_DATA.bgm && WP_DATA.bgm.file) || wp.bgm || null;
   if (BGM_MAP[name]) return BGM_MAP[name];
   const core = lobbyGroupInfo(name).core;
   if (!core) return null;
@@ -3107,6 +3186,8 @@ function resolveIdleClipFor(obj) {
 // the intro lock instantly, so they are never used as the idle loop.
 function resolveIdleClip() {
   if (!spine) return 'Idle_01';
+  const wp = workpageFor(currentLobby);
+  if (wp && has(wp.bgAnim)) return wp.bgAnim;   // 2026-12-26：彩奈的大廳（workpage）→ track 0 背景
   const names = animNames();
   for (const n of ['S2_01', 'Idle_01']) if (names.includes(n)) return n;
   const byPattern = names.find(n => /^idle/i.test(n) || /^s\d/i.test(n));
@@ -3138,6 +3219,8 @@ function clearTimers() {
 
 function restTracks() {
   if (!spine) return;
+  // 2026-12-26：彩奈的大廳（workpage）track 1..6 由 wpSetState 狀態機擁有，不可被大廳互動清掉
+  if (workpageFor(currentLobby)) return;
   // Track 5：CH0346 Touch 系動畫運行於 Track 5；Track 2：Pinch/HandFollow Sync
   // （Pinch_01_A）+ 舊 lobby Pat/Look 的 _A。只處理互動軌，idle(track0) 不碰。
   spine.state.setEmptyAnimation(1, 0.45);
@@ -3716,10 +3799,1325 @@ function scheduleAutonomy() {
 // [this+0x58] for the given clip name, then plays it via the standard flow.
 let idleClip = null;   // effective idle loop name
 
-function loadIdleClip(entry) {
+function loadIdleClip(entry, lobbyKey = currentLobby) {
+  const wp = workpageFor(lobbyKey);
+  if (wp) { idleClip = wp.bgAnim; return; }   // 2026-12-26：彩奈的大廳（workpage）→ track 0＝背景常駐
   const isMemorial = !!(entry?.isMemorial);
   idleClip = isMemorial ? 'S2_01' : 'Idle_01';
   if (isMemorial && !has(idleClip)) idleClip = 'Idle_01'; // fallback
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// 2026-12-26 彩奈的大廳（workpage）互動／語音／BGM —— 資料：assets/data/arona_workpage.json
+// 遊戲真值（il2cpp 反組譯 SpineScenePlayer / SpineSceneActor / ChatDialog）：
+//   · OnEnable：全部 actor 關閉 → 隨機挑一個 isIdle 的 actor（Sleep/Watch/Sit/AronaSleepSit/
+//     AronaSleepPeek/Watering，等機率）SetAnimation
+//   · SetAnimation(actor)：清舊 actor 軌（SetEmptyAnimation(track,0)）→ 套 idleTracks
+//     （mix＝track.MixDuration 0 → SkeletonData.defaultMix 0.2）→ PlayDialog(Enter=1)
+//   · PlayDialog(cond)：chatDialog.Init(category, characterId, costumeId, cond) → StartDialog(true)；
+//     cond==Enter 時起 CoPlayIdleDialog：每 random(min,max) 秒 StartDialog(false) → 隨機一組 Idle
+//     （GroupId 一組、群內照 DisplayOrder 逐句；每句一個泡泡框：Talk/Think/UITalk＋語音＋時長）
+//   · 點擊（BoxCollider）→ SpineScenePlayer.Interact(actor)：套 interactionTracks（每軌一次）→
+//     actor.Interact(duration)：PlayDialog(Exit=2) → 等 duration → SetAnimation(stateAfterInteraction)
+//     duration = max(TrackEntry.delay(0) + clip.duration)——MixDuration 不計（il2cpp Actor.Interact 複核）
+//   · Stand 的 idleTracks 是 Dummy → idle 計時 min=max=0 → 連續播類別 12（UIWork）的 Idle 群組
+// 泡泡框：位置＝prefab ChatDialog 子框 localPosition（actor 本地座標 ×100 = UI px）＋ sprite 左上角
+// 偏移；表上 ApplyPosition=true 的句子用表上 PosX/PosY 蓋掉框原點。泡泡左上角座標相對 spine 骨架原點。
+// ═══════════════════════════════════════════════════════════════════════════════
+let wpState = null;        // 目前 SpineSceneActor state（arona_workpage.json 的 states[] 元素）
+let wpTok = 0;             // 對話／狀態 session token（換廳、換狀態、重置時 ++）
+let wpDialogSeq = 0;       // 對話 session（新對話打斷舊對話：ChatDialog.Clear→StartDialog 語意）
+let wpDialogBusy = false;  // 對話播放中（對應 ChatDialog.IsPlaying）
+let wpBusy = false;        // 點擊互動（CoInteract duration）進行中
+let wpIdleTimer = null;    // CoPlayIdleDialog 計時器
+let wpBubbleTL = null;     // 泡泡框左上角 [x,y]：UI px，相對 spine 骨架原點
+// 2026-12-27（NIGHT-SPEC §2/§3 → Landing-SPEC §6）：日夜開關三段〔白天｜夜晚｜自動〕。
+// 「自動」＝依本機時鐘 07:00–19:00 白天、其餘夜間（近似伺服器時間；遊戲量到的常數
+// LobbyDayTimeFrom=7／LobbyNightTimeFrom=19，UILobbyService.IsDay()＝7≤hour<19，
+// 主線親手解 FlatBuffer 與反組譯確認）。**把大廳規則套用到工作頁屬推論**（工作頁
+// 的日夜橋接 set_TargetSpineId 無呼叫端，靜態分析定不了）——選項 title／程式註解
+// 都明寫。預設值維持手動 'day'，不改變既有行為。
+const WP_TIME_KEY = 'ba_wpTime';
+const WP_DAY_HOUR_FROM = 7;    // 遊戲量到的 LobbyDayTimeFrom（ConstContentsExcel）
+const WP_NIGHT_HOUR_FROM = 19; // 遊戲量到的 LobbyNightTimeFrom（7 ≤ hour < 19 白天）
+function wpTimeMode() { return wpTimeModeRaw() === 'auto' ? 'auto' : 'manual'; }
+function wpTimeModeRaw() {
+  try { return localStorage.getItem(WP_TIME_KEY) || 'day'; } catch { return 'day'; }
+}
+function wpAutoVariant(now = new Date()) {
+  const h = now.getHours();   // 本機時鐘近似伺服器時間（推論，見上）
+  return (h >= WP_DAY_HOUR_FROM && h < WP_NIGHT_HOUR_FROM) ? 'day' : 'night';
+}
+function wpVariantFromHash() {
+  const m = /(?:^|[?&#])wpTime=(day|night|auto)\b/.exec(location.hash + location.search);
+  if (!m) return null;
+  return m[1] === 'auto' ? wpAutoVariant() : m[1];
+}
+function wpVariantStored() {
+  const v = wpTimeModeRaw();
+  if (v === 'auto') return wpAutoVariant();
+  return v === 'night' ? 'night' : 'day';
+}
+let wpVariant = wpVariantFromHash() || wpVariantStored();   // 'day' (彩奈 9009000) | 'night' (普拉娜 9009005)
+function syncWpTimeToggle() {
+  const el = document.getElementById('wpTimeToggle');
+  if (!el) return;
+  const mode = wpTimeModeRaw();   // 'day' | 'night' | 'auto'（持久化的是**模式**，不是解析後的變體）
+  for (const b of el.querySelectorAll('button')) {
+    b.classList.toggle('on', b.dataset.v === mode || (mode === 'auto' && b.dataset.v === 'auto'));
+    b.setAttribute('aria-pressed', (b.dataset.v === mode) ? 'true' : 'false');
+  }
+  el.dataset.variant = wpVariant;
+  el.dataset.mode = mode;
+}
+// 骨架選取：同一座 Arona_home 的兩個變體共用 lobby_index 以外的骨架檔（Arona_home_night
+// 只是骨架資源鍵，不是一座廳，絕不進值日生／排行／桌布清單／匯出選擇器）。
+function wpSpineEntry(lobbyName = currentLobby) {
+  if (!workpageFor(lobbyName) || !LOBBY_INDEX) return null;
+  if (wpVariant === 'night') return LOBBY_INDEX.Arona_home_night || LOBBY_INDEX.Arona_home;
+  return LOBBY_INDEX.Arona_home;
+}
+function wpSpineKey() { return wpVariant === 'night' ? 'Arona_home_night' : 'Arona_home'; }
+let wpActiveBox = null;    // 目前套用的 prefab DialogBox 欄位
+let wpLog = [];            // 探針用事件記錄（上限 300）
+// Stand 站立立繪（SpineChatDialogContainer → CharacterSpine_arona_npc / _NP0035_npc）
+let wpStandee = null;      // Spine 實例（掛於 spine 之下，隨 spine 繼承 vw/2, vh/2+sceneBiasY, cs）
+let wpStandeeCfg = null;   // WP_DATA.standee[variant]
+let wpStandeeUrls = null;  // { skelUrl, atlasUrl, cacheKey }供 teardown 卸載
+let wpBlinkTimer = null;   // CoPlayRandomBlink（Eye_Close_01）排程
+let wpBlinkCount = 0;      // 探針用：眨眼觸發次數
+let wpStandPress = null;   // Stand 期間 pointerdown/up 互動 session
+let wpStandIk = null;      // Stand 期間 SpineDragIK 骨骼驅動
+let wpStandLastIkT = 0;
+let wpSwitchTok = 0;       // NIGHT-SPEC §2：日夜切換重建代次（換廳／連點時讓舊重建作廢）
+let wpSwitchTokAtPlayStart = 0;  // playStart 呼叫當下的代次快照（startWorkpageScene 比對用）
+try { window.__wpDebug = () => ({ wpVariant, wpSwitchTok, wpSwitchTokAtPlayStart, wpStates: wpStates().map(s => s.name) }); } catch {}
+let wpStandBusy = null;    // 'look' | 'pat' | null
+let wpStandEndTimer = null;
+let wpNavSayPanel = null;    // wpNavSay 排程 350ms 後要開的目標面板（若先被換狀態／換廳則取消）
+let wpNavTimer = null;       // wpNavSay 的 350ms 開面板計時器（收合／切換時一併清除）
+let wpNavHoldTimer = null;   // wpNavSay 的 2200ms 導覽泡泡收尾計時器（解除 wpDialogBusy）
+// 工作頁特效（SPEC §3.2；資料：arona_workpage.json 的 fx.day / fx.night）：
+// 單一粒子引擎接線——不另寫第二套。wpFxGates 只記「目前哪些 GO 分支開著」，
+// particleGate 依它判每顆系統的 actWin/toggleWin，tickLobbyParticles 照既有
+// actWin 窗机制執行硬清／prewarm 重填。
+let wpFxApi = null;          // { bgfx, enter, exit, emoticonRoot }，見 initLobbyParticles
+let wpFxGates = null;        // { enter:bool, exit:bool, emoticonActor:go|null }
+const wpFxTimers = new Set();
+const wpAudios = new Set();
+const wpWaiters = new Set();
+const wpClipFins = new Set();
+try { window.__wpLog = wpLog; } catch {}
+function wpNote(tag, extra) {
+  try {
+    wpLog.push(Object.assign({ t: Math.round(performance.now()), tag }, extra || {}));
+    if (wpLog.length > 300) wpLog.splice(0, wpLog.length - 300);
+  } catch {}
+}
+function wpActive() { return !!(workpageFor(currentLobby) && WP_DATA && Array.isArray(WP_DATA.states)); }
+// UX-SPEC §3：目前廳是工作頁（Arona_home）時 body.home 存在；決定面板靠右與帶路台詞。
+function syncHomeBody() {
+  const on = !!wpActive();
+  document.body.classList.toggle('home', on);
+  btnHome?.classList.toggle('show', !on);
+  btnWallpaper?.classList.toggle('show', !!(IS_ELECTRON && document.getElementById('setTabBtnWall')));
+}
+// UX-SPEC §2：標題畫面／#loadingScreen 淡出 0.8s 期間 #navBar 不可互動
+function syncNavLoadingLock() {
+  const ls = document.getElementById('loadingScreen');
+  const locked = !!(ls && !ls.classList.contains('hidden'));
+  if (navBar) navBar.style.pointerEvents = locked ? 'none' : '';
+}
+function wpStates() {
+  if (!wpActive()) return [];
+  if (wpVariant === 'night' && Array.isArray(WP_DATA.nightStates) && WP_DATA.nightStates.length) return WP_DATA.nightStates;
+  return WP_DATA.states;
+}
+function wpIdleStates() { return wpStates().filter(s => s.isIdle); }
+function wpFindState(name) {
+  if (!name) return null;
+  return wpStates().find(s => s.name === name) || null;
+}
+function wpDialogs(cat) {
+  if (!WP_DATA) return null;
+  const tbl = (wpVariant === 'night' && WP_DATA.dialogsNight) ? WP_DATA.dialogsNight : WP_DATA.dialogs;
+  return (tbl && tbl[String(cat)]) || null;
+}
+// 語音語言：跟既有 voiceLang（jp/kr，語音滑桿旁的語言鈕）＋ langMode（介面語言）。
+// 2026-12-27（Landing-SPEC §1）：UI 語言為繁中（tw／cn）時顯示 tw 台詞（國際服
+// CharacterDialogExcel.LocalizeTW，由 install_arona_workpage.py --gl-db join）；語音仍依
+// 使用者的語音語系設定（voiceLang jp／kr）——文字語言與語音語言是兩個獨立開關。
+function wpLineLang(line) {
+  if ((langMode === 'tw' || langMode === 'cn') && line.tw) return 'tw';
+  const want = (voiceLang === 'kr' || langMode === 'kr') ? 'kr' : 'jp';
+  if (want === 'kr' && line.kr) return 'kr';
+  return line.jp ? 'jp' : 'kr';
+}
+function wpLineText(line) {
+  const lang = wpLineLang(line);
+  const raw = lang === 'tw' ? (line.tw || line.jp || line.kr || '')
+    : lang === 'kr' ? (line.kr || line.jp || '') : (line.jp || line.kr || '');
+  // CharacterDialogDB 含 [USERNAME] 佔位符（遊戲填入玩家名）；Player 無帳號系統，去掉佔位符避免字面印出。
+  return String(raw).replace(/\[USERNAME\]\s*/g, '');
+}
+function wpSpeakerName(key) {
+  const sp = WP_DATA && WP_DATA.speakers && WP_DATA.speakers[key];
+  if (!sp) return key || '';
+  const l = (langMode === 'cn') ? 'tw' : langMode;
+  return sp[l] || sp.tw || sp.jp || sp.en || key;
+}
+
+function wpStopAudio() {
+  for (const a of [...wpAudios]) {
+    try { a.__wpDead = true; a.pause(); } catch {}
+    wpAudios.delete(a);
+  }
+  // 中斷播放中的 clip promise（pause 不會觸發 ended/error，不 resolve 會卡住 coroutine）
+  for (const f of [...wpClipFins]) { try { f(); } catch {} }
+}
+function wpWakeAll() {
+  for (const f of [...wpWaiters]) { try { f(); } catch {} }
+}
+function wpSleep(ms, tok) {
+  return new Promise((resolve) => {
+    if (tok !== wpTok) return resolve();
+    let done = false;
+    const fin = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(id);
+      wpWaiters.delete(fin);
+      resolve();
+    };
+    const id = setTimeout(fin, Math.max(0, ms));
+    wpWaiters.add(fin);
+  });
+}
+// 播一句語音（folder=JP_Arona / JP_NP0035；voiceLang=kr 換 KR_ 目錄，缺檔退回 JP）
+// speaker＝該句台詞的說話者（arona_workpage.json dialogs[].speaker：'Arona' | 'Plana'）——口型
+// 只驅動說話者本人的骨架（wpLipStart 會核對；注意 lipsync.json 的 characterId 是 DialogCategory
+// 的角色（夜間類別 79 全部是 9009005 Plana），不能用來區分 coexist 裡實際說話的是誰）。
+function wpPlayClip(folder, name, tok, speaker) {
+  return new Promise((resolve) => {
+    if (tok !== wpTok) return resolve();
+    const f = (voiceLang === 'kr') ? String(folder).replace(/^JP_/, 'KR_') : folder;
+    wpNote('voice', { folder: f, name });
+    const url = assetUrl(`assets/voice/${f}/${name}.${audioExt}`);
+    const audio = graphAudio(url);
+    armAudioFallback(audio, url);
+    try { audio.volume = Math.max(0, Math.min(1, volGain('voice'))); } catch {}
+    let done = false;
+    const fin = () => {
+      if (done) return;
+      done = true;
+      try { audio.onended = null; audio.onerror = null; } catch {}
+      wpAudios.delete(audio);
+      wpClipFins.delete(fin);
+      // 口型收尾（Landing-SPEC §3）：clip 播完／被打斷＝還原待機嘴形
+      wpLipStop(tok);
+      resolve();
+    };
+    // 口型起點：語音開播的同一刻（遊戲＝PlayVoice 之後立刻 TryPlayLipsync，§6.1 呼叫點）。
+    // 有 lip 資料才掛；wpLipStart 內部檢查骨架／slot／資料，缺任何一項就不動嘴。
+    if (WP_LIPSYNC && WP_LIPSYNC.voices && WP_LIPSYNC.voices[name]) {
+      try { audio.addEventListener('playing', () => wpLipStart({ __wpLipClip: name, __wpLipSpeaker: speaker }, audio, tok), { once: true }); } catch {}
+      // 'playing' 事件在某些 muted/headless 管線不觸發——保險：canplay 後 100ms 再試一次（wpLipStart 冪等：先 Stop）
+      try { audio.addEventListener('canplay', () => setTimeout(() => { if (audio.currentTime > 0 || !audio.paused) wpLipStart({ __wpLipClip: name, __wpLipSpeaker: speaker }, audio, tok); }, 60), { once: true }); } catch {}
+    }
+    wpClipFins.add(fin);
+    audio.onended = fin;
+    audio.onerror = () => {
+      if (audio.dataset.extSwapped && !audio.dataset.extPlayed) { audio.dataset.extPlayed = '1'; return; }
+      if (voiceLang === 'kr' && !audio.dataset.jpFallback) {
+        audio.dataset.jpFallback = '1';
+        try { audio.src = assetUrl(`assets/voice/${folder}/${name}.${audioExt}`); audio.play().catch(fin); return; } catch {}
+      }
+      fin();
+    };
+    audio.play().catch(fin);
+    wpAudios.add(audio);
+    const chk = () => { if (done) return; if (tok !== wpTok) { try { audio.pause(); } catch {} fin(); } else setTimeout(chk, 120); };
+    setTimeout(chk, 120);
+  });
+}
+
+function wpClearBoxStyle() {
+  try {
+    chatDialog.style.padding = '';
+    chatDialog.style.minWidth = '';
+    chatDialog.style.minHeight = '';
+    chatBubble.style.transform = '';
+    chatText.style.fontSize = '';
+    chatText.style.lineHeight = '';
+    chatText.style.letterSpacing = '';
+    chatText.style.color = '';
+    chatText.style.textAlign = '';
+    chatText.style.maxWidth = '';
+    chatText.style.opacity = '';
+    delete chatDialog.dataset.wpSprite;
+  } catch {}
+}
+function wpNguiAlign(box) {
+  // NGUI UILabel.mAlignment：0=Automatic（由 textPivot 推導）、1=Left、2=Center、3=Right（ProcessText@0x1C21FE8）
+  const al = box && box.align;
+  if (al === 1) return 'left';
+  if (al === 2) return 'center';
+  if (al === 3) return 'right';
+  const piv = (box && box.textPivot) | 0;
+  if (piv === 1 || piv === 4 || piv === 7) return 'center';
+  if (piv === 2 || piv === 5 || piv === 8) return 'right';
+  return 'left';
+}
+// ---- 說話口型（Landing-SPEC §3）────────────────────────────────────────────
+// 遊戲機制（game-nav-survey.md §6.1，反組譯量到的）：
+//   ChatDialog.<CoDialog> 每句「開始播」時呼叫 TryPlayLipsync（0x32C8F88 無語音分支／
+//   0x32C9A80 語音分支，都緊接 PlayVoice）→ LipsyncDataRepository.TryPlayLipsync →
+//   SpineMouthInfo 以 SkeletonData＋slot 解析嘴形 attachment → SpineProcess.
+//   AddMouthAnimation → Spine.AnimationState.SetAnimation(track, anim, loop=false)。
+//   時間來源＝AnimJson 關鍵幀（MouthSegmentData.BeginTime×0.01s＝百分之一秒，
+//   0x3115D54 fmul 0.01），由 Spine 的 AttachmentTimeline 播放（非音訊時鐘、非輪詢）。
+//   關閉＝ChatDialog.Clear → SpineBase.StopAllTracks(-1) → SetEmptyAnimations 清軌。
+//   AnimJsonKr 全表 null（113 列 vtable vsize=8）＝KR 語音也用 AnimJson（JP 資料）
+//   ——install_arona_lipsync.py 對 113 列逐列實測，native 端 get_AnimJsonKr 只在
+//   nationVoice==KR 且欄位存在時才讀（0x357FCF8 分支）；欄位不存在＝退回 AnimJson。
+// Player 實作：以 rAF 幀驅動站立立繪 wpStandee（arona_spr／np0035_spr；shape 1–6 →
+// Mouse/Mouth_01..06）的 Spine 嘴形 slot 的 attachment（時間錨＝audio.currentTime，語音實播
+// 時鐘——AnimJson 的絕對秒；無語音的句子無口型，與遊戲「TryGetMouthSegmentKeyFrames 回
+// false 直接 return」一致）。
+//   · 只在 Stand 狀態（站立立繪 wpStandee 可見）啓動：非 Stand 的 SpineSceneActor.PlayDialog
+//     （0x3141c10）呼叫 ChatDialog.Init 時傳 spineCharacter=null（0x3141d54 mov x5, xzr），
+//     ChatDialog.TryPlayLipsync（0x32c8948 ldr x4,[x20,#0x30]）把它交給
+//     LipsyncDataRepository.TryPlayLipsync（0x357fcf8），後者對 null 直接回 false
+//     （0x357fe50 Object.op_Implicit → tbz w0 → 0x357ff28 mov w0, wzr）⇒ 遊戲在非 Stand 狀態
+//     不播嘴形（場景骨架 SpineBackground 的嘴形附件維持 idle 不動）。
+//   · 說話者核對（對 Stand 也成立）：台詞 speaker → characterId 必須等於 wpState.characterId
+//     （Stand 立繪只畫該狀態的角色：日 彩奈／夜 普拉娜），否則不驅動（不猜）。
+// shape 1–6（MouthShape A–F＝dump.cs:1362559；attachment 實名由 skel/atlas 確認）。
+let wpLip = null;   // { clip, items, skel, slot, pattern, audio, tok, idleAtt, last }
+function wpLipAttachmentName(pattern, shape) {
+  // shape 1–6 → <pattern>01..06（MouthShape A–F，dump.cs:1362559）
+  return pattern + String(shape).padStart(2, '0');
+}
+function wpLipFindSlot(standee, entries) {
+  // 嘴形 slot：優先「目前 attachment 名稱符合 Mouse_／Mouth_ 慣例」的 slot（skel 實測
+  // 兩骨架的 slot 名與 attachment 名同名：arona_spr slot 'Mouse_01'、np0035_spr 'Mouth_01'）。
+  try {
+    for (const slot of standee.skeleton.slots) {
+      const att = slot.getAttachment && slot.getAttachment();
+      const nm = att && att.name;
+      if (nm && entries.includes(nm)) return slot;
+    }
+    // 退路：slot 名本身符合慣例
+    return standee.skeleton.slots.find((s) => entries.includes(s.data.name)) || null;
+  } catch { return null; }
+}
+function wpLipStart(line, audio, tok) {
+  wpLipStop(tok);
+  if (!WP_LIPSYNC || tok !== wpTok) return;
+  // 多語音句（如 Enter 的 default_tts＋work_in_1）：遊戲對每個 VoiceId 各自 TryPlayLipsync
+  // （CharacterDialogInfo.VoiceId[] 逐項、index 對應）；這裡對「正在播的這個 clip」
+  // 用它的 items——由呼叫端在每段 clip 開播時呼叫本函式。
+  const v = line && line.__wpLipClip && WP_LIPSYNC.voices[line.__wpLipClip];
+  if (!v || !Array.isArray(v.items) || !v.items.length) return;   // 無資料句：不動嘴（遊戲一致）
+  // 只有 Stand 狀態（站立立繪）會啓動嘴形；非 Stand 的 SpineSceneActor.PlayDialog 傳
+  // spineCharacter=null（0x3141d54）→ TryPlayLipsync 回 false（0x357fe50→0x357ff28），故這裡不動。
+  if (!wpIsStand(wpState)) return;
+  // 說話者（台詞資料的 speaker 欄位）→ CharacterId；Stand 立繪只畫 wpState 的角色
+  // （日 彩奈／夜 普拉娜）→ 說話者必須就是該角色，否則不驅動（不猜）。
+  const speakerCharId = wpLipSpeakerCharId(line && line.__wpLipSpeaker);
+  if (speakerCharId == null || !wpState || wpState.characterId == null) return;
+  if (speakerCharId !== wpState.characterId) return;
+  if (!wpStandee || !wpStandee.visible) return;
+  const isArona = speakerCharId === 9009000;
+  const meta = WP_LIPSYNC.mouthAttachments && (isArona ? WP_LIPSYNC.mouthAttachments.arona : WP_LIPSYNC.mouthAttachments.plana);
+  if (!meta || !Array.isArray(meta.attachments) || !meta.pattern) return;
+  const slot = wpLipFindSlot(wpStandee, meta.attachments);
+  if (!slot) return;
+  const idleAtt = (() => { try { const a = slot.getAttachment && slot.getAttachment(); return a ? a.name : null; } catch { return null; } })();
+  wpLip = { items: v.items, skel: wpStandee, slot, pattern: meta.pattern, idleAtt, audio, tok,
+            clip: line.__wpLipClip, last: null, speaker: line.__wpLipSpeaker || null };
+  wpNote('lipsyncStart', { clip: wpLip.clip, items: v.items.length, slot: slot.data.name,
+    skel: 'standee', speaker: wpLip.speaker, charId: speakerCharId });
+}
+function wpLipTick() {
+  const L = wpLip;
+  if (!L || L.tok !== wpTok || !L.skel) { return; }
+  // 時間＝語音實播時鐘（AnimJson 是絕對秒序列）。音訊未就緒/被清 → 還原待機嘴。
+  const t = L.audio && Number.isFinite(L.audio.currentTime) ? L.audio.currentTime : null;
+  let shape = null;
+  if (t != null) {
+    // 百分之一秒→秒：items 的 begin/end 已是 0.01s 單位的整數（0x3115D54 fmul 0.01）
+    for (const it of L.items) {
+      if (t >= it.begin / 100 && t < it.end / 100) { shape = it.shape; break; }
+    }
+  }
+  try {
+    if (shape == null) {
+      if (L.last == null) return;
+      L.last = null;
+      // 句子結束／Clear：還原待機嘴形（StopAllTracks → SetEmptyAnimations 的等價；
+      // 復位到播口型前的 attachment）
+      if (L.idleAtt) {
+        try {
+          const named = L.skel.skeleton.getAttachmentByName(L.slot.data.name, L.idleAtt);
+          L.slot.setAttachment(named || null);
+        } catch { L.slot.setAttachment(null); }
+      } else {
+        L.slot.setAttachment(null);
+      }
+      // setAttachment 後 update(0) 讓 pixi-spine rebuild（見水槽探針）。
+      try { L.skel.update(0); } catch {}
+      return;
+    }
+    L.last = shape;
+    // 逐幀確認目前附件是否等於該 shape 的附件（不只是 shape 變了才換；立繪的 idle
+    // AttachmentTimeline 在迴圈起點可能把嘴形寫回待機附件）。
+    const nm = wpLipAttachmentName(L.pattern, shape);
+    if (!nm) return;
+    const cur = L.slot.getAttachment ? L.slot.getAttachment() : L.slot.attachment;
+    if (cur && cur.name === nm) return;
+    const named = L.skel.skeleton.getAttachmentByName(L.slot.data.name, nm);
+    if (!named) return;
+    L.slot.setAttachment(named);
+    try { L.skel.update(0); } catch {}
+  } catch {}
+}
+function wpLipStop(tok) {
+  const L = wpLip;
+  if (!L) return;
+  if (tok != null && L.tok !== tok) return;
+  wpLip = null;
+  // 還原待機嘴形（等同遊戲 StopAllTracks 清口型軌）
+  try {
+    if (L.skel) {
+      if (L.idleAtt) {
+        try {
+          const named = L.skel.skeleton.getAttachmentByName(L.slot.data.name, L.idleAtt);
+          L.slot.setAttachment(named || null);
+        } catch { try { L.slot.setAttachment(null); } catch {} }
+      }
+      try { L.skel.update(0); } catch {}
+    }
+  } catch {}
+  try { wpNote('lipsyncEnd', { clip: L.clip }); } catch {}
+}
+// 泡泡框顯示一句（位置／貼圖／padding／字級／字色／對齊／mFlip 全由 prefab box 驅動）
+function wpShowBubble(line) {
+  const st = wpState;
+  const box = st && st.boxes && (st.boxes[line.type] || st.boxes.UITalk || st.boxes.Talk);
+  wpActiveBox = box || null;
+  const origin = (line.applyPosition && line.pos) ? line.pos : (box ? box.pos : [0, 0]);
+  const off = (box && box.offset) ? box.offset : [0, 0];
+  const apos = st ? st.pos : [0, 0];
+  wpBubbleTL = [apos[0] * 100 + origin[0] + off[0], apos[1] * 100 + origin[1] + off[1]];
+  chatDialog.dataset.dtype = line.type || 'Talk';
+  chatDialog.dataset.lang = wpLineLang(line);
+  chatDialog.dataset.wp = '1';
+  if (box) {
+    if (box.sprite) chatDialog.dataset.wpSprite = box.sprite;
+    else delete chatDialog.dataset.wpSprite;
+    if (Array.isArray(box.anchor) && box.anchor.length === 4) {
+      const [aL, aR, aT, aB] = box.anchor.map((v) => Math.abs(Number(v) || 0));
+      chatDialog.style.padding =
+        `calc(${aT} * var(--bs)) calc(${aR} * var(--bs)) calc(${aB} * var(--bs)) calc(${aL} * var(--bs))`;
+    }
+    const fs = Number(box.fontSize) || 52;
+    const sy = Number(box.spacingY) || 0;
+    const sx = box.spacingX != null ? Number(box.spacingX) : -2;
+    chatText.style.fontSize = `calc(${fs} * var(--bs))`;
+    chatText.style.lineHeight = `calc(${fs + sy} * var(--bs))`;
+    chatText.style.letterSpacing = `calc(${sx} * var(--bs))`;
+    if (Array.isArray(box.color) && box.color.length === 3) {
+      const [r, g, b] = box.color.map((c) => Math.round(Math.max(0, Math.min(1, c)) * 255));
+      chatText.style.color = `rgb(${r},${g},${b})`;
+    }
+    chatText.style.textAlign = wpNguiAlign(box);
+    // NGUI overflow=0(ShrinkContent) 照框寬限制換行；overflow=2(ResizeFreely) 照作者換行展開（不硬鎖 88px）。
+    if (box.overflow === 0 && box.textW > 0) {
+      chatText.style.maxWidth = `calc(${box.textW} * var(--bs))`;
+    } else {
+      chatText.style.maxWidth = 'none';
+    }
+    if (box.sprite === 'Common_Balloon_Type2' && box.w > 0 && box.h > 0) {
+      chatDialog.style.minWidth = `calc(${box.w} * var(--bs))`;
+      chatDialog.style.minHeight = `calc(${box.h} * var(--bs))`;
+    } else if (box.sprite === 'Common_Balloon_LargeType') {
+      chatDialog.style.minWidth = 'calc(164 * var(--bs))';
+      chatDialog.style.minHeight = 'calc(156 * var(--bs))';
+    } else {
+      chatDialog.style.minWidth = '';
+      chatDialog.style.minHeight = box.h ? `calc(${Math.min(box.h, 173)} * var(--bs))` : '';
+    }
+    const flip = box.mFlip | 0;
+    const tfx = (flip & 1) ? 'scaleX(-1)' : '';
+    const tfy = (flip & 2) ? 'scaleY(-1)' : '';
+    chatBubble.style.transform = tfx + (tfx && tfy ? ' ' : '') + tfy || 'none';
+  }
+  showChat(wpSpeakerName(line.speaker), wpLineText(line));
+  wpNote('bubble', { speaker: line.speaker, type: line.type, sprite: box?.sprite || null, text: wpLineText(line) });
+}
+function positionWorkpageChat() {
+  if (!wpBubbleTL) return;
+  const vw = app.renderer.width, vh = app.renderer.height;
+  const cs = charScale * (cam?.scale || 1);
+  // spine 骨架原點螢幕座標（applyCamera：spine.x = vw/2、spine.y = vh/2 + sceneBiasY）
+  const ax = vw / 2, ay = vh * 0.5 + sceneBiasY;
+  chatDialog.style.bottom = 'auto';
+  chatDialog.style.transform = 'none';
+  const bw = chatDialog.offsetWidth, bh = chatDialog.offsetHeight;
+  // 遊戲 UI 座標：spine GO 原點在 UI root 中心下方 962px（= cameraTargetY）；1 UI px = 1 骨架單位。
+  // X 往右、Y 往上 → 螢幕 x = ax + X*cs、y = ay − Y*cs。
+  // Bg.mPivot=2/5/8（TopRight 等）時以右緣對齊 box origin，文字變長往左長（尾巴對準角色）。
+  let x = ax + wpBubbleTL[0] * cs;
+  if (wpActiveBox && (wpActiveBox.mPivot === 2 || wpActiveBox.mPivot === 5 || wpActiveBox.mPivot === 8) && wpActiveBox.w > 0) {
+    x = ax + (wpBubbleTL[0] + wpActiveBox.w) * cs - bw;
+  }
+  let y = ay - wpBubbleTL[1] * cs;
+  const maxX = vw - bw - 6;
+  if (x < 6) x = 6;
+  if (x > maxX) x = maxX;
+  if (y < 6) y = 6;
+  if (y + bh > vh - 6) y = vh - 6 - bh;
+  if (y < 6) y = 6;
+  chatDialog.style.left = x + 'px';
+  chatDialog.style.top = y + 'px';
+}
+
+// 播一句（泡泡＋語音；CoDialog 0x32C9F48..0x32C9FCC：有語音＝clip.length+0.5s，無語音＝Duration(ms)）
+// 口型：對「正在播的這個 clip」掛上它的唇形資料——掛載／逐幀／收尾都在 wpPlayClip
+// （wpLipStart 由 audio 'playing' 事件觸發＝語音開播同一刻；fin() 呼叫 wpLipStop 還原）。
+// 無唇形資料的 clip 不掛（wpPlayClip 的 WP_LIPSYNC.voices 查表），與遊戲「TryGet 回
+// false 直接 return」一致。遊戲＝每個 VoiceId 各自 TryPlayLipsync（§6.1 呼叫點）。
+async function wpRunLine(line, tok, seq) {
+  const live = () => tok === wpTok && seq === wpDialogSeq;
+  if (!live()) return;
+  wpShowBubble(line);
+  let voiced = false;
+  for (const v of (line.voices || [])) {
+    if (!live()) return;
+    voiced = true;
+    await wpPlayClip(v.folder, v.name, tok, line.speaker);
+    if (!live()) return;
+  }
+  if (!live()) return;
+  if (voiced) await wpSleep(500, tok);
+  else if (line.duration > 0) await wpSleep(line.duration, tok);
+}
+// 選句：Idle＝隨機一組（群組內依序）；Enter/Exit＝PickRandomOne 隨機一句
+function wpPickLines(cond) {
+  const st = wpState;
+  if (!st) return [];
+  const d = wpDialogs(st.category);
+  if (!d) return [];
+  if (cond === 0) {
+    const g = d.idle || [];
+    return g.length ? g[Math.floor(Math.random() * g.length)] : [];
+  }
+  const arr = cond === 1 ? (d.enter || []) : (d.exit || []);
+  return arr.length ? [arr[Math.floor(Math.random() * arr.length)]] : [];
+}
+async function wpPlayDialog(cond, tok) {
+  if (tok !== wpTok) return;
+  const lines = wpPickLines(cond);
+  wpNote('dialog', { cond, cat: wpState && wpState.category, n: lines.length, lines: lines.map(l => l.jp) });
+  if (!lines.length) return;
+  // 新對話打斷舊對話（遊戲：PlayDialog → chatDialog.Clear(false) → StartDialog）
+  const seq = ++wpDialogSeq;
+  wpStopAudio();
+  wpWakeAll();
+  wpDialogBusy = true;
+  try {
+    for (const line of lines) {
+      if (tok !== wpTok || seq !== wpDialogSeq) return;
+      await wpRunLine(line, tok, seq);
+    }
+  } finally {
+    if (tok === wpTok && seq === wpDialogSeq) {
+      wpDialogBusy = false;
+      hideChat();
+    }
+  }
+}
+// CoPlayIdleDialog：每 random(min,max) 秒試一次 StartDialog(false)（對話中＝跳過，等下一輪）
+// 遊戲真值：StandActor 的 BoxCollider 停用 ⇒ SpineSceneActor.PlayDialog 被擋掉、不起此計時器。
+function wpArmIdle(tok) {
+  if (tok !== wpTok) return;
+  const st = wpState;
+  if (!st || wpIsStand(st)) return;
+  const lo = Math.max(0, st.minDuration || 0), hi = Math.max(lo, st.maxDuration || 0);
+  if (!(hi > 0)) return;
+  const sec = lo + Math.random() * (hi - lo);
+  const ms = Math.max(16, sec * 1000);
+  wpIdleTimer = setTimeout(() => {
+    if (tok !== wpTok || !spine) return;
+    if (!wpDialogBusy && !wpBusy && !wallpaperPaused) wpPlayDialog(0, tok);
+    wpArmIdle(tok);
+  }, ms);
+}
+function wpApplyTracks(state) {
+  if (!spine) return;
+  // 舊 actor 軌清空（SpineScenePlayer.SetAnimation：SetEmptyAnimation(trackIndex, 0)）
+  for (let t = 1; t <= 6; t++) { try { spine.state.setEmptyAnimation(t, 0); } catch {} }
+  for (const tr of (state.idleTracks || [])) {
+    if (!has(tr.anim)) continue;
+    try {
+      const e = spine.state.setAnimation(tr.track, tr.anim, !!tr.loop);
+      if (e) e.mixDuration = tr.mix || 0.2;   // 遊戲：MixDuration 0 → SkeletonData.defaultMix 0.2
+    } catch {}
+  }
+}
+function wpIsStand(state) {
+  return !!(state && (state.name === 'Stand' || (!state.isIdle && state.category === 12)));
+}
+function wpStandHas(name) {
+  if (!wpStandee || !name || !wpStandee.state?.data?.skeletonData) return false;
+  return !!wpStandee.state.data.skeletonData.findAnimation(name);
+}
+function wpStopBlink() {
+  if (wpBlinkTimer) { clearTimeout(wpBlinkTimer); wpBlinkTimer = null; }
+}
+function wpArmBlink(tok, extraSec = 0) {
+  wpStopBlink();
+  const b = wpStandeeCfg && wpStandeeCfg.blink;
+  if (!b || !wpStandee || !wpStandee.visible || tok !== wpTok) return;
+  if (!wpStandHas(b.anim)) return;
+  const lo = Number.isFinite(b.minDelay) ? b.minDelay : 2.5;
+  const hi = Number.isFinite(b.maxDelay) ? b.maxDelay : 4.5;
+  const waitMs = Math.max(100, (extraSec + lo + Math.random() * Math.max(0, hi - lo)) * 1000);
+  wpBlinkTimer = setTimeout(() => {
+    wpBlinkTimer = null;
+    if (tok !== wpTok || !wpStandee || !wpStandee.visible) return;
+    if (wpStandBusy || exporting || animActive || wallpaperPaused) { wpArmBlink(tok, 0); return; }
+    try {
+      const tr = b.track ?? 2;
+      const e0 = wpStandee.state.setAnimation(tr, b.anim, false);
+      const extra = randIntRange(b.addMin ?? 0, (b.addMax ?? 1) + 1);
+      for (let i = 0; i < extra; i++) wpStandee.state.addAnimation(tr, b.anim, false, 0);
+      wpBlinkCount++;
+      wpNote('standBlink', { anim: b.anim, extra });
+      const dur = (e0 && e0.animation ? e0.animation.duration : 0.133) * (1 + extra);
+      wpArmBlink(tok, dur);
+    } catch { wpArmBlink(tok, 0); }
+  }, waitMs);
+}
+function wpStandShow(on, tok) {
+  wpStopBlink();
+  clearTimeout(wpStandEndTimer); wpStandEndTimer = null;
+  clearTimeout(wpStandPress?.timer); wpStandPress = null;
+  wpStandIk = null;
+  wpStandBusy = null;
+  if (!wpStandee || !wpStandeeCfg) return;
+  if (!on) {
+    wpStandee.visible = false;
+    wpStandee.autoUpdate = false;
+    return;
+  }
+  const idleAnim = wpStandeeCfg.idle || 'Idle_01';
+  wpStandee.visible = true;
+  wpStandee.autoUpdate = true;
+  try {
+    wpStandee.state.clearTracks();
+    wpStandee.skeleton.setToSetupPose();
+    if (wpStandHas(idleAnim)) {
+      const e = wpStandee.state.setAnimation(0, idleAnim, true);
+      if (e) e.mixDuration = 0;
+    }
+    wpStandee.update(0);
+  } catch {}
+  wpArmBlink(tok !== undefined ? tok : wpTok, 0);
+}
+async function wpCreateStandee(lobbyName, variant, alive) {
+  wpDestroyStandee();
+  if (!workpageFor(lobbyName)) return;
+  const cfg = WP_DATA && WP_DATA.standee && WP_DATA.standee[variant || 'day'];
+  if (!cfg || !cfg.skel || !cfg.atlas || !spine) return;
+  const skelUrl = assetUrl(`assets/spine/${lobbyName}/${cfg.skel}`);
+  const atlasUrl = assetUrl(`assets/spine/${lobbyName}/${cfg.atlas}`);
+  const pngUrls = (cfg.png || []).map((p) => assetUrl(`assets/spine/${lobbyName}/${p}`));
+  wpStandeeUrls = { skelUrl, atlasUrl, pngUrls, cacheKey: `${skelUrl}-${atlasUrl}-1` };
+  try {
+    await Promise.all([Assets.load(skelUrl), Assets.load(atlasUrl)]);
+    await ensureLiveAtlas(atlasUrl);
+    if (!alive() || !spine || currentLobby !== lobbyName) { wpDestroyStandee(); return; }
+    const st = Spine.from({ skeleton: skelUrl, atlas: atlasUrl, darkTint: DARK_TINT_MODE });
+    st.ticker = app.ticker;
+    st.state.data.defaultMix = 0;
+    st.__baLobby = lobbyName;
+    fixAdditiveSlots(st);
+    try { await prepareHdrLights(st, atlasUrl); } catch (e) { log('[wp-standee] hdr prepare 失敗: ' + (e?.message || e)); }
+    if (!alive() || !spine || currentLobby !== lobbyName) {
+      try { const ts = collectTextures(st); st.destroy(); destroyTextures(ts); } catch {}
+      wpDestroyStandee();
+      return;
+    }
+    const pos = cfg.pos || [-691, -216];
+    const sc = cfg.scale || 1.3000319;
+    st.position.set(pos[0], -pos[1]);
+    st.scale.set(sc, sc);
+    st.visible = false;
+    st.autoUpdate = false;
+    st.beforeUpdateWorldTransforms = () => wpUpdateStandIk();
+    wpStandee = st;
+    wpStandeeCfg = cfg;
+    const pIdx = particleLayer && particleLayer.parent === spine ? spine.getChildIndex(particleLayer) : spine.children.length;
+    spine.addChildAt(st, pIdx);
+    reorderWorkpageLayers();   // P5：[ particleLayer, wpStandee(此 st), wpFrontLayer ]
+    log(`[wp-standee] 已載入 ${variant || 'day'} (${cfg.skel}) pos=(${pos[0]},${-pos[1]}) scale=${sc}`);
+  } catch (e) {
+    console.warn('[wp-standee] 載入失敗', e?.message || e);
+    wpDestroyStandee();
+  }
+}
+function wpDestroyStandee() {
+  wpStopBlink();
+  clearTimeout(wpStandEndTimer); wpStandEndTimer = null;
+  clearTimeout(wpStandPress?.timer); wpStandPress = null;
+  wpStandIk = null;
+  wpStandBusy = null;
+  wpStandeeCfg = null;
+  const st = wpStandee;
+  wpStandee = null;
+  let ts = null;
+  if (st) {
+    try { ts = collectTextures(st); } catch {}
+    try { st.removeFromParent(); } catch {}
+    try { st.destroy(); } catch {}
+  }
+  const u = wpStandeeUrls;
+  wpStandeeUrls = null;
+  if (u) {
+    const safeUnload = (url) => {
+      try { if (Assets.cache?.has?.(url)) Assets.unload(url); } catch {}
+    };
+    safeUnload(u.skelUrl);
+    safeUnload(u.atlasUrl);
+    for (const pu of (u.pngUrls || [])) safeUnload(pu);
+    try { if (Cache.has(u.cacheKey)) Cache.remove(u.cacheKey); } catch {}
+  }
+  if (ts) destroyTextures(ts);
+}
+function wpStandCorners(rec) {
+  if (!wpStandee || !rec) return [];
+  const hw = rec.w / 2, hh = rec.h / 2;
+  return [[hw, hh], [-hw, hh], [-hw, -hh], [hw, -hh]].map(([lx, ly]) =>
+    wpStandee.toGlobal({ x: rec.cx + lx, y: rec.cy + ly }));
+}
+function wpStandZoneAt(sx, sy) {
+  if (!wpStandee || !wpStandee.visible || !wpStandeeCfg) return null;
+  const cands = [];
+  if (wpStandeeCfg.ik?.hairpat) cands.push({ kind: 'pat', rec: wpStandeeCfg.ik.hairpat });
+  if (wpStandeeCfg.bodyTouch) cands.push({ kind: 'talk', rec: wpStandeeCfg.bodyTouch });
+  if (wpStandeeCfg.ik?.eye) cands.push({ kind: 'look', rec: wpStandeeCfg.ik.eye });
+  let best = null;
+  for (const c of cands) {
+    const q = wpStandCorners(c.rec);
+    if (!q.length || !pointInQuad(sx, sy, q)) continue;
+    const xs = q.map(p => p.x), ys = q.map(p => p.y);
+    const nc = Math.hypot(sx - (Math.min(...xs) + Math.max(...xs)) / 2, sy - (Math.min(...ys) + Math.max(...ys)) / 2);
+    const d = c.rec.depth ?? -90;
+    if (!best || d > best.d || (d === best.d && nc < best.nc)) best = { ...c, d, nc };
+  }
+  return best;
+}
+function wpStandBodyTouch() {
+  if (!wpActive() || !wpStandee || !wpStandee.visible) return false;
+  if (exporting || animActive || preview || state.introBlock || wallpaperPaused) return false;
+  // ChatDialog.StartDialog (0x32c8598)：若 coroutine != null (正在播) 直接 return false
+  if (wpDialogBusy) return false;
+  wpNote('standTouch', { cat: wpState && wpState.category });
+  wpPlayDialog(0, wpTok);
+  return true;
+}
+function wpSetupStandIk(kind, rec) {
+  if (!wpStandee || !rec || !rec.dragBone || !rec.drag) return false;
+  const bone = wpStandee.skeleton.findBone(rec.dragBone);
+  if (!bone) return false;
+  const g = rec.drag;
+  const restLocal = { x: g.ox || 0, y: -(g.oy || 0) };
+  wpStandIk = {
+    bone, kind, restLocal,
+    rect: { x0: g.x0, y0: g.y0, x1: g.x1, y1: g.y1 },
+    off: { x: g.offx || 0, y: g.offy || 0 },
+    eps2: 0.5, spd: rec.dragSpd || 0.16, relSpd: rec.relSpd || 0.07, pressing: true,
+  };
+  bone.x = restLocal.x; bone.y = restLocal.y;
+  wpStandLastIkT = 0;
+  return true;
+}
+function wpUpdateStandIk() {
+  if (!wpStandee || !wpStandIk || !wpStandIk.bone) return;
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.05, Math.max(0, now - (wpStandLastIkT || now)));
+  wpStandLastIkT = now;
+  const d = wpStandIk;
+  const b = d.bone;
+  const k = Math.min(1, Math.max(0, (d.pressing ? d.spd : d.relSpd) * dt * 60));
+  if (k <= 0) return;
+  if (d.pressing) {
+    const c = wpStandee.worldTransform.applyInverse({ x: ikPointer.x, y: ikPointer.y });
+    const l = b.parent ? b.parent.worldToLocal({ x: c.x, y: c.y }) : { x: c.x, y: c.y };
+    const tx = Math.min(Math.max(l.x + d.off.x, d.rect.x0), d.rect.x1);
+    const ty = Math.min(Math.max(l.y - d.off.y, -d.rect.y1), -d.rect.y0);
+    b.x += (tx - b.x) * k;
+    b.y += (ty - b.y) * k;
+  } else {
+    b.x += (d.restLocal.x - b.x) * k;
+    b.y += (d.restLocal.y - b.y) * k;
+    const dx = d.restLocal.x - b.x, dy = d.restLocal.y - b.y;
+    if (dx * dx + dy * dy < d.eps2) {
+      b.x = d.restLocal.x; b.y = d.restLocal.y;
+      if (wpStandIk === d) wpStandIk = null;
+    }
+  }
+}
+function wpStandPressTrigger() {
+  const sess = wpStandPress;
+  if (!sess || sess.triggered || !wpStandee || !wpStandee.visible || sess.tok !== wpTok) return;
+  if (wpStandBusy || exporting || animActive || wallpaperPaused) return;
+  const rec = sess.rec;
+  if (!rec || !rec.clip || !wpStandHas(rec.clip)) return;
+  wpStopBlink();
+  wpStandBusy = sess.kind;
+  sess.triggered = true;
+  try {
+    wpStandee.state.setAnimation(1, rec.clip, true);
+    const syncs = rec.sync || [];
+    if (syncs.length && wpStandHas(syncs[0])) wpStandee.state.setAnimation(2, syncs[0], true);
+    else wpStandee.state.setEmptyAnimation(2, 0);
+  } catch {}
+  wpSetupStandIk(sess.kind, rec);
+  wpNote('standGesture', { kind: sess.kind, clip: rec.clip });
+}
+function wpStandEndGesture(kind, rec) {
+  if (!wpStandee || wpStandBusy !== kind) return;
+  if (wpStandIk) wpStandIk.pressing = false;
+  let durMs = 150;
+  try {
+    if (rec?.end && wpStandHas(rec.end)) {
+      const e1 = wpStandee.state.setAnimation(1, rec.end, false);
+      if (e1?.animation) durMs = Math.max(durMs, e1.animation.duration * 1000);
+    } else wpStandee.state.setEmptyAnimation(1, 0);
+    const endSyncs = rec?.endSync || [];
+    if (endSyncs.length && wpStandHas(endSyncs[0])) {
+      const e2 = wpStandee.state.setAnimation(2, endSyncs[0], false);
+      if (e2?.animation) durMs = Math.max(durMs, e2.animation.duration * 1000);
+    } else wpStandee.state.setEmptyAnimation(2, 0);
+  } catch {}
+  const tok = wpTok;
+  const settle = () => {
+    if (tok !== wpTok || !wpStandee || !wpStandee.visible) return;
+    if (wpStandIk && wpStandIk.kind === kind) { wpStandEndTimer = setTimeout(settle, 32); return; }
+    wpStandEndTimer = null;
+    try { wpStandee.state.setEmptyAnimation(1, 0); wpStandee.state.setEmptyAnimation(2, 0); } catch {}
+    wpStandBusy = null;
+    wpArmBlink(tok, 0);
+  };
+  clearTimeout(wpStandEndTimer);
+  wpStandEndTimer = setTimeout(settle, durMs + 50);
+  wpNote('standGestureEnd', { kind, end: rec?.end || null });
+}
+// wpFxWaiters 只存 wpFxSleep 的 coroutine 等待回呼（state 切換時由 wpFxWakeAll() 中斷）；
+// wpFxTimers 只存 navTimer／kickTimer 的 setTimeout 數字 ID（wpReset 用 clearTimeout 清除），兩者分開避免誤呼叫非函式。
+const wpFxWaiters = new Set();
+function wpFxSleep(ms, tok) {
+  return new Promise((resolve) => {
+    if (tok !== wpTok) return resolve();
+    let done = false;
+    const fin = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(id);
+      wpFxWaiters.delete(fin);
+      resolve();
+    };
+    const id = setTimeout(fin, Math.max(0, ms));
+    wpFxWaiters.add(fin);
+  });
+}
+function wpFxWakeAll() {
+  for (const f of [...wpFxWaiters]) { try { f(); } catch {} }
+}
+// Player.OnEnable → 所有 actor SetActive(false)、EnableFxEnter(false)、EnableFxExit(false)
+// → Actor.OnEnable → EnableFxEnter(true)、EnableFxExit(false)（SPEC §3.2）。
+// 工作頁 GO 分支：ON 時在 sys.actWin 帶代表窗 [0,1e9)（particleGate 放行），
+// OFF 由 g.enabled=false 讓 tickLobbyParticles 的 inWin 判為窗外硬清；
+// 兩者共用同一條 actWin／inWin 路徑，不另造第二套粒子引擎。
+const WP_WIN_ON = [[0, 1e9]];
+function wpSetBranch(on, groups) {
+  for (const g of groups) g.enabled = !!on;
+}
+let wpEnterOnBeforeInit = false;   // wpSetState 先於 initLobbyParticles 時保存 Enter 分支
+// 2026-12-27：FxExit 改成 per-actor 閘（遊戲 prefab SpineSceneActor.fxExitRoot＝各 actor 自己的
+// *ActorFxExit GO；StandActor 沒有 fxExitRoot）。key＝state.go（白天/夜間同名 Sit 以 go 區分），
+// 值＝該 FxExit 系統 goPath 裡的根 GO 名（day_tree/night_tree 的 fxExitRoot Transform 對照：
+// Sleep→SleepActorFxExit、Watch→WatchActorFxExit、Sit→SitActorFxExit、AronaSleepSit→SleepSitActorFxExit、
+// AronaSleepPeek→BlackAronaPeekActorFxExit、PotActor→PotActorFxExit；夜間 PlanaCabinet→CabinetActorFxExit、
+// PlanaSit→SitActorFxExit、PlanaUmbrella→UmbrellaActorFxExit、PlanaWatchSky→BothWatchSkyFxExit、
+// PlanaSitPeek→AronaPeekActorFxExit、PlanaPotActor→PotActorFxExit）。
+const WP_FX_EXIT_ROOT = {
+  SleepActor: 'SleepActorFxExit',
+  WatchActor: 'WatchActorFxExit',
+  SitActor: 'SitActorFxExit',
+  AronaSleepSitActor: 'SleepSitActorFxExit',
+  AronaSleepPeekActor: 'BlackAronaPeekActorFxExit',
+  PotActor: 'PotActorFxExit',
+  PlanaCabinetActor: 'CabinetActorFxExit',
+  PlanaSitActor: 'SitActorFxExit',
+  PlanaUmbrellaActor: 'UmbrellaActorFxExit',
+  PlanaWatchSkyActor: 'BothWatchSkyFxExit',
+  PlanaSitPeekActor: 'AronaPeekActorFxExit',
+  PlanaPotActor: 'PotActorFxExit',
+};
+function wpEnableFxEnter(on, tok = wpTok) {
+  if (!wpFxApi) { if (tok === wpTok) wpEnterOnBeforeInit = !!on; return; }
+  if (tok !== wpTok) return;
+  wpSetBranch(on, wpFxApi.enter);
+  if (!wpFxGates) wpFxGates = { enter: false, exit: false, exitRoot: null, emoticonActor: null };
+  wpFxGates.enter = !!on;
+  wpNote('fxEnter', { on: !!on, n: wpFxApi.enter.length });
+}
+// 只開「目前 state 的 actor」自己的 fxExitRoot 底下系統；on=false 全關。
+function wpEnableFxExit(on, tok = wpTok) {
+  if (!wpFxApi || tok !== wpTok) return;
+  const root = on ? (WP_FX_EXIT_ROOT[(wpState && wpState.go) || ''] || null) : null;
+  let n = 0;
+  for (const [name, g] of wpFxApi.exit) {
+    const en = !!on && !!root && name === root;
+    g.enabled = en;
+    if (en) n++;
+  }
+  if (!wpFxGates) wpFxGates = { enter: false, exit: false, exitRoot: null, emoticonActor: null };
+  wpFxGates.exit = !!on;
+  wpFxGates.exitRoot = root;
+  wpNote('fxExit', { on: !!on, root, n });
+}
+// PlayEmoticon() (0x3141F1C)：emoticonParent.localScale=1/SceneScale（prefab 100 → 0.01）
+// 再 Utility.SetActive(emoticonParent,true) → 表情三粒子爆發；表情是 actor GO 子節點。
+function wpPlayEmoticon(state, tok = wpTok) {
+  if (!wpFxApi || !state || tok !== wpTok) return;
+  // (c) 表情縮放已在資料 fullNet/sizeWorld=800.0064/800.006 烘焙，emoG.scale 是死碼：
+  // 只按 actor 開關 g.enabled，不再寫 g.scale=0.01／1。
+  const actor = state.go || state.name;
+  let on = 0;
+  for (const g of wpFxApi.emoticonRoot) {
+    const en = (g.actor === actor);
+    g.enabled = en;
+    if (en) on++;
+  }
+  if (wpFxGates) wpFxGates.emoticonActor = actor;
+  wpNote('emoticon', { state: actor, n: on });
+}
+function wpHideEmoticon() {
+  if (!wpFxApi) return;
+  for (const g of wpFxApi.emoticonRoot) g.enabled = false;
+  if (wpFxGates) wpFxGates.emoticonActor = null;
+}
+// CoPlayFxExit(delay)：delay>0 才 WaitForSeconds(delay)，≤0 不等直接 EnableFxExit(true)
+function wpCoPlayFxExit(delay, tok) {
+  (async () => {
+    if (delay > 0) await wpFxSleep(delay * 1000, tok);
+    if (tok !== wpTok || !wpActive()) return;
+    wpEnableFxExit(true, tok);
+    wpNote('fxExitGo', { delay: +delay.toFixed(3), root: wpFxGates && wpFxGates.exitRoot,
+      at: +performance.now().toFixed(0) });
+  })();
+}
+function wpSetState(state) {
+  if (!spine || !state) return;
+  const tok = ++wpTok;
+  wpStopAudio();
+  wpWakeAll();
+  wpFxWakeAll();
+  if (wpIdleTimer) { clearTimeout(wpIdleTimer); wpIdleTimer = null; }
+  wpDialogBusy = false;
+  wpBusy = false;
+  wpNavSayPanel = null;
+  wpNavClearTimers();
+  wpState = state;
+  const isStand = wpIsStand(state);
+  wpNote('state', { name: state.name, go: state.go, cat: state.category, stand: isStand });
+  // Actor.OnEnable：emoticonParent SetActive(false) → EnableFxEnter(true) → EnableFxExit(false)
+  // 2026-12-27：遊戲 prefab 的 SpineSceneActor.fxEnterRoot 只有 StandActor 非 null
+  // （StandActorFxEnter：MeshTri 剪影＋Ring (3)/(5)）；其餘 6 個 actor（Sleep/Watch/Sit×2/
+  // AronaSleepSit/AronaSleepPeek）的 fxEnterRoot=null，EnableFxEnter(true) 是 no-op
+  // （il2cpp：if (fxEnterRoot != null) Utility.SetActive(fxEnterRoot, enable)）。
+  // 舊版不分 state 一律 wpEnableFxEnter(true) → 非 Stand 待機也把 StandActorFxEnter 打開。
+  wpHideEmoticon();
+  wpEnableFxEnter(isStand, tok);
+  wpEnableFxExit(false, tok);
+  wpApplyTracks(state);
+  wpStandShow(isStand, tok);
+  if (isStand) {
+    // 遊戲真值（UIWorkAronaScene.OnAnimationSet 0x3844F9C → SpineChatDialogContainer.OnOpened 0x3B69DD0）：
+    //   1. StandActor 的 BoxCollider 停用 ⇒ SpineSceneActor.PlayDialog 被擋掉、不起 CoPlayIdleDialog（不會 16ms 連播）。
+    //   2. OnOpened() → InitChatDialog(cat 12, cond 1) → BodyTouch() → ChatDialog.StartDialog()：
+    //      播一次 Enter 對話並把 condition 轉為 Idle(0)；之後點立繪 BodyTouch 才播下一組 cat 12 Idle 對話。
+    wpPlayDialog(1, tok);
+  } else {
+    wpPlayDialog(1, tok);   // Enter 對話（cond=1）＋ CoPlayIdleDialog
+    wpArmIdle(tok);
+  }
+}
+// 2026-12-27（複核回報）：首頁導覽列＝互斥的 toggle——一次只開一個面板。
+//   背景：body.home #sidePanel.open 設 pointer-events:none（index.html:3903-3907）讓導覽列在值日生面板
+//   開著時可點之後，才露出「#sidePanel 開著時點排行／匯出 → 目標面板疊在還開著的值日生面板上」這個
+//   狀態（toggleRankPanel(true) 只關設定面板、openExportPanel() 誰都不關）。
+//   · 目前開著的正是「同一個」導覽項（duty↔#sidePanel、rank↔#rankPanel、export↔#exportPanel、
+//     settings／wallpaper↔#settingsPanel 依桌布分頁區分）→ 關閉它、不播台詞（toggle 直覺）。
+//   · 開著的是別的面板 → wpNavCloseAll() 先全部關掉，再走原本的 wpNavSay 台詞＋350ms openNav 開目標。
+//   一般廳不走這裡（navAction 的 wpActive() 為 false → 直接呼叫原本的 toggle*／openExportPanel）。
+function wpNavOpenKey() {
+  const on = (el) => !!(el && el.classList && el.classList.contains('open'));
+  if (on(sidePanel)) return 'duty';
+  if (on(document.getElementById('rankPanel'))) return 'rank';
+  if (on(exportPanel)) return 'export';
+  if (on(document.getElementById('settingsPanel'))) {
+    const wb = document.getElementById('setTabBtnWall');
+    return (wb && wb.classList.contains('on')) ? 'wallpaper' : 'settings';
+  }
+  return null;
+}
+function wpNavCloseAll() {
+  if (sidePanel.classList.contains('open')) toggleSidebar(false);
+  const rp = document.getElementById('rankPanel');
+  if (rp && rp.classList.contains('open')) toggleRankPanel(false);
+  if (exportPanel.classList.contains('open')) closeExportPanel();
+  const spn = document.getElementById('settingsPanel');
+  if (spn && spn.classList.contains('open')) toggleSettingsPanel(false);
+}
+// UX-SPEC §3：彩奈帶路——切 Stand → 用既有站姿 LargeType 泡泡顯示 app 自寫導覽台詞
+// → 約 350ms 後再開目標面板。台詞無語音，停留時間沿用既有泡泡時長規則。
+// exporting 中完全不反應（沿用既有鎖定）；不在首頁或資料未就位時不做任何事。
+function wpNavSay(key) {
+  // exporting 中完全不反應（沿用既有鎖定，REC_LOCK_EVENTS 亦擋）；其餘動畫中不打斷
+  if (exporting || animActive) return false;
+  if (!['duty', 'rank', 'wallpaper', 'export', 'settings'].includes(key)
+      || !wpActive() || !WP_NAV_LINES) return false;
+  const lineObj = WP_NAV_LINES[key];
+  const lang = (uiLang === 'cn') ? 'tw' : (uiLang in { tw: 1, jp: 1, en: 1, kr: 1 } ? uiLang : 'tw');
+  const text = lineObj?.[lang] || lineObj?.tw;
+  if (!text) return false;
+  // 2026-12-27（複核回報）：首頁互斥＋同項 toggle（見上方 wpNavOpenKey／wpNavCloseAll）。
+  // 同一個導覽項＝目前開著的面板 → 關閉、不重播台詞（不回 false，navAction 才不會再跑 action）。
+  const curOpen = wpNavOpenKey();
+  if (curOpen === key) {
+    wpNavEnd();
+    wpNavCloseAll();
+    wpNote('navClose', { key });
+    return true;
+  }
+  if (curOpen) {
+    wpNavEnd();
+    wpNavCloseAll();
+    wpNote('navSwitch', { from: curOpen, to: key });
+  }
+  wpNavSayPanel = null;   // 先取消上一輪未開的面板
+  wpNavClearTimers();
+  if (!wpIsStand(wpState)) wpSetState(wpFindState('Stand'));
+  wpNavSayPanel = key;
+  const tok = wpTok, seq = ++wpDialogSeq;
+  wpStopAudio();
+  wpWakeAll();
+  wpDialogBusy = true;
+  // 站姿 UITalk 泡泡（Common_Balloon_Type2 / LargeType 由 box 決定），無語音
+  const standBox = wpState && wpState.boxes && (wpState.boxes.UITalk || wpState.boxes.Talk);
+  wpActiveBox = standBox || null;
+  const origin = standBox ? (standBox.pos || [0, 0]) : [0, 0];
+  const off = standBox ? (standBox.offset || [0, 0]) : [0, 0];
+  const apos = wpState ? (wpState.pos || [0, 0]) : [0, 0];
+  wpBubbleTL = [apos[0] * 100 + origin[0] + off[0], apos[1] * 100 + origin[1] + off[1]];
+  chatDialog.dataset.dtype = (standBox && standBox.sprite === 'Common_Balloon_Type2') ? 'UITalk' : 'UITalkLarge';
+  chatDialog.dataset.lang = lang;
+  chatDialog.dataset.wp = '1';
+  if (standBox) {
+    if (standBox.sprite) chatDialog.dataset.wpSprite = standBox.sprite;
+    if (Array.isArray(standBox.anchor) && standBox.anchor.length === 4) {
+      const [aL, aR, aT, aB] = standBox.anchor.map((v) => Math.abs(Number(v) || 0));
+      chatDialog.style.padding = `calc(${aT} * var(--bs)) calc(${aR} * var(--bs)) calc(${aB} * var(--bs)) calc(${aL} * var(--bs))`;
+    }
+    const fs = Number(standBox.fontSize) || 52;
+    chatText.style.fontSize = `calc(${fs} * var(--bs))`;
+    chatText.style.lineHeight = `calc(${fs + (Number(standBox.spacingY) || 0)} * var(--bs))`;
+    chatText.style.letterSpacing = `calc(${standBox.spacingX != null ? Number(standBox.spacingX) : -2} * var(--bs))`;
+    if (Array.isArray(standBox.color) && standBox.color.length === 3) {
+      const [r, g, b] = standBox.color.map((c) => Math.round(Math.max(0, Math.min(1, c)) * 255));
+      chatText.style.color = `rgb(${r},${g},${b})`;
+    }
+    chatText.style.textAlign = wpNguiAlign(standBox);
+    if (standBox.overflow === 0 && standBox.textW > 0) chatText.style.maxWidth = `calc(${standBox.textW} * var(--bs))`;
+    else chatText.style.maxWidth = 'none';
+    if (standBox.sprite === 'Common_Balloon_Type2' && standBox.w > 0 && standBox.h > 0) {
+      chatDialog.style.minWidth = `calc(${standBox.w} * var(--bs))`;
+      chatDialog.style.minHeight = `calc(${standBox.h} * var(--bs))`;
+    }
+    chatBubble.style.transform = 'none';
+  }
+  showChat(wpSpeakerName('Arona'), text);
+  wpNote('navSay', { key, lang, text });
+  const openNav = () => {
+    if (wpNavSayPanel !== key || tok !== wpTok || seq !== wpDialogSeq || exporting || !wpActive()) return;
+    wpNavSayPanel = null;
+    if (key === 'duty') toggleSidebar(true);
+    else if (key === 'rank') toggleRankPanel(true);
+    else if (key === 'wallpaper') { toggleSettingsPanel(true); switchSettingsTab('wall'); }
+    else if (key === 'export') openExportPanel();
+    else if (key === 'settings') toggleSettingsPanel(true);
+  };
+  const navTimer = setTimeout(() => {
+    wpFxTimers.delete(navTimer);
+    if (wpNavTimer === navTimer) wpNavTimer = null;
+    openNav();
+  }, 350);
+  wpNavTimer = navTimer;
+  wpFxTimers.add(navTimer);
+  // 2026-12-27：導覽台詞是「無語音」句 → 沿用既有泡泡時長規則＝表上 Duration（ms）或預設 2.2s
+  // （docs/ui-theme.md:1121；arona_nav_lines.json 沒有 duration → 2.2s）。到時收泡泡＋清 wpDialogBusy。
+  // 舊版設了 wpDialogBusy=true 就沒人清（wpPlayDialog 的 finally 要 seq 相符，但這裡沒跑 wpPlayDialog）
+  // → Stand 的 BodyTouch（wpStandBodyTouch：if (wpDialogBusy) return false）從第一次按導覽列後永久失效，
+  // 泡泡也永不自動收。seq 守衛：期間若被新對話／新導覽／換 state 打斷，舊計時器不動作。
+  const WP_NAV_HOLD_MS = 2200;
+  const holdTimer = setTimeout(() => {
+    wpFxTimers.delete(holdTimer);
+    if (wpNavHoldTimer === holdTimer) wpNavHoldTimer = null;
+    if (tok !== wpTok || seq !== wpDialogSeq) return;
+    wpDialogBusy = false;
+    hideChat();
+  }, WP_NAV_HOLD_MS);
+  wpNavHoldTimer = holdTimer;
+  wpFxTimers.add(holdTimer);
+  return true;
+}
+// 進廳（playStart／memoryLobbySkip 呼叫）：背景 track 0 常駐 → 隨機挑一個 idle state
+function startWorkpageScene() {
+  const wp = workpageFor(currentLobby);
+  if (!wp || !spine) return;
+  // Player.OnEnable（SPEC §3.2）：所有 actor 先停用、EnableFxEnter(false)、EnableFxExit(false)，
+  // 再隨機挑一個 isIdle actor SetActive(true) → Actor.OnEnable。
+  wpEnableFxEnter(false, wpTok);
+  wpEnableFxExit(false, wpTok);
+  // NIGHT-SPEC §2：日夜開關重建時由 wpSetVariant 接管進場；正常進廳仍走 startWorkpageScene。
+  // 以 wpSwitchTok 快照比對：wpSetVariant 會 ++wpSwitchTok，令本輪 startWorkpageScene 讓路。
+  if (wpSwitchTok !== wpSwitchTokAtPlayStart) return;
+  // NIGHT-SPEC §3：startWorkpageScene 認得目前變體（wpVariant），
+  // 骨架／狀態／台詞／立繪／粒子已由 wpSetVariant 或 loadLobby 依變體建好。
+  const bgName = (WP_DATA && WP_DATA.bgAnim) || wp.bgAnim;
+  if (bgName && has(bgName)) {
+    try {
+      const cur = spine.state.getCurrent(0);
+      if (!cur || cur.animation?.name !== bgName) {
+        const e = spine.state.setAnimation(0, bgName, true);
+        if (e) e.mixDuration = 0;
+      }
+    } catch {}
+  }
+  if (exporting || animActive) {   // 匯出：固定一個 idle 姿勢，不跑對話／語音計時
+    const pool = wpIdleStates();
+    const st = pool[0] || wpStates()[0];
+    if (st) {
+      wpTok++; wpState = st;
+      wpEnableFxEnter(wpIsStand(st), wpTok);   // fxEnterRoot 只有 StandActor 非 null（見 wpSetState）
+      wpEnableFxExit(false, wpTok);
+      wpHideEmoticon();
+      wpApplyTracks(st); wpStandShow(wpIsStand(st), wpTok);
+    }
+    return;
+  }
+  const pool = wpIdleStates();
+  if (!pool.length) return;
+  const st = pool[Math.floor(Math.random() * pool.length)];   // OnEnable：Random.Range(0, idleActors.Count)
+  wpNote('start', { pick: st.go || st.name });
+  wpNavSayPanel = null;   // 面板已由 wpNavSay 接手，取消待開排程
+    // 2026-12-26：進場第一句 Enter 對話不可被 Now Loading 黑場（#fade 淡出 0.4s）吃掉——
+  // startWorkpageScene 在 fadeOut() 後 3 個 rAF 就被呼叫，此時黑場還蓋著畫面。
+  // 等 #fade 真正淡完（transitionend／保險 700ms）再起狀態機。
+  // 若 transitionend 未到、setTimeout 又被背景節流／超車，進場狀態機不能停擺：
+  // 以一次性補發排程（wpSetState 由 wpTok／目前大廳雙重守衛，重入無害）。
+  const lobbyAt = currentLobby;
+  const kick = () => {
+    if (currentLobby !== lobbyAt || !workpageFor(currentLobby) || !spine) return;
+    if (exporting || animActive) return;
+    if (wpState && wpState.go === st.go) return;
+    wpSetState(st);
+  };
+  wpAfterFade(kick);
+  const kickTimer = setTimeout(() => { wpFxTimers.delete(kickTimer); kick(); }, 900);
+  wpFxTimers.add(kickTimer);
+}
+// NIGHT-SPEC §2 切換流程：既有 fadeIn() 黑場（含 Now Loading）→ 完整拆掉目前變體
+// （場景骨架、立繪、粒子、語音、閒置計時器）→ 以另一個變體重建 → wpAfterFade() 起 Enter 對話。
+// BGM 日夜同曲（Theme_22）：不重播、不停，不經 bgm.transition crossfade。
+async function wpSetVariant(next, { persist = true, force = false } = {}) {
+  // 'auto' 不是變體：把**模式**存檔、換算當下該用的變體後照常切（wpTimeMode 給探針／
+  // toggle 外觀讀；wpAutoVariant 07:00–19:00 白天＝遊戲量到的常數，套用到工作頁屬推論）。
+  if (next === 'auto') {
+    const auto = wpAutoVariant();
+    if (persist) { try { localStorage.setItem(WP_TIME_KEY, 'auto'); } catch {} }
+    if (auto === wpVariant && currentLobby === 'Arona_home' && spine) { syncWpTimeToggle(); return true; }
+    const r = await wpSetVariant(auto, { persist: false, force: true });
+    if (r) syncWpTimeToggle();
+    return r;
+  }
+  if (next !== 'day' && next !== 'night') return false;
+  if (!force && next === wpVariant && currentLobby === 'Arona_home' && spine) return false;
+  if (exporting || animActive) return false;
+  const prev = wpVariant;
+  // 讓正在進行的 loadLobby(wpSetVariant) 重建流程作廢
+  wpSwitchTok++;
+  wpVariant = next;
+  if (persist) { try { localStorage.setItem(WP_TIME_KEY, next); } catch {} }
+  syncWpTimeToggle();
+  // 綁定重建代次，避免 concurrent 切換／換廳時舊流程超車。
+  const token = ++wpSwitchTok;
+  const alive = () => token === wpSwitchTok && currentLobby === 'Arona_home' && !!spine;
+  if (currentLobby !== 'Arona_home' || !spine) return true;
+  await fadeIn();
+  if (!alive()) return false;
+  wpReset();
+  wpDestroyStandee();
+  teardownLobbyParticles();
+  const wpEntry = wpSpineEntry('Arona_home');
+  const skelUrl = assetUrl(`assets/spine/${wpSpineKey()}/${wpEntry.skel}`);
+  const atlasUrl = assetUrl(`assets/spine/${wpSpineKey()}/${wpEntry.atlas}`);
+  try {
+    await Promise.all([Assets.load(skelUrl), Assets.load(atlasUrl)]);
+    await ensureLiveAtlas(atlasUrl);
+  } catch (e) {
+    console.warn('[wp-time] 骨架載入失敗', e?.message || e);
+  }
+  if (!alive()) return false;
+  try {
+    const oldTex = collectTextures(spine);
+    try { spine.removeFromParent(); } catch {}
+    try { spine.destroy(); } catch {}
+    destroyTextures(oldTex);
+  } catch {}
+  spine = Spine.from({ skeleton: skelUrl, atlas: atlasUrl, darkTint: DARK_TINT_MODE });
+  spine.__baLobby = 'Arona_home';
+  spine.__baSpineKey = wpSpineKey();
+  spine.ticker = app.ticker;
+  fixAdditiveSlots(spine);
+  try { await prepareHdrLights(spine, atlasUrl); } catch (e) { log('[wp-time] hdr prepare 失敗: ' + (e?.message || e)); }
+  if (!alive()) return false;
+  const layerRoot = (baPostOn && postWrap && postWrap.parent === app.stage) ? postWrap : app.stage;
+  layerRoot.addChild(spine);
+  loadIdleClip(null, 'Arona_home');
+  idleClip = resolveIdleClip();
+  setAnimationWithClipMix(0, idleClip, true);
+  fitted = false;
+  fitScene();
+  syncBackdropBlurConfig();
+  await wpCreateStandee('Arona_home', wpVariant, alive);
+  if (!alive()) return false;
+  initLobbyParticles('Arona_home');
+  syncHomeBody();
+  log(`[wp-time] ${prev} → ${wpVariant} 骨架=${wpSpineKey()} (${skelUrl}) bgm=${bgmFilename}`);
+  // 由 wpAfterFade 起該變體的 Enter 對話（替換 startWorkpageScene 的隨機挑選，
+  // 讓開關切換後必定進入 wpSetState → wpPlayDialog(1)）。
+  const pool = wpIdleStates();
+  const st = pool[Math.floor(Math.random() * pool.length)] || wpStates()[0];
+  if (st) wpAfterFade(() => { if (alive()) wpSetState(st); });
+  fadeOut();
+  return true;
+}
+function wpAfterFade(cb) {
+  let el = null;
+  try { el = document.getElementById('fade'); } catch {}
+  let op = 0;
+  try { op = el ? (parseFloat(getComputedStyle(el).opacity) || 0) : 0; } catch {}
+  if (!el || (!el.classList.contains('on') && op <= 0.02)) { cb(); return; }
+  let done = false;
+  const fin = () => {
+    if (done) return; done = true;
+    try { el.removeEventListener('transitionend', onEnd); } catch {}
+    clearTimeout(tid);
+    cb();
+  };
+  const onEnd = (e) => { if (e.target === el && e.propertyName === 'opacity') fin(); };
+  el.addEventListener('transitionend', onEnd);
+  const tid = setTimeout(fin, 700);
+}
+// 點擊命中：目前 state 的 BoxCollider（actor 本地座標 ×100 = UI px；螢幕座標同 positionWorkpageChat）
+function wpColliderRect(state) {
+  const col = state && state.collider;
+  if (!col || !col.enabled) return null;
+  const cs = charScale * (cam?.scale || 1);
+  const vw = app.renderer.width, vh = app.renderer.height;
+  const ax = vw / 2, ay = vh * 0.5 + sceneBiasY;
+  const cx = ax + (state.pos[0] * 100 + col.center[0] * 100) * cs;
+  const cy = ay - (state.pos[1] * 100 + col.center[1] * 100) * cs;
+  const hw = col.size[0] * 50 * cs, hh = col.size[1] * 50 * cs;
+  return { x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh };
+}
+function wpInteract() {
+  if (!wpActive() || !spine || !wpState) return false;
+  if (wpBusy) return false;
+  const st = wpState;
+  const tracks = st.interactionTracks || [];
+  if (!tracks.length) return false;   // Stand：無互動軌（collider 也停用）
+  const tok = wpTok;
+  wpBusy = true;
+  wpNote('interact', { state: st.go || st.name, tracks: tracks.map(t => t.anim) });
+  let dur = 0;
+  for (const tr of tracks) {
+    if (!has(tr.anim)) continue;
+    try {
+      const e = spine.state.setAnimation(tr.track, tr.anim, false);
+      const mix = tr.mix || 0.2;
+      if (e) e.mixDuration = mix;
+      const anim = spine.state.data.skeletonData.findAnimation(tr.anim);
+      const d = anim ? anim.duration : 0;   // 遊戲：max(TrackEntry.delay(0) + clip.duration)，MixDuration 不計（il2cpp Actor.Interact 複核）
+      if (d > dur) dur = d;
+    } catch {}
+  }
+    const fxOff = st.fxExitTimeOffset ?? -0.4;
+    const fxDelay = Math.max(0, fxOff + dur);
+    wpNote('fx', { phase: 'interact', state: st.go || st.name, dur: +dur.toFixed(3),
+      offset: fxOff, delay: +fxDelay.toFixed(3) });
+
+  wpPlayDialog(2, tok);   // actor.Interact(duration) → PlayDialog(Exit=2)
+  wpPlayEmoticon(st, tok);   // → emoticonParent.localScale=0.01 + SetActive(true)
+  wpCoPlayFxExit(fxDelay, tok);   // CoPlayFxExit(delay)：表情起後 duration−0.4（idle）／0（Stand）
+  wpFxSleep(Math.max(0, dur * 1000), tok).then(() => {
+    if (tok !== wpTok) return;
+    wpBusy = false;
+    const next = wpFindState(st.after || 'Stand');
+    if (next) wpSetState(next);   // SetAnimation(stateAfterInteraction) → Stand.OnEnable → FxEnter 開、FxExit 關
+  });
+  return true;
+}
+function wpTapAt(px, py) {
+  if (!wpActive() || !spine) return false;
+  if (exporting || animActive || preview) return false;
+  if (state.introBlock) return false;
+  const r = wpColliderRect(wpState);
+  if (!r) return false;
+  if (px < r.x0 || px > r.x1 || py < r.y0 || py > r.y1) return false;
+  return wpInteract();
+}
+function wpReset() {
+  wpTok++;
+  wpLipStop();   // 口型收尾（重建／換廳時還原待機嘴形；wpLipTick 的 tok 守衛也會讓它停擺）
+  wpNavSayPanel = null;
+  wpNavClearTimers();
+  wpDialogBusy = false;
+  wpBusy = false;
+  wpState = null;
+  wpBubbleTL = null;
+  wpActiveBox = null;
+  if (wpIdleTimer) { clearTimeout(wpIdleTimer); wpIdleTimer = null; }
+  for (const fin of [...wpFxTimers]) { try { clearTimeout(fin); } catch {} wpFxTimers.delete(fin); }
+  for (const fin of [...wpFxWaiters]) { try { clearTimeout(fin); } catch {} wpFxWaiters.delete(fin); }
+  wpFxWakeAll();
+  wpFxApi = null;
+  wpFxGates = null;
+  wpDestroyStandee();
+  wpStopAudio();
+  wpWakeAll();
+  try {
+    if (chatDialog.classList.contains('show')) hideChat();
+    delete chatDialog.dataset.wp;
+    wpClearBoxStyle();
+  } catch {}
 }
 
 // ---- memorial intro white flash (rebuilt 1:1 from the game Timeline) ----
@@ -4369,6 +5767,7 @@ function playStart() {
     if (!idleClip) idleClip = resolveIdleClip();
     setAnimationWithClipMix(0, idleClip, true);
     startBgSequence();
+    startWorkpageScene();
     log(`[wallpaper] 直接進 Idle（跳過開場）→ ${idleClip}`);
     return;
   }
@@ -4449,6 +5848,7 @@ function playStart() {
           matchControlWindow(tl, extraGroupKeys.length, extraClips));
       }
       startBgSequence();
+      startWorkpageScene();
       log(`[timeline] ${currentLobby}: ${bodyClips.length} body clips, ${bySkel.size - 1} extra skeleton(s), total ${tl.duration}s`);
       syncSkipBtn();
       return;
@@ -4474,6 +5874,7 @@ function playStart() {
     setAnimationWithClipMix(0, idleClip, true);
     startBgSequence();
   }
+  startWorkpageScene();
   syncSkipBtn();
   ensureBaseRandom();   // introBlock 期間 job 會自行等待，不會提前播
 }
@@ -4501,6 +5902,7 @@ function memoryLobbySkip() {
   extraVisibility = [];
   setAnimationWithClipMix(0, idleClip || 'Idle_01', true);
   startBgSequence({ skip: true });
+  startWorkpageScene();
   log('skip to idle');
   syncSkipBtn();
 }
@@ -4541,6 +5943,104 @@ window.ba_debug = {
   }),
   isIdle: () => isIdleForInteraction(),
   triggerTalk: () => playTalk(),
+  // 2026-12-26：彩奈的大廳（workpage）狀態機／對話／語音探針
+  wpCollider: () => wpColliderRect(wpState),
+  wpProbe: () => ({
+    active: wpActive(),
+    lobby: currentLobby,
+    variant: wpVariant,
+    spineKey: spine ? (spine.__baSpineKey || (workpageFor(currentLobby) ? wpSpineKey() : null)) : null,
+    // Spine 執行期 SkeletonData 沒有 .skeleton.name 欄位（實測恆 null），
+    // 改由載入時標記的 __baSpineKey 對應 lobby_index 的 skel 檔名，讓探針能驗證骨架真換過。
+    spineSkel: (() => {
+      const key = spine && spine.__baSpineKey;
+      return key && LOBBY_INDEX[key] ? LOBBY_INDEX[key].skel : null;
+    })(),
+    state: wpState ? { name: wpState.name, go: wpState.go, category: wpState.category, isIdle: wpState.isIdle, characterId: wpState.characterId } : null,
+    busy: wpBusy,
+    dialogBusy: wpDialogBusy,
+    wpTimers: wpFxTimers.size,
+    bubble: chatDialog.classList.contains('show')
+      ? { text: chatText.textContent, dtype: chatDialog.dataset.dtype, lang: chatDialog.dataset.lang } : null,
+    // 2026-12-30：口型探針（只驅動站立立繪 wpStandee；sceneMouths＝場景骨架嘴形 slot 現值、stateGo＝狀態 go 名）
+    lip: wpLipProbe(),
+    // 2026-12-26：Stand 的 Dummy 動畫沒有 AttachmentTimeline（setup pose 只有 11 個背景 slot），
+    // 真正角色由另載的 wpStandee（arona_spr / np0035_spr）渲染；兩者分開量測。
+    visible: (() => {
+      if (!wpActive() || !spine || !spine.skeleton) return null;
+      try {
+        const sk = spine.skeleton;
+        let attached = 0;
+        for (const slot of sk.slots) if (slot.attachment) attached++;
+        return { slots: sk.slots.length, attached, bones: sk.bones.length,
+          t0: (() => { const e = spine.state.tracks[0]; return e && e.animation ? e.animation.name : null; })() };
+      } catch { return null; }
+    })(),
+    standee: (() => {
+      if (!wpStandee || !wpStandee.skeleton) return null;
+      try {
+        const sk = wpStandee.skeleton;
+        let attached = 0;
+        for (const slot of sk.slots) if (slot.attachment) attached++;
+        const tr = (i) => { const e = wpStandee.state.tracks[i]; return e && e.animation ? e.animation.name : null; };
+        const g = wpStandee.toGlobal({ x: 0, y: 0 });
+        return {
+          visible: !!wpStandee.visible, slots: sk.slots.length, attached,
+          t0: tr(0), t1: tr(1), t2: tr(2),
+          x: +g.x.toFixed(1), y: +g.y.toFixed(1), scale: +wpStandee.scale.x.toFixed(5),
+          blinkCount: wpBlinkCount, busy: wpStandBusy,
+          // Landing-SPEC §3 探針：嘴形 slot 的**目前 attachment 名**（Mouse_／Mouth_…）
+          // 與掛載中的 clip 名——探針在語音播放的指定時間點量這個值。
+          mouth: wpLipProbe(),
+          bodyTouch: wpStandeeCfg?.bodyTouch ? wpStandCorners(wpStandeeCfg.bodyTouch) : null,
+          hairpat: wpStandeeCfg?.ik?.hairpat ? wpStandCorners(wpStandeeCfg.ik.hairpat) : null,
+        };
+      } catch { return null; }
+    })(),
+    // 2026-12-27：工作頁特效（同一份 particleSystems 的 gate 狀態，非第二套引擎）。
+    // groups 列出目前作用中的 GO 分支與各群組存活粒子數；bgfx 列位置與存活數（Day 4／Night 8）。
+    fx: (() => {
+      if (!wpActive() || !wpFxApi || !particlesFxEnabled()) return null;
+      const groups = {};
+      const bgfx = [];
+      for (const sys of particleSystems) {
+        const g = sys.wpGroup;
+        if (!g) continue;
+        if (g === 'BGFX') {
+          // 與 tickLobbyParticles 同一判準：g.enabled=false 時不列（突变测试 (d)① 要能變紅）
+          if (sys.wpBgfx && sys.wpEnabled) bgfx.push({ name: sys.def.name, world: sys.def.world,
+            world3d: sys.def.world3d, prewarm: !!sys.def.prewarm, live: sys.parts.length,
+            container: [Math.round(sys.container.position.x), Math.round(sys.container.position.y)] });
+          continue;
+        }
+        const cur = groups[g] || (groups[g] = { enabled: false, systems: 0, live: 0 });
+        cur.systems++;
+        cur.live += sys.parts.length;
+        if (sys.wpEnabled) cur.enabled = true;
+      }
+      return {
+        enabled: true,
+        bgfxEnabled: !!(wpFxApi && wpFxApi.bgfx && wpFxApi.bgfx.enabled),
+        gates: wpFxGates ? { ...wpFxGates } : null,
+        groups,
+        bgfx: bgfx.sort((a, b) => a.name.localeCompare(b.name)),
+        total: particleSystems.reduce((n, s) => n + s.parts.length, 0),
+      };
+    })(),
+    log: wpLog.slice(-30),
+  }),
+  wpInteract: () => wpInteract(),
+  wpTapAt: (x, y) => wpTapAt(x, y),
+  wpLipProbe: () => wpLipProbe(),
+  // 2026-12-28 落地探針：直接指定狀態（探針驗類別 79 的 watchpot 語音時不必等隨機挑選）。
+  // 只包 wpFindState＋wpSetState，守衛同 wpSetState 自身的 wpTok／exporting。
+  wpSetState: (name) => {
+    // 接受 state.name 或 state.go（夜間有兩個同名 'PlanaSit'（cat 48/79），go 不同：
+    // PlanaSitActor／PlanaPotActor——探針以 go 指定類別 79 的 watchpot 狀態）
+    const st = wpStates().find((s) => s.name === name || s.go === name);
+    if (st) wpSetState(st);
+    return !!st;
+  },
   subtitleProbe: (v) => subtitleFor(v),
   playVoiceProbe: (v) => playVoice(v),
   typeProbe: (v) => dialogTypeFor(v),
@@ -4783,8 +6283,8 @@ window.ba_debug = {
     return out;
   },
   post: {
-    on: () => { baPostOn = true; try { localStorage.setItem('ba_post', '1'); } catch {} applyPostGrade(currentLobby); return baPostOn; },
-    off: () => { baPostOn = false; try { localStorage.setItem('ba_post', '0'); } catch {} syncFlashFilters(); return baPostOn; },
+    on: () => { baPostOn = true; try { localStorage.setItem('ba_post', '1'); } catch {} applyPostGrade(currentLobby); { const ck = document.getElementById('setPostCk'); if (ck) ck.checked = true; } return baPostOn; },
+    off: () => { baPostOn = false; try { localStorage.setItem('ba_post', '0'); } catch {} syncFlashFilters(); { const ck = document.getElementById('setPostCk'); if (ck) ck.checked = false; } return baPostOn; },
     mode: (m) => { if (m === 'faithful' || m === 'mild') { POST_MODE = m; try { localStorage.setItem('ba_post_mode', m); } catch {} applyPostGrade(currentLobby); } return POST_MODE; },
     get status() { return { on: baPostOn, mode: POST_MODE, cfg: baPostCfgFor(currentLobby), filter: !!baPostFilter, stageF: app?.stage?.filters?.length ?? 0, onStage: !!(baPostFilter && app?.stage?.filters?.some(f => f === baPostFilter)) }; },
     apply: (lobby) => applyPostGrade(lobby || currentLobby),
@@ -5302,6 +6802,7 @@ window.ba_debug = {
     return { i, type: c.constructor?.name, label: c.label || null, slots: c.skeleton ? c.skeleton.slots.length : null, bounds: b };
   }),
   selectLobby: (key) => selectLobby(key),
+  wpSetVariant: (v, opts) => wpSetVariant(v, opts),
   showProbe: (text) => showChat('TEST', text),
   dbgSpineTree: () => {
     const walk = (o, d, lim) => {
@@ -5801,7 +7302,7 @@ window.ba_debug = {
     cameraTargetY,
   }),
   dbgExport: () => ({ exporting, animActive, animAbort, exportingDlg: !!exportBalloonActive }),
-  ui: { toast: showToast, err: showErr, fadeIn, fadeOut, nlTipFixed: (id) => { _nlTipFixedId = id; }, nlTipInfo: () => ({ lang: uiLang, key: _nlTipImgKey, fixed: _nlTipFixedId }) },
+  ui: { toast: showToast, err: showErr, fadeIn, fadeOut, nlTipFixed: () => {}, nlTipInfo: () => ({ lang: uiLang, key: null, fixed: null }) },
   hudHide: () => ({ idle: hud.classList.contains('idle'), manual: hudManualHidden, ms: HUD_IDLE_MS }),
   bgm: () => ({ file: bgmFilename, src: bgmAudio ? String(bgmAudio.src).split('/').pop() : null, paused: bgmAudio ? bgmAudio.paused : null, dead: bgmAudio ? !!bgmAudio.__bgmDead : null }),
   anim: {
@@ -5820,6 +7321,25 @@ window.ba_debug = {
 // 語音不即時播放：依 lobby_voice_schedule.json 用 OfflineAudioContext 預混成 PCM
 // 給 ffmpeg；對話框是 DOM 疊層（readPixels 拍不到），由時間軸驅動直接畫進 canvas。
 let exporting = false;
+// 匯出影片期間鎖定互動（2026-12-25 使用者要求）：大廳點擊、UI 按鈕、鍵盤快捷、滾輪、右鍵全部擋掉，
+// 只放行錄製徽章的停止鈕（#recBadge 內）。window capture 階段 stopImmediatePropagation → 事件不會
+// 傳到 document／目標元素，window 上的 bubble listener（大廳 onGesture、Touch-Effect input-controller）
+// 也收不到。為什麼要鎖：匯出是離線逐幀推進（app.ticker 已停、spine.autoUpdate=false），期間的點擊／
+// 按鍵會觸發語音、換廳、開面板或改到匯出狀態，讓影片內容與畫面對不上。
+const REC_LOCK_EVENTS = [
+  'pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'click', 'dblclick',
+  'auxclick', 'contextmenu', 'wheel', 'touchstart', 'touchmove', 'touchend', 'dragstart', 'dragover', 'drop',
+  'keydown', 'keypress', 'keyup',
+];
+for (const ev of REC_LOCK_EVENTS) {
+  window.addEventListener(ev, (e) => {
+    if (!exporting) return;
+    const t = e.target;
+    if (t && typeof t.closest === 'function' && t.closest('#recBadge')) return;   // 只放行停止鈕
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
+}
 let recRestore = null;     // renderer 原狀態（resize 復原用）
 let recSizeStr = '';
 let animActive = false;
@@ -5886,12 +7406,57 @@ function confirmOpen() {
   return !!box && box.classList.contains('show');
 }
 
+// UX-SPEC §3「從首頁匯出」：清單沿用設定→桌布分頁的同一份已安裝大廳（ORDER），
+// 排除夜間骨架 Arona_home_night 與資源複本；預設＝ba_lastLobby 若是一般廳，否則第一座。
+let _homeExportTarget = '';
+function homeExportChoices() {
+  return (ORDER || []).filter((k) => k !== 'Arona_home_night' && !lobbyGroupInfo(k).isDup);
+}
+function syncHomeExportSelector() {
+  const row = document.getElementById('expHomeRow');
+  const sel = document.getElementById('expHomeSel');
+  const note = document.getElementById('expHomeEmpty');
+  const start = expStart;
+  if (!row) return;
+  const home = wpActive();
+  row.hidden = !home;
+  const choices = home ? homeExportChoices() : [];
+  if (sel) {
+    sel.replaceChildren();
+    for (const key of choices) {
+      const opt = document.createElement('option');
+      opt.value = key;
+      const info = lobbyGroupInfo(key);
+      opt.textContent = lobbyDisplayLabel(key) + (info.labels.length ? ' · ' + info.labels.join(' ') : '');
+      sel.appendChild(opt);
+    }
+    let remembered = '';
+    try { remembered = localStorage.getItem('ba_lastLobby') || ''; } catch {}
+    // UX-SPEC §3 原文：「預設＝ba_lastLobby 若是一般廳，否則第一座」。
+    // 一般廳＝非首頁工作頁（workpageFor(k)==null；Arona_home 是首頁不是一般廳——loadLobby('Arona_home')
+    // 會把 ba_lastLobby 寫成 'Arona_home'，不能因此把首頁當預設）。2026-12-27 移除舊版「Arona_home 優先」。
+    const general = choices.filter((k) => !workpageFor(k));
+    const target = choices.includes(_homeExportTarget) ? _homeExportTarget
+      : (general.includes(remembered) ? remembered : (general[0] || ''));
+    _homeExportTarget = target;
+    sel.value = target;
+    sel.disabled = choices.length === 0;
+  }
+  if (note) note.hidden = !home || choices.length > 0;
+  if (start) {
+    start.dataset.homeTarget = home ? (_homeExportTarget || '') : '';
+    if (home && choices.length === 0) start.classList.add('dis');
+    else start.classList.remove('dis');
+  }
+}
 function openExportPanel() {
+  if (exporting) return;
   if (!spine) { showToast(t('msg.noChar')); return; }
+  syncHomeExportSelector();
   const trigger = _lastClickTarget || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null) || btnCtlExport;
   // 用在地化角色名（同 HUD）：日文模式顯示 "Aru" 這種 ASCII 名很突兀
   const expRec = (typeof studentForLobby === 'function') ? studentForLobby(currentLobby) : null;
-  expChar.textContent = (typeof studentDisplay === 'function' ? studentDisplay(expRec) : null) || prettyName(currentLobby);
+  expChar.textContent = (typeof studentDisplay === 'function' ? studentDisplay(expRec) : null) || lobbyDisplayLabel(currentLobby);
   const talks = animNames().filter(n => n.startsWith('Talk_') && n.endsWith('_M')).sort();
   expTalkSel.innerHTML = '';
   for (const t of talks) {
@@ -5923,6 +7488,7 @@ const settingsBackdrop = document.getElementById('settingsBackdrop');
 const setLangSegs = document.getElementById('setLangSegs');
 const setCursorCk = document.getElementById('setCursorCk');
 const setClickFxCk = document.getElementById('setClickFxCk');
+const setPostCk = document.getElementById('setPostCk');
 const setClickFxStyle = document.getElementById('setClickFxStyle');
 const setJpOnlyCk = document.getElementById('setJpOnlyCk');
 const setAssetsStatus = document.getElementById('setAssetsStatus');
@@ -5953,7 +7519,7 @@ function setUiLanguage(mode) {
 function applyDocLang() {
   try { document.documentElement.lang = i18nTag(uiLang); } catch {}
   try { document.documentElement.style.setProperty('--uiFont', uiFontFor(uiLang)); } catch {}   // UI 2.0：介面字體跟遊戲（TW=Noto Sans TC／JP·KR·EN=Malgun）
-  try { preloadNlTips(); } catch {}   // UI 2.5r：預載目前語言的 Now Loading Tip 卡貼圖
+  // 2026-12-25：Now Loading Tip 改文字提示（nlTip.*），不再預載/顯示遊戲 tip 原圖
 }
 // UI 2.0（2026-12-18）：介面字體按語言選——與 #chatDialog 的 --chatFont / balloonFont 同一套規則。
 // 之前 :root 的 --uiFont 寫死 Malgun 領頭 → zh-TW 介面被 Malgun（韓文字型）渲染，與遊戲 TW 不符。
@@ -6229,10 +7795,31 @@ function settingsStr(key, dflt) {
   } catch { return dflt; }
 }
 
+// 點擊特效樣式：2026-12-25 整包換 Touch-Effect 後預設改 'authentic'。
+// 舊版本預設是 'legacy'，多數既有使用者 localStorage 已存了 ba_clickfx_style='legacy'（只是沿用預設，
+// 並非明確偏好舊仿製），若只改 default 參數會讓他們永遠停在舊版。這裡做一次性遷移：
+//   尚未有遷移標記且值為 'legacy' → 升為 'authentic' 並打標記；
+//   遷移之後使用者若主動切回「舊版仿製」（change handler 也打標記），尊重其選擇不再覆蓋。
+function resolveClickFxStyle() {
+  const KEY = 'ba_clickfx_style', MIG = 'ba_clickfx_te_v1';
+  try {
+    const cur = localStorage.getItem(KEY);
+    if (localStorage.getItem(MIG) !== '1') {
+      if (cur === null || cur === 'legacy') {
+        try { localStorage.setItem(KEY, 'authentic'); localStorage.setItem(MIG, '1'); } catch {}
+        return 'authentic';
+      }
+      try { localStorage.setItem(MIG, '1'); } catch {}
+    }
+    return settingsStr(KEY, 'authentic');
+  } catch { return 'authentic'; }
+}
+
 function syncSettingsEffectCks() {
   if (setCursorCk) setCursorCk.checked = settingsPref('ba_cursor', true);
   if (setClickFxCk) setClickFxCk.checked = settingsPref('ba_clickfx', true);
-  if (setClickFxStyle) setClickFxStyle.value = settingsStr('ba_clickfx_style', 'legacy');
+  if (setPostCk) setPostCk.checked = baPostOn;   // 2026-12-23：濾鏡效果移入設定→視覺效果
+  if (setClickFxStyle) setClickFxStyle.value = resolveClickFxStyle();
   if (setJpOnlyCk) setJpOnlyCk.checked = settingsPref('ba_jpOnly', true);
   if (setStatsCk) setStatsCk.checked = statsEnabled();
   const pck = document.getElementById('setParticlesCk');
@@ -6360,12 +7947,12 @@ function spacePackName(p) {
     const lang = /^KR_/i.test(vf) ? t('pack.voiceKr') : /^JP_/i.test(vf) ? t('pack.voiceJp') : '';
     const f = vf.replace(/^(JP|KR|CN|EN|TW)_/i, '');
     const rec = (typeof studentForLobby === 'function') ? studentForLobby(f) : null;
-    return { title: human(rec, prettyName(f)), sub: lang };
+    return { title: human(rec, lobbyDisplayLabel(f + '_home')), sub: lang };
   }
   if (p.kind === 'lobby') {
     const lk = key.replace(/^lobby\//, '');
     const rec = (typeof studentForLobby === 'function') ? studentForLobby(lk) : null;
-    return { title: human(rec, prettyName(lk)), sub: '' };
+    return { title: human(rec, lobbyDisplayLabel(lk)), sub: '' };
   }
   return { title: p.name || key, sub: '' };
 }
@@ -6405,8 +7992,7 @@ function spaceMissingLobbies() {
 function spaceLobbyDisplay(key) {
   let info = null;
   try { info = lobbyGroupInfo(key); } catch {}
-  const rec = (typeof studentForLobby === 'function') ? studentForLobby(key) : null;
-  const base = (typeof studentDisplay === 'function' ? studentDisplay(rec) : null) || prettyName(key);
+  const base = lobbyDisplayLabel(key);
   const v = (info && info.labels.length) ? `（${info.labels.join('・')}）` : '';
   return base + v;
 }
@@ -6427,7 +8013,7 @@ function spaceInstalledRow(p, usedBy) {
     info.push(`<span class="spaceMeta">${escapeHtml(t('set.space.usedBy', { n: usedBy[p.key].size }))}</span>`);
   }
   if (!p.present) info.push(`<span class="warn">${ICO.warn}</span>`);
-  return `<div class="spaceRow" data-key="${escapeHtml(p.key)}" title="${escapeHtml(p.key)}">`
+  return `<div class="spaceRow" data-key="${escapeHtml(p.key)}" title="${escapeHtml(dn.title)}">`
     + `<span class="spaceName sg-cell" title="${escapeHtml(dn.title)}">${escapeHtml(dn.title)}</span>`
     + `<span class="sg-cell sg-info">${info.join(' ')}</span>`
     + `<span class="spaceSize sg-num">${fmtBytes(p.size)}</span>`
@@ -6445,7 +8031,7 @@ function spaceMissingRow(m) {
     ? `<span class="spaceKey">${escapeHtml(pct != null
         ? t('set.space.dlPct', { pct: Math.round(pct) })
         : t('set.space.downloading'))}</span>`
-    : `<span class="spaceKey">${escapeHtml(k)}</span>`;
+    : '';
   return `<div class="spaceRow" data-lobby="${escapeHtml(k)}">`
     + `<span class="spaceName sg-cell">${escapeHtml(spaceLobbyDisplay(k))}</span>`
     + `<span class="sg-cell sg-info">${info}</span>`
@@ -6477,14 +8063,25 @@ async function renderRankList(force = false) {
   // 參與人數取各間去重數的最大值（不同間有重疊，這是下界，誠實不灌水）
   const parts = Math.max(0, ...rows.map(r => r.installs || 0));
   if (summary) summary.textContent = t('set.rankSummary', { days: _rankDays, n: rows.length, m: parts });
+  // 同 display 撞名（同角色多廳）→ 官方短名／「原版」標籤區隔；不顯示資源 key（CH####／*_home）
+  const rankDisp = (k) => lobbyDisplayLabel(k);
+  const rankDup = {};
+  for (const r of rows) { const d = rankDisp(r.lobby).toLowerCase(); rankDup[d] = (rankDup[d] || 0) + 1; }
   list.innerHTML = rows.map(r => {
     const medal = r.rank <= 3
       ? ICO.medal(['#ffd76b', '#cfd6ff', '#e8a06b'][r.rank - 1], r.rank)
       : `<span class="rankNo">${r.rank}</span>`;
+    const disp = rankDisp(r.lobby);
+    const dup = (rankDup[disp.toLowerCase()] || 0) > 1;
+    const tag = dup ? (lobbyVariantTag(r.lobby, disp) || t('variant.original')) : null;
+    const ico = lobbyIconFile(r.lobby);
+    const face = ico
+      ? `<img src="${escapeHtml(assetUrl(`assets/students/${ico}`))}" alt="" loading="lazy" draggable="false" />`
+      : `<span class="rank-face-ph" aria-hidden="true"></span>`;
     return `<div class="spaceRow">`
       + `<span class="sg-act">${medal}</span>`
-      + `<span class="spaceName sg-cell">${escapeHtml(spaceLobbyDisplay(r.lobby))}</span>`
-      + `<span class="spaceKey sg-cell">${escapeHtml(r.lobby)}</span>`
+      + `<span class="rank-face">${face}</span>`
+      + `<span class="spaceName sg-cell" title="${escapeHtml(disp + (tag ? ' · ' + tag : ''))}">${escapeHtml(disp)}${tag ? `<span class="rank-tag">${escapeHtml(tag)}</span>` : ''}</span>`
       + `<span class="sg-num">${ICO.eye} ${r.views}</span>`
       + `<span class="sg-num">${ICO.timer} ${fmtDur(r.seconds)}</span>`
       + `<span class="sg-num">${ICO.users} ${r.installs}</span>`
@@ -6829,22 +8426,22 @@ function renderWallLobbyList(current) {
     }
     return b;
   };
-  // 重名統計（造型標籤為空時才需要 keyhint）
+  // 重名統計（造型標籤為空時才需要區隔標籤；不露出 lobby key）
   const nameCount = {};
   for (const key of ORDER) {
-    const d = (studentDisplay(studentForLobby(key)) || lobbyDisplayName(key, true) || prettyName(key)).toLowerCase();
+    const d = lobbyDisplayLabel(key).toLowerCase();
     nameCount[d] = (nameCount[d] || 0) + 1;
   }
   if (!q) frag.appendChild(mkRow('', t('set.wall.followPlayer'), null));
   let shown = 0;
   for (const key of ORDER) {
     const info = lobbyGroupInfo(key);
-    const rec = studentForLobby(key);
-    const disp = studentDisplay(rec) || lobbyDisplayName(key, true) || prettyName(key);
+    const disp = lobbyDisplayLabel(key);
     const label = disp + (info.labels.length ? ' · ' + info.labels.join(' ') : '');
     if (q && !(label.toLowerCase().includes(q) || key.toLowerCase().includes(q))) continue;
-    const ico = STUDENT_ICONS[costumeIconKey(key) || info.core] || STUDENT_ICONS[info.core];
-    const hint = (!info.labels.length && (nameCount[disp.toLowerCase()] || 0) > 1) ? key : '';
+    const ico = lobbyIconFile(key);
+    const hint = (!info.labels.length && (nameCount[disp.toLowerCase()] || 0) > 1)
+      ? (lobbyVariantTag(key, disp) || t('variant.original')) : '';
     frag.appendChild(mkRow(key, label, ico, hint));
     shown++;
   }
@@ -7315,7 +8912,7 @@ async function startAnimExport() {
     fps,
     duration,
     ext,
-    defaultName: `${currentLobby}_${clipTag}_${Math.round(duration)}s_${recSizeStr}.${ext}`,
+    defaultName: `${lobbyFileBase(currentLobby)}_${clipTag}_${Math.round(duration)}s_${recSizeStr}.${ext}`,
     audioPcm: audio ? audio.pcm : null,
     sampleRate: audio ? audio.sampleRate : 44100,
     channels: audio ? audio.channels : 2,
@@ -7366,6 +8963,7 @@ async function startAnimExport() {
     if (animAbort) break;
     const T = i / fps;
     spine.update(dt);
+    if (wpStandee && wpStandee.visible) wpStandee.update(dt);
     advanceIntroClock(dt);
     // §B 修復（2026-11-08）：匯出時 app.ticker 已 stop ⇒ tickLobbyWater 不跑 ⇒
     // wo31Comp（M⁻¹）與 waterFollow 凍結在匯出開始瞬間，官方 updateSlotObject
@@ -7380,6 +8978,11 @@ async function startAnimExport() {
     }
     try {
       app.render();
+      const fxTouch = window.__baClickFxTouch;
+      if (fxTouch && typeof fxTouch.advanceForExport === 'function') {
+        if (i === 0 && typeof fxTouch.setExporting === 'function') fxTouch.setExporting(true);
+        fxTouch.advanceForExport(dt);
+      }
       const gl = app.canvas.getContext('webgl2') || app.canvas.getContext('webgl');
       gl.readPixels(0, 0, vw, vh, gl.RGBA, gl.UNSIGNED_BYTE, animPixels);
       const img = new ImageData(new Uint8ClampedArray(animPixels.buffer, 0, need), vw, vh);
@@ -7400,6 +9003,12 @@ async function startAnimExport() {
       tickWhiteFlash();
       exportBalloonActive = !!(balloonReady && active && active.text);
       if (exportBalloonActive) drawExportBalloon(c2, vw, vh, active);
+
+      // 點擊特效圖層在 UI 之上：匯出影片同樣疊在最上層（含上游 bloom 光暈）
+      const fxTouchCap = window.__baClickFxTouch;
+      if (fxTouchCap && fxTouchCap.canvas) {
+        try { c2.drawImage(fxTouchCap.canvas, 0, 0, vw, vh); } catch {}
+      }
 
       const blob = await new Promise((r) => scratch.toBlob(r, 'image/webp', 90));
       if (blob && blob.size) window.ba.animFrame(await blob.arrayBuffer());
@@ -7440,6 +9049,7 @@ function stopAnimExport(abort = false) {
 async function cleanupAnimExport() {
   animActive = false;
   exporting = false;
+  try { window.__baClickFxTouch?.setExporting?.(false); } catch {}
   lipActive = false;
   exportBalloonActive = false;
   hideRecBadge();
@@ -7549,23 +9159,36 @@ function applyUiThemeTextures() {
   const map = {
     // v3：遊戲 NGUI Common atlas sprite（出處對照見 index.html UI Kit v3 註解）
     popup: 'popup_bg.png', btnpri: 'btn_primary.png', btnwhite: 'btn_white.png',
+    uitalk: 'Common_Balloon_Type2.png',   // 2026-12-26：彩奈的大廳（workpage）UITalk 氣泡
+    uitalklarge: 'Common_Balloon_LargeType.png',   // 2026-12-26：workpage 6 個 idle actor UITalk / Peek Talk
     tab: 'tab_btn.png', menubg: 'menu_bg.png',
     raius5: 'raius5.png', raius10: 'raius10.png', raius10sel: 'raius10_sel.png',
     raius10btn: 'raius10_btn.png',
     raius20: 'raius20.png', titlebg: 'title_bg.png',
     radioon: 'radio_on.png', radiobg: 'radio_bg.png',
     dotline: 'dotline.png', slide: 'slide_bg.png', circle: 'btn_circle.png',
+    // UI 2.12（2026-12-23）：左欄兩顆改用遊戲原版 sprite（切自 prolog NGUI Common atlas；
+    // 出處見 ui_sprites_meta.json）——學生＝Common_Icon_Student、人氣排行＝
+    // PermanentRaid_Icon_PersonalRank、列表開啟態 X＝Common_Icon_Close。
+    iconstudent: 'icon_student.png', iconrank: 'icon_rank.png', iconclose: 'icon_close.png',
+    iconhome: 'icon_home.png', iconphoto: 'icon_photo.png',   // 首頁導覽列：Common_Top_Home_Btn／Cafe_Icon_Photo
+    // UI 2.13（2026-12-24）：其餘可對應的 SVG 仿製也換回遊戲原版 sprite
+    // （Common_Icon_Info／Skip_Icon／Option／UIHide_Icon／UIHide_Icon2／Search／
+    //  Filter_01／Order／Change／All_Download／Check_B／Option_Sound_Full／Mute／
+    //  Btn_Arrow／Cafe_Icon_Video；拍自同一顆 prolog Common atlas）。
+    iconinfo: 'icon_info.png', iconskip: 'icon_skip.png', iconoption: 'icon_option.png',
+    iconhide: 'icon_hide.png', iconrestore: 'icon_restore.png',
+    iconsearch: 'icon_search.png', iconfilter: 'icon_filter.png', iconorder: 'icon_order.png',
+    iconchange: 'icon_change.png', iconvideo: 'icon_video.png', iconchevron: 'icon_chevron.png',
+    iconsoundon: 'icon_full.png', iconsoundoff: 'icon_mute.png',
+    icondownload: 'icon_download.png', check: 'icon_check.png',
+    iconpinon: 'icon_pin_on.png', iconpinoff: 'icon_pin_off.png',
+    iconlock: 'icon_lock.png', icontime: 'icon_time.png', icontop: 'icon_top.png', iconplay: 'icon_play.png',
     // v2 殘留（loading 等處仍在用）
     dots: 'tex_dots.png', angle: 'angle_deco.png',
     grad: 'grad.png', frame: 'frame_story.png',
   };
-  // HUD 圖示（2026-12-18）：已改 inline SVG（index.html #icoInfo/#icoSkip/#icoStudents），
-  // 不再用 PNG mask 的 --ico；icon_info/icon_skip/icon_menu 不再載入。
-  // （下面只留遊戲紋理 sprite 的 --ba-tex-*。）
-  //
-  //
-  //
-  //
+  // HUD 圖示：剩餘僅 #btnCtlFull／#recStop 等無遊戲原版對應者維持 inline SVG。
   const st = document.documentElement.style;
   for (const [k, f] of Object.entries(map)) {
     st.setProperty(`--ba-tex-${k}`, `url("${assetUrl('assets/ui/' + f)}")`);
@@ -7798,10 +9421,55 @@ function lobbyDisplayName(lobbyKey, short = false) {
   return cut || full;
 }
 
+// ---- 大廳顯示名／頭貼／撞名區隔（2026-12-25 使用者要求）----
+// UI 不露出 CH0070／Yuuka_home 這類資源 key：顯示名優先序＝學生名（students_data）→
+// 官方廳名短名（LocalizeEtc）→ 通用名（C04 九廳等全表皆無名者，用「紀念大廳 N」）。
+function lobbyDisplayLabel(lobbyKey) {
+  const rec = (typeof studentForLobby === 'function') ? studentForLobby(lobbyKey) : null;
+  const n = (rec && studentDisplay(rec)) || lobbyDisplayName(lobbyKey, true)
+    || (rec && (rec.name_tw || rec.name_en || rec.name_jp)) || null;
+  if (n) return n;
+  const num = /(\d+)/.exec(String(lobbyKey || ''));
+  return num ? `${t('lobby.unnamed')} ${Number(num[1])}` : t('lobby.unnamed');
+}
+// 同角色多廳撞名時的區隔標籤（不露出 key）：variant 標籤（泳裝／多人…）→ 官方廳名短名
+// （若與顯示名不同，例「白子＊TERROR」「明日奈(制服)」）→ null（呼叫端再用「原版」）。
+function lobbyVariantTag(lobbyKey, display) {
+  try {
+    const info = lobbyGroupInfo(lobbyKey);
+    if (info.labels && info.labels.length) return info.labels.join(' ');
+  } catch {}
+  const off = lobbyDisplayName(lobbyKey, true);
+  if (off && off !== display) return off;
+  return null;
+}
+// 大廳頭貼檔名（assets/students/）：與側欄／角色介紹同一查找鏈（costumeIconKey → core → 剝後綴）。
+function lobbyIconFile(lobbyKey) {
+  try {
+    const info = lobbyGroupInfo(lobbyKey);
+    const ck = costumeIconKey(lobbyKey);
+    if (ck && STUDENT_ICONS[ck]) return STUDENT_ICONS[ck];
+    if (info.core && STUDENT_ICONS[info.core]) return STUDENT_ICONS[info.core];
+  } catch {}
+  let g = String(lobbyKey || '').toLowerCase(), prev;
+  while (g !== prev) {
+    prev = g;
+    for (const suf of ['_home_gl', '_home', '_gl', '_teen', '_multi']) {
+      if (g.endsWith(suf)) { g = g.slice(0, -suf.length); break; }
+    }
+    if (g.length > 5 && g.startsWith('lobby')) g = g.slice(5);
+  }
+  return STUDENT_ICONS[g] || STUDENT_ICONS[g.replace(/_[a-z0-9]+$/, '')] || STUDENT_ICONS[g.replace(/[0-9]+$/, '')] || null;
+}
+// 檔名用的大廳名（去掉檔案系統非法字元）
+function lobbyFileBase(lobbyKey) {
+  return String(lobbyDisplayLabel(lobbyKey) || '').replace(/[\\/:*?"<>|\r\n\t]+/g, '_').replace(/\s+/g, '_').replace(/^_+|_+$/g, '') || 'lobby';
+}
+
 function renderStudentName(lobbyKey) {
   const rec = studentForLobby(lobbyKey);
   const label = rec ? rec[langField(langMode)] : null;
-  charNameEl.textContent = label || lobbyDisplayName(lobbyKey, true) || prettyName(lobbyKey);
+  charNameEl.textContent = label || lobbyDisplayLabel(lobbyKey);
 }
 
 // ---- 角色介紹面板（ⓘ btnInfo / #infoPanel）----
@@ -7865,20 +9533,10 @@ function renderInfoPanel() {
   const scrollReset = infoScrollLobby !== name;
   infoScrollLobby = name;
   const rec = studentForLobby(name);
-  const displayName = (rec && rec[langField(langMode)]) || prettyName(name);
+  const displayName = studentDisplay(rec) || lobbyDisplayLabel(name);
   infoName.textContent = displayName;
   // 頭貼（與側欄同源：icon_index.json → assets/students/）
-  const core = (SCHEDULE?.lobbies?.[name]?.characterId
-             ?? SCHEDULE?.[name]?.characterId)?.toLowerCase();
-  let g = name.toLowerCase(), prev;
-  while (g !== prev) {
-    prev = g;
-    for (const suf of ['_home_gl', '_home', '_gl', '_teen', '_multi']) {
-      if (g.endsWith(suf)) { g = g.slice(0, -suf.length); break; }
-    }
-    if (g.length > 5 && g.startsWith('lobby')) g = g.slice(5);
-  }
-  const ico = STUDENT_ICONS[costumeIconKey(name)] || STUDENT_ICONS[core] || STUDENT_ICONS[g] || STUDENT_ICONS[g.replace(/_[a-z0-9]+$/, '')] || STUDENT_ICONS[g.replace(/[0-9]+$/, '')];
+  const ico = lobbyIconFile(name);
   if (ico) { infoIcon.src = assetUrl(`assets/students/${ico}`); infoIcon.style.display = ''; }
   else infoIcon.style.display = 'none';
 
@@ -8010,7 +9668,8 @@ function toggleInfoPanel(force) {
 //  * 氣泡靠 dialogActive 常駐跨句；進度條逐句走
 //  * busy='preview'＋自有 block requester：點按/按住手勢全部拒絕（見各 starter）
 let preview = null;   // { groupKey, lobby, lines, idx, audio, lineEl, barEl }
-const SVG_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path class="tri" d="M10.2 8.5l5.3 3.5-5.3 3.5z" fill="currentColor"/><rect class="stop" x="9" y="9" width="6" height="6" rx="1.3" fill="currentColor"/></svg>';
+// 台詞播放鈕＝遊戲 Common_Icon_Play（原版白色圓形播放圖示；mask 上 currentColor）
+const SVG_PLAY = '<span class="play-ico" aria-hidden="true"></span>';
 
 function previewClipFor(voiceId) {
   const anims = SCHEDULE?.lobbies?.[currentLobby]?.animations || {};
@@ -8350,7 +10009,7 @@ function buildSidebarGroups() {
     const mainChild = g.children.find(c => c.info.labels.length === 0) || g.children[0];
     const rec = studentForLobby(mainChild.key);
     g.rec = rec;
-    g.display = studentDisplay(rec) || lobbyDisplayName(mainChild.key, true) || prettyName(mainChild.key);
+    g.display = lobbyDisplayLabel(mainChild.key);
   }
   // 排序語系跟著 UI 語言：日文模式用漢字中文讀音排會像亂排
   return [...groups.values()].sort((a, b) => a.display.localeCompare(b.display, i18nTag(uiLang)));
@@ -8368,19 +10027,17 @@ function groupMatches(g, q) {
   return g.children.some(c => c.key.toLowerCase().includes(q) || variantText(g, c).toLowerCase().includes(q));
 }
 
-const PIN_SVG_OUTLINE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10.2C19 15 12 21 12 21S5 15 5 10.2a7 7 0 0 1 14 0z"/><circle cx="12" cy="10.2" r="2.6"/></svg>';
-const PIN_SVG_FILLED  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 10.2C19 15 12 21 12 21S5 15 5 10.2a7 7 0 0 1 14 0z" fill="currentColor" stroke="none"/><circle cx="12" cy="10.2" r="2.6"/></svg>';
 
-// ---- 手繪 SVG 小圖示（取代彩色 emoji，跨平台一致；同 PIN_SVG 筆觸） ----
+// ---- 小圖示：可對應遊戲 Common atlas 者用原版 sprite（mask／原圖）；其餘才是手繪 SVG ----
 const SVG_OPEN = '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
 const ICO = {
-  flame: SVG_OPEN + '<path d="M12 21.2c-3.9 0-6.7-2.7-6.7-6.4 0-2.4 1.3-4.6 2.9-6.2.4 1.4 1 2.5 1.9 3.2-.3-2.4.5-5 2.4-6.9 2.6 2 4.5 4.8 4.5 8 0 3.7-2.8 8.3-5 8.3z"/><path d="M12 21.2c-1.8 0-3.2-1.3-3.2-2.9 0-1.1.6-2.1 1.3-2.8.2.6.5 1.1.9 1.5-.2-1.1.2-2.3 1-3.2 1.2.9 2.2 2.2 2.2 3.9 0 1.8-1.1 3.5-2.2 3.5z"/></svg>', check: SVG_OPEN + '<path d="M5 12.6l4.3 4.3L19 6.8"/></svg>',
+  flame: SVG_OPEN + '<path d="M12 21.2c-3.9 0-6.7-2.7-6.7-6.4 0-2.4 1.3-4.6 2.9-6.2.4 1.4 1 2.5 1.9 3.2-.3-2.4.5-5 2.4-6.9 2.6 2 4.5 4.8 4.5 8 0 3.7-2.8 8.3-5 8.3z"/><path d="M12 21.2c-1.8 0-3.2-1.3-3.2-2.9 0-1.1.6-2.1 1.3-2.8.2.6.5 1.1.9 1.5-.2-1.1.2-2.3 1-3.2 1.2.9 2.2 2.2 2.2 3.9 0 1.8-1.1 3.5-2.2 3.5z"/></svg>', check: '<span class="svg-ico ico-mask ico-check-m" aria-hidden="true"></span>',
   eye: SVG_OPEN + '<path d="M2.6 12S6.1 5.6 12 5.6 21.4 12 21.4 12 17.9 18.4 12 18.4 2.6 12 2.6 12z"/><circle cx="12" cy="12" r="2.8"/></svg>', pause: SVG_OPEN + '<rect x="7" y="5.5" width="3.4" height="13" rx="1.3" fill="currentColor" stroke="none"/><rect x="13.6" y="5.5" width="3.4" height="13" rx="1.3" fill="currentColor" stroke="none"/></svg>',
-  timer: SVG_OPEN + '<circle cx="12" cy="13.4" r="6.6"/><path d="M12 10.1v3.6l2.3 1.4M9.5 2.6h5M12 2.6v3.9"/></svg>', download: SVG_OPEN + '<path d="M12 4.5v10M8.2 11 12 14.8l3.8-3.8M5 19.5h14"/></svg>',
-  users: SVG_OPEN + '<circle cx="9" cy="8.6" r="3"/><path d="M3.6 19.4c.6-3.1 2.7-4.9 5.4-4.9s4.8 1.8 5.4 4.9"/><circle cx="16.9" cy="9.6" r="2.3"/><path d="M16.7 14.7c2 .3 3.5 1.8 3.9 4.2"/></svg>', close: SVG_OPEN + '<path d="M6.2 6.2 17.8 17.8M17.8 6.2 6.2 17.8"/></svg>',
-  lock: SVG_OPEN + '<rect x="5.5" y="10.5" width="13" height="9.5" rx="2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></svg>', chevron: SVG_OPEN + '<path d="M6.5 9.5 12 15l5.5-5.5"/></svg>',
+  timer: '<span class="svg-ico ico-mask ico-time-m" aria-hidden="true"></span>', download: '<span class="svg-ico ico-dl-sprite" aria-hidden="true"></span>',
+  users: SVG_OPEN + '<circle cx="9" cy="8.6" r="3"/><path d="M3.6 19.4c.6-3.1 2.7-4.9 5.4-4.9s4.8 1.8 5.4 4.9"/><circle cx="16.9" cy="9.6" r="2.3"/><path d="M16.7 14.7c2 .3 3.5 1.8 3.9 4.2"/></svg>', close: '<span class="svg-ico ico-mask ico-close-m" aria-hidden="true"></span>',
+  lock: '<span class="svg-ico ico-mask ico-lock-m" aria-hidden="true"></span>', chevron: '<span class="svg-ico ico-mask ico-chevron-m" aria-hidden="true"></span>',
   warn: SVG_OPEN + '<path d="M12 3.5 22 20H2z"/><path d="M12 9.5v4.5"/><circle cx="12" cy="17" r=".6" fill="currentColor" stroke="none"/></svg>', sortName: SVG_OPEN + '<path d="M7.5 4.5v15M7.5 19.5l-3-3M7.5 19.5l3-3"/><path d="M13 6.5h6.5M13 11.5h4.5M13 16.5h2.5"/></svg>',
-  medal: (color, n) => '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="5"/><path d="M8.6 10.2 6 3.5h3.8L12 7.6l2.2-4.1H18l-2.6 6.7"/><text x="12" y="17" text-anchor="middle" font-size="7" fill="' + color + '" stroke="none">' + n + '</text></svg>', search: SVG_OPEN + '<circle cx="10.8" cy="10.8" r="6.2"/><path d="M15.5 15.5 20 20"/></svg>',
+  medal: (color, n) => '<svg class="svg-ico" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="14" r="5"/><path d="M8.6 10.2 6 3.5h3.8L12 7.6l2.2-4.1H18l-2.6 6.7"/><text x="12" y="17" text-anchor="middle" font-size="7" fill="' + color + '" stroke="none">' + n + '</text></svg>', search: '<span class="svg-ico ico-mask ico-search-m" aria-hidden="true"></span>',
 };
 
 const PIN_KEY = 'ba_pinned';
@@ -8453,7 +10110,16 @@ function renderSidebar() {
     const kids = nameMatch
       ? g.children
       : g.children.filter(c => c.key.toLowerCase().includes(q) || variantText(g, c).toLowerCase().includes(q));
-    for (const c of kids) {
+    // 2026-12-25（使用者要求）：已選擇優先（核取方塊）＝已勾選的值日生排在前面（依角標號碼序）。
+    // 同組內被選中的變體也排到該組最前；其餘維持原本順序（穩定排序）。
+    const orderedKids = _sbSelFirst
+      ? [...kids].sort((a, b) => {
+          const ia = order.indexOf(a.key), ib = order.indexOf(b.key);
+          const sa = ia < 0 ? Infinity : ia, sb = ib < 0 ? Infinity : ib;
+          return sa === sb ? 0 : sa - sb;
+        })
+      : kids;
+    for (const c of orderedKids) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'sp-card';
@@ -8469,7 +10135,7 @@ function renderSidebar() {
       b.appendChild(body);
       const face = document.createElement('span');
       face.className = 'sp-face';
-      const ico = STUDENT_ICONS[costumeIconKey(c.key) || c.info.core] || STUDENT_ICONS[c.info.core];
+      const ico = lobbyIconFile(c.key);
       if (ico) {
         const img = document.createElement('img');
         img.src = assetUrl(`assets/students/${ico}`);
@@ -8479,9 +10145,12 @@ function renderSidebar() {
         face.appendChild(img);
       }
       b.appendChild(face);
-      // 左上標籤：變體（泳裝／新年…）；光桿列撞名時改顯示大廳 key 的前綴（如「Asuna」vs「CH0281」兩個一之瀨明日奈）
+      // 左上標籤：變體（泳裝／新年…）；同角色多廳撞名（無 variant 標籤的光桿列）→
+      // 用官方廳名短名／「原版」區隔，不再露出 CH#### 這類 lobby key。
       const tags = c.info.labels.slice();
-      if (c.info.labels.length === 0 && (_dupCount[(g.display || '').toLowerCase()] || 0) > 1) tags.push(c.key.replace(/(?:_home)?(?:_gl)?$/i, ''));
+      if (c.info.labels.length === 0 && (_bareDup[(g.display || '').toLowerCase()] || 0) > 1) {
+        tags.push(lobbyVariantTag(c.key, g.display) || t('variant.original'));
+      }
       const rk = statsRankOf(c.key);
       const hot = rk && rk.rank <= 10 && _statsTop ? rk : null;
       if (tags.length || hot) {
@@ -8513,7 +10182,6 @@ function renderSidebar() {
       pin.className = 'sp-pin' + (isPin ? ' is-pin' : '');
       pin.title = t('sidebar.pinned');
       pin.setAttribute('role', 'button');
-      pin.innerHTML = isPin ? PIN_SVG_FILLED : PIN_SVG_OUTLINE;
       pin.addEventListener('click', (e) => {
         e.stopPropagation();
         e.preventDefault();
@@ -8544,11 +10212,13 @@ function renderSidebar() {
   const pinnedGroups = groups.filter(g => pinned.has(g.core));
   const restGroups = groups.filter(g => !pinned.has(g.core));
   // 同名組消歧義（如兩個「砂狼白子」：Shiroko_home vs CH0263_home 為不同大廳）：
-  // 無 variant 標籤的光桿列才會撞名，撞名者在名字後附 lobby key。
-  const _dupCount = {};
+  // 只算「沒有 variant 標籤的光桿組」（有 label 的成員本來就靠 label 區隔）；
+  // 撞名時用官方短名／「原版」標籤，不再露出 lobby key。
+  const _bareDup = {};
   for (const g of groups) {
+    if (!g.children.some(c => c.info.labels.length === 0)) continue;
     const d = (g.display || '').toLowerCase();
-    _dupCount[d] = (_dupCount[d] || 0) + 1;
+    _bareDup[d] = (_bareDup[d] || 0) + 1;
   }
   if (_sbSort === 'top') {
     // 人氣排序：組內最佳名次小的在前；無排行壓底（維持名稱序）
@@ -8558,6 +10228,25 @@ function renderSidebar() {
     restGroups.sort(cmp);
   }
   if (_sbDir === 'desc') { pinnedGroups.reverse(); restGroups.reverse(); }   // 排序方向鈕：即時切換、不開選單（S02 024/025）
+  if (_sbSelFirst) {
+    // 2026-12-25（使用者要求）：「已選擇優先」＝核取方塊（與名字／人氣排行並用），
+    // 已勾選的值日生（同組取最小角標號碼）依號碼 1,2,… 排到前面；其餘維持上面算好的排序＋方向。
+    // 釘選／其他兩段各自套用。
+    const selIndex = (g) => {
+      let best = Infinity;
+      for (const c of (g.children || [])) {
+        const i = order.indexOf(c.key);
+        if (i >= 0 && i < best) best = i;
+      }
+      return best;
+    };
+    for (const arr of [pinnedGroups, restGroups]) {
+      const sel = arr.filter(g => selIndex(g) < Infinity).sort((a, b) => selIndex(a) - selIndex(b));
+      const rest = arr.filter(g => selIndex(g) === Infinity);
+      arr.length = 0;
+      arr.push(...sel, ...rest);
+    }
+  }
 
   if (pinnedGroups.length) {
     const h = document.createElement('div');
@@ -8672,7 +10361,9 @@ function spToggleCard(key) {
   if (_spDraft.has(key)) _spDraft.delete(key);
   else if (_spDraft.size >= DUTY_MAX) { showToast(t('picker.maxReached')); return; }
   else _spDraft.add(key);
-  syncCardSelection();
+  // 2026-12-25：已選擇優先（核取方塊）的順序隨勾選變動 → 重建清單（renderSidebar 會保留捲動位置）；其餘排序只更新選取樣式
+  if (_sbSelFirst) renderSidebar();
+  else syncCardSelection();
 }
 
 // 「確認」：草稿寫回。隨機開啟時換一位隨機值日生；有選取且目前大廳不在集合裡時切到第一位
@@ -8756,20 +10447,24 @@ function syncSpFilterUI() {
   document.getElementById('spSecSort')?.classList.toggle('on', _spFTab === 'sort');
   const jp = document.getElementById('spFJpOnly');
   if (jp) jp.checked = _spFDraft.jpOnly;
-  for (const id of ['spSortName', 'spSortTop']) {
+  for (const [id, v] of [['spSortName', 'name'], ['spSortTop', 'top']]) {
     const el = document.getElementById(id);
-    if (el) el.checked = _spFDraft.sort === (id === 'spSortTop' ? 'top' : 'name');
+    if (el) el.checked = _spFDraft.sort === v;
   }
+  const sf = document.getElementById('spSelFirst');
+  if (sf) sf.checked = !!_spFDraft.selFirst;
 }
 function openSpFilter() {
-  _spFDraft = { sort: _sbSort, jpOnly: settingsPref('ba_jpOnly', true) };
+  _spFDraft = { sort: _sbSort, jpOnly: settingsPref('ba_jpOnly', true), selFirst: _sbSelFirst };
   syncSpFilterUI();
   setSpSub('spFilterPop', true);
 }
 function spFilterConfirm() {
   if (!_spFDraft) return;
   _sbSort = _spFDraft.sort === 'top' ? 'top' : 'name';
+  _sbSelFirst = !!_spFDraft.selFirst;
   try { localStorage.setItem('ba_sbSort', _sbSort); } catch {}
+  try { localStorage.setItem('ba_sbSelFirst', _sbSelFirst ? '1' : '0'); } catch {}
   try { localStorage.setItem('ba_jpOnly', _spFDraft.jpOnly ? '1' : '0'); } catch {}
   const ck = document.getElementById('setJpOnlyCk');
   if (ck) ck.checked = _spFDraft.jpOnly;
@@ -9375,6 +11070,7 @@ function baPostCpu(rgb, cfg) {
 
 function selectLobby(key) {
   if (exporting) return;
+  wpSwitchTok++;   // 取消進行中的日夜重建流程，避免舊 spine 覆蓋新廳
   if (key === currentLobby) { toggleSidebar(false); return; }
   toggleSidebar(false);
   fadeIn().then(() => loadLobby(key));
@@ -9788,6 +11484,11 @@ async function loadLobby(name) {
   // UI 2.5n（P13）：沒有經過 fadeIn 的入口（開機首載／桌布重試／webglcontext 重載）也要走 Now Loading
   if (!fadeEl.classList.contains('on')) showNowLoading();
   hideErr();   // 新載入嘗試清除舊錯誤列（桌布重試成功後不殘留）
+  // 2026-12-25（使用者要求）：Now Loading Tip 卡上的「正在忙的項目＋進度」。
+  // 先顯示「載入大廳＋檢查資源」，下載（ensureLobbyAssets）與各載入階段再更新。
+  const ldRec = (typeof studentForLobby === 'function') ? studentForLobby(name) : null;
+  const busyName = (typeof studentDisplay === 'function' ? studentDisplay(ldRec) : null) || lobbyDisplayLabel(name);
+  nlBusySet(t('nlBusy.loadLobby', { name: busyName }), 0, t('nlBusy.check'));
   // 逐廳渲染模式（十/十一輪裁定，十二輪起為預設）：T3（無光層）或有 LGG 覆寫 →
   // plain（gamma 合成＝viewer 語義）；其餘（T1/T2 無 LGG）→ v2（線性合成）。
   // 用戶裁定錨點：T3→plain；Hanako/CH0070→v2；CH0230/CH0284→plain。
@@ -9811,11 +11512,14 @@ async function loadLobby(name) {
   // 被超車的舊流程在每個 await 檢查點安靜出局，避免回頭拆掉新大廳的資源。
   const gen = ++loadGen;
   const alive = () => gen === loadGen && !exporting;
+  const busyLoad = (pct, detail) => { if (alive()) nlBusySet(t('nlBusy.loadLobby', { name: busyName }), pct, detail); };
+  busyLoad(5, t('nlBusy.check'));
   stopPreview();   // 切 lobby：停掉單句試播（音訊＋氣泡＋busy 一併收）
   clearTimeout(sceneStabTimer);
   const oldLobby = currentLobby;
   let oldTextures = new Set();
   if (spine) {
+    wpDestroyStandee();         // 先拆 workpage 站立立繪（其為 spine child，卸載 Assets/Cache 與貼圖）
     oldTextures = collectTextures(spine);
     spine.state.clearListeners?.();
     teardownLobbyParticles();   // 粒子層是 spine child，先拆 ticker/層再 destroy
@@ -9847,6 +11551,7 @@ async function loadLobby(name) {
   unloadLobbyAssets(oldLobby);
   destroyTextures(oldTextures);
   clearTimers();
+  wpReset();             // 2026-12-26：彩奈的大廳（workpage）狀態機／對話／語音全部收掉
   stopBaseRandom();      // 換廳：取消上一個 lobby 的 BaseRandom 排程
   resetWhiteFlash();
   stopLobbySfx();            // 換廳：上一廳的 SFX／環境音全停（音訊三鏈）
@@ -9864,12 +11569,13 @@ async function loadLobby(name) {
   patting = false;
   headAnchorBone = null;
 
-  const entry = LOBBY_INDEX[name];
-  if (!entry) { showErr(t('msg.notInIndex', { name })); return; }
+  // NIGHT-SPEC §3：Arona_home 的場景骨架依 wpVariant 切（Arona_home_night 只是骨架資源，不是廳）。
+  const entry = workpageFor(name) ? (wpSpineEntry(name) || LOBBY_INDEX[name]) : LOBBY_INDEX[name];
+  if (!entry) { nlBusyClear(); showErr(t('msg.notInIndex', { name })); return; }
   // 索引條目只有 scene／bg、缺本體 skel/atlas（例如 2026-11-19 以前的舊索引：Aru/Fuuka/Momoi/Wakamo/Yuzu
   // 五廳）→ 以前會把空 charAssets 丟給 Spine.from，炸出「Cannot read properties of undefined (reading 'length')」。
   // 明確說缺什麼，別讓使用者看到內部例外（2026-12-21）。
-  if (!entry.skel || !entry.atlas) { showErr(t('msg.noSpine', { name })); return; }
+  if (!entry.skel || !entry.atlas) { nlBusyClear(); showErr(t('msg.noSpine', { name })); return; }
   // web 模式：等 Service Worker 接管頁面。首次訪問/硬重載後 SW 在 installing，
   // 未接管的頁面 fetch 不經 SW → Cache Storage 裡剛下載的 spine/voice 全部 404。
   if (WEB_MODE && navigator.serviceWorker) {
@@ -9907,24 +11613,25 @@ async function loadLobby(name) {
     if (!alive()) return;
   }
   if (_assetInfo?.lobbies?.[name]) {
-    try { await ensureLobbyAssets(name); retryBgmIfSilent(); } catch (e) { console.warn('[lobby] 隨播隨下失敗', e.message); }
+    try { await ensureLobbyAssets(name, { busyName }); retryBgmIfSilent(); } catch (e) { console.warn('[lobby] 隨播隨下失敗', e.message); }
     if (!alive()) return;
   }
-  loadIdleClip(entry);
+  busyLoad(10, t('nlBusy.spine'));
+  loadIdleClip(entry, name);
   loadingEl.classList.add('show');
-  const ldRec = (typeof studentForLobby === 'function') ? studentForLobby(name) : null;
-  loadingText.textContent = t('loading.load', {
-    name: (typeof studentDisplay === 'function' ? studentDisplay(ldRec) : null) || prettyName(name),
-  });
+  loadingText.textContent = t('loading.load', { name: busyName });
   try {
+    const spDir = workpageFor(name) ? wpSpineKey() : name;
     const charAssets = entry.skel && entry.atlas
-      ? [assetUrl(`assets/spine/${name}/${entry.skel}`), assetUrl(`assets/spine/${name}/${entry.atlas}`)]
+      ? [assetUrl(`assets/spine/${spDir}/${entry.skel}`), assetUrl(`assets/spine/${spDir}/${entry.atlas}`)]
       : [];
     await Promise.all(charAssets.map(a => Assets.load(a)));
     await ensureLiveAtlas(charAssets[1]);
+    busyLoad(25, t('nlBusy.spine'));
     if (!alive()) return;   // 被超車：不可再建 spine，否則蓋掉新大廳
     spine = Spine.from({ skeleton: charAssets[0], atlas: charAssets[1], darkTint: DARK_TINT_MODE });
     spine.__baLobby = name;   // 工單14 F1/F2/F3：頁家族查表依據（pageConformanceOverride）
+    if (workpageFor(name)) spine.__baSpineKey = wpSpineKey();   // NIGHT-SPEC §3：標記日夜骨架資源鍵
     // 工單33 §A1（2026-11-08）：把本體 spine 的每幀 update（internalUpdate，內含
     // updateSlotObjects ⇒ waterLayer.localTransform 覆寫）從 Ticker.shared 搬進 app.ticker
     // ——先前兩條 ticker 分裂（App 未傳 sharedTicker ⇒ pixi TickerPlugin.mjs:15 預設
@@ -9938,10 +11645,12 @@ async function loadLobby(name) {
     // 禁區未動：sceneBiasY/spine.y/fitScene（撤回案）。
     spine.ticker = app.ticker;
     fixAdditiveSlots(spine);
+    busyLoad(40, t('nlBusy.hdr'));
     // hdr 烘焙必須在 addChild/開播前完成（先好再播）：異步跑到一半會讓光槽逐槽換貼圖，
     // 開場出現「怪怪的→閃一下」。頁面解碼有快取，整體遞增延遲 <0.5s。
     try { await prepareHdrLights(spine, charAssets[1]); } catch (e) { log('[hdr] prepare 失敗: ' + (e?.message || e)); }
     if (!alive()) return;
+    busyLoad(55, t('nlBusy.build'));
     const sch = SCHEDULE?.lobbies?.[name];
     currentLobbyVoiceFolder = sch?.voiceFolder || null;
     voiceSkip.clear();
@@ -9967,18 +11676,22 @@ async function loadLobby(name) {
     app.stage.addChild(spine);
     initLobbyExtraMesh(name, spine, alive);   // 工單14 F5（C5）：extra mesh 層（異步、alive 守衛）
     currentLobby = name;
+    syncHomeBody();            // UX-SPEC §3：body.home＝工作頁；#btnHome 僅非首頁顯示
     syncBackdropBlurConfig();   // 逐廳查 SpineBlurPanel 模糊設定（7 廳；其餘 null）
     try { localStorage.setItem('ba_lastLobby', name); } catch {}
     statsEnterLobby(name);
   } catch (e) {
+    nlBusyClear();
     showErr(t('msg.loadFail', { name, err: friendlyErr(e) }));
     loadingEl.classList.remove('show');
     fadeOut();   // UI 2.5n（P13）：載入失敗不可把黑場永遠留在畫面上（#err z-index 50 > #fade 30，錯誤列看得到）
     return;
   }
 
+  busyLoad(70, t('nlBusy.scene'));
   await loadScene(entry);
   if (!alive()) return;
+  busyLoad(85, t('nlBusy.scene'));
   // Akari 為三獨立 spine（spine=本體 / bg=背景 / scene=特寫）：本體無 Start_Idle_03，
   // 故 sceneIndependent=true，由 fitScene/applyCamera 對獨立 scene 物件個別定位。
   const animNames2 = spine?.state?.data?.skeletonData?.animations?.map(a => a.name) || [];
@@ -10006,6 +11719,10 @@ async function loadLobby(name) {
     layerRoot.setChildIndex(spine, Math.max(0, layerRoot.children.length - 1));
   }
   if (!alive()) return;
+  if (workpageFor(name)) {
+    await wpCreateStandee(name, wpVariant, alive);
+    if (!alive()) return;
+  }
   // createBackdropBlur 的真正接線點：bg 已建立且 layerRoot 排序完成。await 完成後再查一次
   // alive()——模組動態 import pixi 是非同步的，期間可能被下一次換廳超車（重複 destroy 守衛在
   // rebuildBackdropBlur 內還有一層）。疊層由模組掛到 bg 之後；spine/scene 仍在上頭。
@@ -10014,23 +11731,26 @@ async function loadLobby(name) {
   // frame on the Idle pose (mesh geometry only exists after a render), then play the intro
   idleClip = resolveIdleClip();
   setAnimationWithClipMix(0, idleClip, true);
-  let frames = 0;
-  const waitFit = () => {
-    if (++frames < 3) requestAnimationFrame(waitFit);
-    else {
-      if (!alive()) return;
-      fitScene();
-      playStart();
-      initLobbyParticles(name);   // 大廳 Unity 粒子層（資料驅動，見 lobby_particles.json）
-      log(`[layout] ${name}: scene=${!!scene} charScale=${charScale.toFixed(3)} cameraTargetY=${cameraTargetY.toFixed(0)}`);
-    }
+  busyLoad(95, t('nlBusy.finish'));
+  let frames = 0, fitDone = false;
+  const runFit = () => {
+    if (fitDone) return; fitDone = true;
+    if (!alive()) return;
+    fitScene();
+    wpSwitchTokAtPlayStart = wpSwitchTok;
+    playStart();
+    initLobbyParticles(name);   // 大廳 Unity 粒子層（資料驅動，見 lobby_particles.json）
+    log(`[layout] ${name}: scene=${!!scene} charScale=${charScale.toFixed(3)} cameraTargetY=${cameraTargetY.toFixed(0)}`);
   };
+  const waitFit = () => { if (++frames < 3) requestAnimationFrame(waitFit); else runFit(); };
   requestAnimationFrame(waitFit);
+  setTimeout(runFit, 1200);   // rAF 停擺保險（2026-12-28）：視窗被遮蔽時 Chromium 停 rAF → playStart／startWorkpageScene 不跑 → wpProbe().state 恆 null（探針 boot timeout 根因）；fitDone 保證只跑一次
   if (!alive()) return;   // 被超車：BGM/名稱/自動演出/fade 都留給最新一次
   setBgm(bgmForLobby(name));
   renderStudentName(name);
   if (infoPanel?.classList.contains('open')) renderInfoPanel();
   scheduleAutonomy();
+  busyLoad(100, t('nlBusy.finish'));
   loadingEl.classList.remove('show');
   fadeOut();
   try { await loadPostConfig(); } catch (e) {}
@@ -10049,7 +11769,7 @@ async function loadLobby(name) {
             localStorage.setItem('ba_hint_switch', '1');
             showToast(t('hud.switchHint'));
           }
-          if (sharedName) setTimeout(() => { try { showToast(t('hud.sharedLobby', { name: prettyName(sharedName) })); } catch {} }, 5200);
+          if (sharedName) setTimeout(() => { try { showToast(t('hud.sharedLobby', { name: lobbyDisplayLabel(sharedName) })); } catch {} }, 5200);
         } catch {}
       }, 450);
     };
@@ -10070,58 +11790,19 @@ async function loadLobby(name) {
 
 let fadeTimer = null;
 // UI 2.5n（P13）：換頁黑場＝Now Loading（淡出 0.05s；Tip 文字輪替）。body.fade-on 讓 CSS 隱藏舊 #loading 半透明層。
-const NL_TIPS = ['about.h1', 'about.h2', 'about.h3'];
+// 2026-12-25（使用者要求）：Tip 內容改為「載入／下載」相關提示文字（nlTip.*），不再顯示遊戲原圖
+// （loading_tip_<lang>_<id>.webp 的 Tip 卡貼圖）；改走 CSS 卡框＋Tip! 標籤＋文字（比較不像遊戲，使用者接受）。
+const NL_TIPS = ['nlTip.load1', 'nlTip.dl1', 'nlTip.load2', 'nlTip.dl2', 'nlTip.load3', 'nlTip.dl3', 'nlTip.load4',
+  'nlTip.homeNav', 'nlTip.homePat'];   // UX-SPEC §6：首頁導覽／摸彩奈兩條提示
 let _nlTipIdx = 0;
-// UI 2.5r：Tip 卡真圖（遊戲 LoadingImage 的 Tip 卡型貼圖：含 Tip! logo＋卡框＋標題條＋插圖＋說明行）。
-// 來源：Assets scripts/extract_loading_tips.py → manual/ui/loading_tip_<lang>_<id>.webp → core pack assets/ui/。
-// 可用的 tip ID：Tip 卡型＝11..21＋57（tw 另有 48、en 另有 26/48）。cn 沒有對應貼圖（國服另包）→ 維持 CSS 卡框＋文字 fallback。
-const NL_TIP_IMGS = {
-  tw: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 48, 57],
-  en: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 26, 48, 57],
-  jp: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 57],
-  kr: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 57],
-};
-let _nlTipImgKey = null;     // 目前顯示的 loading_tip_<key>.webp（null＝未知／fallback）
-let _nlTipLastId = null;     // 上一張 tip（避免連兩次同一張）
-let _nlTipFixedId = null;    // 探針用：固定 tip id（null＝隨機）
-function nlTipLangKey() {
-  return (uiLang === 'tw' || uiLang === 'jp' || uiLang === 'en' || uiLang === 'kr') ? uiLang : null;
-}
-function nlTipPickId(langKey) {
-  const ids = NL_TIP_IMGS[langKey] || [];
-  if (!ids.length) return null;
-  if (_nlTipFixedId != null && ids.includes(_nlTipFixedId)) return _nlTipFixedId;
-  let id = ids[Math.floor(Math.random() * ids.length)];
-  if (ids.length > 1 && id === _nlTipLastId) id = ids[(ids.indexOf(id) + 1) % ids.length];
-  _nlTipLastId = id;
-  return id;
-}
-function setNlTipImage() {
-  const card = document.getElementById('nlCard');
-  const img = document.getElementById('nlTipImg');
-  if (!card || !img) return;
-  const langKey = nlTipLangKey();
-  const id = langKey ? nlTipPickId(langKey) : null;
-  if (!id) { card.classList.remove('nl-tipimg'); _nlTipImgKey = null; img.removeAttribute('src'); return; }
-  const key = `${langKey}_${String(id).padStart(2, '0')}`;
-  if (_nlTipImgKey === key && img.complete && img.naturalWidth > 0) { card.classList.add('nl-tipimg'); return; }
-  _nlTipImgKey = key;
-  img.onload = () => { if (_nlTipImgKey === key) card.classList.add('nl-tipimg'); };
-  img.onerror = () => { if (_nlTipImgKey === key) { card.classList.remove('nl-tipimg'); _nlTipImgKey = null; } };
-  img.src = assetUrl(`assets/ui/loading_tip_${key}.webp`);
-}
-function preloadNlTips() {
-  const langKey = nlTipLangKey();
-  if (!langKey) return;
-  for (const id of (NL_TIP_IMGS[langKey] || [])) {
-    try { const im = new Image(); im.src = assetUrl(`assets/ui/loading_tip_${langKey}_${String(id).padStart(2, '0')}.webp`); } catch {}
-  }
-}
 function showNowLoading() {
   const wasOn = fadeEl.classList.contains('on');
+  const card = document.getElementById('nlCard');
+  if (card) card.classList.remove('nl-tipimg');   // 永不顯示遊戲原圖（殘留 class 保險）
+  clearTimeout(nlBusyClearTimer);
+  nlBusyClear();   // 2026-12-25：新一次 Now Loading 先清掉上一輪的忙碌狀態，loadLobby 再逐段填
   const tip = document.getElementById('nlTipText');
   if (tip) { try { tip.textContent = t(NL_TIPS[_nlTipIdx++ % NL_TIPS.length]); } catch {} }
-  setNlTipImage();
   fadeEl.classList.add('on');
   document.body.classList.add('fade-on');
   // UI 2.5r：Now Loading 事件音＝遊戲 UIRepeater 的 UIAudioPlay（audio address audio/sfx_ui/ui_loading；
@@ -10130,6 +11811,7 @@ function showNowLoading() {
 }
 function fadeIn() {
   showNowLoading();
+  syncWpTimeToggle();
   return new Promise((res) => {
     clearTimeout(fadeTimer);
     fadeTimer = setTimeout(res, 70);   // 黑場淡出 0.05s（原 720ms）
@@ -10138,9 +11820,82 @@ function fadeIn() {
 function fadeOut() {
   fadeEl.classList.remove('on');
   document.body.classList.remove('fade-on');
+  // 2026-12-25：忙碌列等黑場淡出（0.4s）後才清，期間仍看得到完成狀態；
+  // 若期間又開始下一次載入（#fade.on）就不清，避免誤刪新進度。
+  clearTimeout(nlBusyClearTimer);
+  nlBusyClearTimer = setTimeout(() => {
+    if (!fadeEl.classList.contains('on')) nlBusyClear();
+  }, 450);
 }
 
-// UI 2.5q／2.5r：Now Loading 用遊戲真 sprite＋Tip 真圖（assets/ui/loading_*.png／loading_tip_*.webp，core pack 出貨）；
+// 2026-12-25（使用者要求）：Tip 卡除教學文字外，也顯示「正在忙的項目＋進度」（下載大廳／載入大廳）。
+// 由 loadLobby 各階段與 ensureLobbyAssets 的 onDownloadProgress 驅動；沒有進行中的工作時 #nlBusy hidden。
+// showNowLoading 會先清空（不殘留上一輪進度），loadLobby 開始後再逐段填。
+let _nlBusyPct = null;
+let nlBusyClearTimer = null;
+const _nlBusyLog = [];   // 除錯／探針用：每次 nlBusySet／nlBusyClear 的狀態序列（上限 200 筆）
+try { window.__nlBusyLog = _nlBusyLog; } catch {}
+function _nlBusyLogPush(rec) {
+  try { _nlBusyLog.push(rec); if (_nlBusyLog.length > 200) _nlBusyLog.splice(0, _nlBusyLog.length - 200); } catch {}
+}
+function nlBusyClear() {
+  _nlBusyPct = null;
+  const box = document.getElementById('nlBusy');
+  if (!box) return;
+  box.hidden = true;
+  box.classList.remove('indet');
+  const title = document.getElementById('nlBusyTitle');
+  const detail = document.getElementById('nlBusyDetail');
+  const pct = document.getElementById('nlBusyPct');
+  const fill = document.getElementById('nlBusyFill');
+  const bar = document.getElementById('nlBusyBar');
+  if (title) title.textContent = '';
+  if (detail) detail.textContent = '';
+  if (pct) pct.textContent = '';
+  if (fill) fill.style.width = '0%';
+  if (bar) bar.setAttribute('aria-valuenow', '0');
+  _nlBusyLogPush({ t: Math.round(performance.now()), hidden: true });
+}
+function nlBusySet(title, pct, detail) {
+  const box = document.getElementById('nlBusy');
+  if (!box) return;
+  const p = (typeof pct === 'number' && Number.isFinite(pct)) ? Math.max(0, Math.min(100, Math.round(pct))) : null;
+  _nlBusyPct = p;
+  box.hidden = false;
+  box.classList.toggle('indet', p == null);
+  const tEl = document.getElementById('nlBusyTitle');
+  const dEl = document.getElementById('nlBusyDetail');
+  const pEl = document.getElementById('nlBusyPct');
+  const fEl = document.getElementById('nlBusyFill');
+  const bEl = document.getElementById('nlBusyBar');
+  if (tEl && title != null) tEl.textContent = title;
+  if (dEl && detail != null) dEl.textContent = detail;
+  if (pEl) pEl.textContent = p == null ? '' : `${p}%`;
+  if (fEl) fEl.style.width = (p == null ? 0 : p) + '%';
+  if (bEl) bEl.setAttribute('aria-valuenow', String(p == null ? 0 : p));
+  _nlBusyLogPush({ t: Math.round(performance.now()), hidden: false, title: tEl ? tEl.textContent : (title || ''), pct: p, detail: dEl ? dEl.textContent : (detail || '') });
+}
+// 下載大廳：把 main/ba-web 的 download-progress 事件換算成跨包總進度（(index + 包內百分比) / total）
+function nlBusyDlProgress(displayName, p) {
+  const i = Math.max(0, Number(p?.index) || 0);
+  const n = Math.max(1, Number(p?.total) || 1);
+  const done = p?.status === 'done';
+  // extracting 的 percent 固定送 0（main/ba-web 語意）→ 該包下載已完成，以 1 計，進度才不會倒退
+  const frac = p?.status === 'extracting' ? 1
+    : ((p?.percent != null) ? Math.max(0, Math.min(100, Number(p.percent) || 0)) / 100 : (done ? 1 : 0));
+  const overall = ((i + (done ? 1 : frac)) / n) * 100;
+  let detail = '';
+  try {
+    if (p?.status === 'extracting') detail = t('dl.extracting', { pkg: packLabel(p.package) });
+    else if (done) detail = t('dl.packDone', { pkg: packLabel(p.package) });
+    else if (p?.status === 'error') detail = friendlyErr(p.error);
+    else detail = t('dl.downloading', { pkg: packLabel(p.package), i: i + 1, n });
+  } catch {}
+  nlBusySet(t('nlBusy.dlLobby', { name: displayName }), overall, detail);
+}
+
+// UI 2.5q：Now Loading 用遊戲真 sprite（assets/ui/loading_*.png，core pack 出貨）；
+// Tip 卡自 2026-12-25 改文字提示（nlTip.*），不再使用 loading_tip 貼圖（核心包仍含舊圖，未引用）。
 // 舊 core pack 缺檔時退回文字版（.nl-fallback）＋CSS 卡框。打包版（file://）必須走 app:// 才找得到 userData/assets，
 // 所以 <img> 的 src 在這裡統一改寫成 assetUrl()（dev／網頁版維持相對路徑，改寫後相同）。
 // ⚠ 可改寫的只有「源碼寫的相對路徑」（assets/ui/…）。vite build 會把小圖 inline 成 data: URL、其餘轉成
@@ -10555,6 +12310,24 @@ function onPointerDown(e) {
   // 由 OnDrag 更新 screenPos/UpdateDestLocalPos。在那之前 IK 的目標點不變。
   ikPointer.x = e.clientX;
   ikPointer.y = e.clientY;
+  // 2026-12-26：彩奈的大廳（workpage）
+  //   · Stand 狀態：由另載的 wpStandee 接手 BodyTouch（depth -90 點擊播 cat 12 Idle）／HairPatIK(-89)／EyeIK(-100)
+  //   · 非 Stand（isIdle）：只有 BoxCollider 點擊（pointerup 的 wpTapAt）
+  if (workpageFor(currentLobby)) {
+    if (wpStandee && wpStandee.visible && wpIsStand(wpState) && !state.introBlock) {
+      const z = wpStandZoneAt(e.clientX, e.clientY);
+      const sess = wpStandPress = {
+        kind: z ? z.kind : 'none', rec: (z && z.rec) || null,
+        timer: 0, triggered: false, left: false, tok: wpTok,
+        dragStarted: false, pointerType: e.pointerType || 'mouse',
+      };
+      if (z && z.kind !== 'talk' && !wpStandBusy && !animActive && !wallpaperPaused) {
+        const delayMs = Math.max(0, (z.rec && z.rec.trigDelay) ?? 0.1) * 1000;
+        sess.timer = setTimeout(() => { if (wpStandPress === sess) wpStandPressTrigger(); }, delayMs);
+      }
+    }
+    return;
+  }
   if (hasZoneData() && spine) {
     // Game path: arm the topmost zone; its TriggerDelay fires the gesture.
     // (Talk needs no timer — release inside the box clicks. Movement never
@@ -10597,6 +12370,22 @@ function onPointerMove(e) {
   markUserActive();
   // Press-and-drag gesture — legacy path only. (Game path: the trigger timer
   // is never cancelled by movement; the drag only steers the bone.)
+  if (wpStandPress) {
+    if (!wpStandPress.dragStarted) {
+      const thr = dragThresholdPx(wpStandPress.pointerType);
+      if (downPos && Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) >= thr) {
+        wpStandPress.dragStarted = true;
+        ikPointer.x = e.clientX; ikPointer.y = e.clientY;
+      }
+    } else {
+      ikPointer.x = e.clientX; ikPointer.y = e.clientY;
+    }
+    if (wpStandPress.kind === 'talk' && !wpStandPress.left) {
+      const z = wpStandZoneAt(e.clientX, e.clientY);
+      if (!z || z.rec !== wpStandPress.rec) wpStandPress.left = true;
+    }
+    return;
+  }
   if (pressSess) {
     // NGUI ProcessPress：位移（totalDelta 向量和）超過 dragThreshold 才把
     // dragStarted 設 true，之後才由 OnDrag 更新 screenPos → IK 目標。
@@ -10653,6 +12442,22 @@ function dragThresholdPx(pointerType) {
 }
 function onPointerUp(e) {
   clearTimeout(longPressTimer);
+  if (wpStandPress) {
+    const sess = wpStandPress;
+    wpStandPress = null;
+    clearTimeout(sess.timer);
+    const dist = downPos ? Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) : 1e9;
+    if (sess.triggered) {
+      wpStandEndGesture(sess.kind, sess.rec);
+    } else if (sess.kind === 'talk' && !state.introBlock && !exporting) {
+      const z = wpStandZoneAt(e.clientX, e.clientY);
+      if (!sess.left && z && z.kind === 'talk' && z.rec === sess.rec && dist < clickThresholdPx(e)) {
+        wpStandBodyTouch();
+      }
+    }
+    downPos = null; downTime = 0;
+    return;
+  }
   if (pressSess) {
     const sess = pressSess;
     pressSess = null;
@@ -10675,13 +12480,16 @@ function onPointerUp(e) {
   } else if (downPos) {
     const dt = performance.now() - downTime;
     const d = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
-    // Quick tap (short, still) → Talk (one-shot _M + _A + voice), but only
-    // inside the lobby's BodyTouch box (the real client's BoxCollider gate);
-    // a tap outside the box does nothing. For Touch lobbies a face-region
-    // tap is the poke reaction instead. A tap while a hold is active is
-    // ignored — the hold branches below handle the release.
-    if (dt < 340 && d < 10 && !state.introBlock && state.busy !== 'look' &&
+    if (workpageFor(currentLobby)) {
+      // 2026-12-26：彩奈的大廳（workpage）點擊＝BoxCollider 命中 → wpInteract（觸碰軌＋Exit→Stand）
+      if (dt < 340 && d < 10 && !state.introBlock && !exporting) wpTapAt(e.clientX, e.clientY);
+    } else if (dt < 340 && d < 10 && !state.introBlock && state.busy !== 'look' &&
         state.busy !== 'pat' && state.busy !== 'pinch' && state.busy !== 'handfollow' && state.busy !== 'touch' && state.busy !== 'preview') {
+      // Quick tap (short, still) → Talk (one-shot _M + _A + voice), but only
+      // inside the lobby's BodyTouch box (the real client's BoxCollider gate);
+      // a tap outside the box does nothing. For Touch lobbies a face-region
+      // tap is the poke reaction instead. A tap while a hold is active is
+      // ignored — the hold branches below handle the release.
       if (interactionMode === 'touch' && isFaceRegion(e.clientX, e.clientY)) startTouch();
       else if (isBodyTouchRegion(e.clientX, e.clientY)) playTalk();
     }
@@ -10845,6 +12653,8 @@ function wireTitleScreen() {
     e.stopPropagation();
     if (notice) notice.hidden = true;
   });
+  // 2026-12-23：#titleNotice 改為全螢幕遮罩＋內層 .tn-box（吃設定視窗同款彈窗動畫）；點遮罩空白處也可關閉
+  notice?.addEventListener('click', (e) => { if (e.target === notice) notice.hidden = true; });
   document.getElementById('titleMenuBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
     // 設定面板在標題畫面之上：body.title-menu-open 把 #loadingScreen z-index 50 降到面板（60）之下
@@ -10860,10 +12670,15 @@ function wireTitleScreen() {
 function fadeOutLoadingScreen() {
   const ls = document.getElementById('loadingScreen');
   if (!ls || ls.classList.contains('hidden')) return;
+  syncNavLoadingLock();   // UX-SPEC §2：fade-out 0.8s 期間 #navBar 仍不可點，等加 hidden 才解鎖
   const lv = document.getElementById('loadingVideo');
   if (lv) { try { lv.pause(); } catch {} }
+  // 2026-12-26（垃圾測試班掛機班·2 複核）：TAP 後 #tapToStart 的 inline display:flex 沒被清，
+  // 父層 #loadingScreen 隱藏後 getComputedStyle 仍回 display:flex（探針判準誤判 TAP 一直卡住）。
+  const tts = document.getElementById('tapToStart');
+  if (tts) tts.style.display = 'none';
   ls.classList.add('fade-out');
-  setTimeout(() => ls.classList.add('hidden'), 900);
+  setTimeout(() => { ls.classList.add('hidden'); syncNavLoadingLock(); }, 900);
 }
 
 let _assetInfo = null; // 全域快取（供串流模式隨播隨下）
@@ -10896,6 +12711,7 @@ async function ensureLobbyAssets(lobbyName, opts = {}) {
   if (!need) return;
   const quiet = opts.quiet === true;   // 管理空間：不彈遮罩，進度就地顯示
   const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
+  const busyName = opts.busyName || null;   // Tip 卡（loadLobby 傳入）用的顯示名
   // 快速檢查：若本地已齊，ensureLobby 會立刻返回 cached
   const loading = document.getElementById('loading');
   const loadingText = document.getElementById('loadingText');
@@ -10912,6 +12728,8 @@ async function ensureLobbyAssets(lobbyName, opts = {}) {
     showLoading(t('dl.lobbyDl', {
       pkg: packLabel(p.package), i: (p.index ?? 0) + 1, n: p.total ?? 1, pct: p.percent || 0,
     }));
+    // 2026-12-25：body.fade-on 期間 CSS 隱藏舊 #loading 遮罩 → 進度同步寫到 Tip 卡的忙碌列
+    try { nlBusyDlProgress(busyName || lobbyDisplayLabel(lobbyName), p); } catch {}
   };
   window.ba.onDownloadProgress?.(onLobbyProgress);
   try {
@@ -11120,7 +12938,7 @@ async function loadBootData() {
          timelines, clipMix, clipGraph, spineMix, titleVoices, flash,
          bgmCsv, studentsCsv, subtitles, dialogTypes, postConfig, charProfiles, lobbyParticles,
          pools, postComponents, activationWins, postSlots, meshGeom, lobbyNames, lobbyAspect,
-         toggleWins, controlWins, tlAudio, ambientAud, skeys, sfxManifest, bgmMixer] = await Promise.all([
+         toggleWins, controlWins, tlAudio, ambientAud, skeys, sfxManifest, bgmMixer, workpageData, navLines, lipsyncData] = await Promise.all([
     settle(json('assets/data/lobby_camera_config.json')),
     settle(json('assets/data/lobby_index.json').catch(() => json('assets/lobby_index.json'))),
     settle(json('assets/data/lobby_transforms.json')),
@@ -11157,6 +12975,9 @@ async function loadBootData() {
     settle(json('assets/data/lobby_soundkeys.json')),
     settle(json('assets/data/lobby_sfx_manifest.json')),
     settle(json('assets/data/lobby_bgm_mixer.json')),
+    settle(json('assets/data/arona_workpage.json')),
+    settle(json('assets/data/arona_nav_lines.json')),
+    settle(json('assets/data/arona_lipsync.json')),
   ]);
 
   if (camera?.MaxScale != null) CAMERA.maxScale = camera.MaxScale;
@@ -11213,6 +13034,12 @@ async function loadBootData() {
   SKEYS_DATA = skeys || null;
   SFX_MANIFEST = sfxManifest || null;
   BGM_MIXER = bgmMixer || null;   // GCL fix M1：Music Bus snapshot dB
+  WP_DATA = (workpageData && !workpageData.__error) ? workpageData : null;   // 2026-12-26：彩奈的大廳（workpage）狀態機／對話表
+  // Landing-SPEC §3：說話口型表（缺檔＝null，句子不動嘴——與遊戲「無唇形資料直接 return」一致）
+  WP_LIPSYNC = (lipsyncData && lipsyncData.voices) ? lipsyncData : null;
+  // UX-SPEC §4：導覽台詞是 app 自寫文案（source=app-written），只給 wpNavSay() 讀，
+  // 絕不併入 arona_workpage.json 的 dialogs／角色介紹台詞。
+  WP_NAV_LINES = (navLines && navLines.source === 'app-written' && navLines.lines) ? navLines.lines : null;
 
   // BGM mapping（CSV → object）
   if (bgmCsv) {
@@ -11838,44 +13665,15 @@ async function init() {
     for (let i = BLOOM.lv - 2; i >= 0; i--) draw(bloomChain.up[i], bloomChain.upS[i]);
   };
   const hdrTwoPass = () => {
-    // 原版重製(Pixi HDR) 後端；未啟用時為 null
-    const fx = window.__baClickFxPixi;
-    const fxStep = () => {
-      if (fx && typeof fx.step === 'function') { try { fx.step(performance.now()); } catch (e) { /* 單幀失敗不致命 */ } }
-    };
     if (RENDER_MODE === 'plain') {   // 逐廳 plain：跳過線性 RT/encode，直渲 gamma 畫布
-      fxStep();
       app.renderer.render({ container: app.stage, clear: true });
-      // plain 模式的 bloom：fx.rt()（HDR 特效）→ 降採鏈 → 鏈末以 blend 'add' 疊回
-      // 螢幕 canvas（clear:false 保留已渲的 plain 幀）。大廳不泛光；只有 FX 光暈。
-      if (BLOOM.int > 0 && bloomChain && bloomAddMesh && fx && fx.hasContent && fx.hasContent()) {
-        window.__hdrStats && (window.__hdrStats.bloomRuns++);
-        const prevSrc = bloomChain.preS.resources.uTex;
-        bloomChain.preS.resources.uTex = fx.rt().source;
-        runBloomChain();
-        bloomChain.preS.resources.uTex = prevSrc;
-        bloomAddMesh.geometry = fsGeo;   // plain：取樣 v=1-aUV.y（FS_VERT 內建翻轉 ⇒ 螢幕直疊正確）
-        app.renderer.render({ container: bloomAddStage, clear: false });
-      }
       window.__hdrStats && (window.__hdrStats.frames++);
       return true;
     }
     if (!ensureHdrRT()) return false;
-    fxStep();   // 先把 FX 畫進自己的 rgba16float rt（bloom 的 prefilter 來源），再把 stage 渲進 hdrRT
     app.renderer.render({ container: app.stage, target: hdrRT, clear: true });
-    // bloom：只在 FX 有內容時跑，且 prefilter 來源切成 FX 的 HDR rt →
-    // 只泛光觸控特效、不動大廳（大廳維持既有無泛光觀感）。
-    // 參數對齊 APK MXBloomSettings（Threshold 1.0 / Diffusion 1.7，見下方 __setBloom 呼叫）。
-    if (BLOOM.int > 0 && bloomChain && bloomAddMesh && fx && fx.hasContent && fx.hasContent()) {
-      window.__hdrStats && (window.__hdrStats.bloomRuns++);
-      const prevSrc = bloomChain.preS.resources.uTex;
-      bloomChain.preS.resources.uTex = fx.rt().source;
-      runBloomChain();
-      // 鏈末疊加：up[0]×tint×int 以 blend 'add' 疊進 hdrRT（clear:false 保留場景內容）
-      bloomAddMesh.geometry = fsGeoFlip;   // v2：add 進 hdrRT 儲存同向，encode 再翻出來顯示
-      app.renderer.render({ container: bloomAddStage, target: hdrRT, clear: false });
-      bloomChain.preS.resources.uTex = prevSrc;
-    }
+    // 點擊特效已由 DOM 覆蓋層（Touch-Effect，自帶上游 bloom）畫在 UI 之上，不進 Pixi hdrRT；
+    // 影片匯出在 capture 端另外把覆蓋層疊到影片上（見匯出迴圈）。
     app.renderer.render({ container: hdrEncodeStage, clear: true });
     window.__hdrStats && (window.__hdrStats.frames++);
     return true;
@@ -11907,7 +13705,7 @@ async function init() {
       down0: bloomChain.down[0], up0: bloomChain.up[0], lv: BLOOM.lv, preS: bloomChain.preS, hdrRT: () => hdrRT } : null;
     window.__bloomQuadStage = () => bloomQuadStage;
     window.__bloomGate = () => ({ mode: RENDER_MODE, int: BLOOM.int, chain: !!bloomChain, add: !!bloomAddMesh,
-      hasContent: !!(window.__baClickFxPixi && window.__baClickFxPixi.hasContent && window.__baClickFxPixi.hasContent()) });
+      hasContent: !!(window.__baClickFxTouch && window.__baClickFxTouch.hasContent && window.__baClickFxTouch.hasContent()) });
     window.__hdrStats = { frames: 0, bloomRuns: 0 };
   }
 
@@ -11915,19 +13713,18 @@ async function init() {
   await loadGameFonts();
   try {
     if (settingsPref('ba_clickfx', true)) {
-      const style = settingsStr('ba_clickfx_style', 'legacy');
+      const style = resolveClickFxStyle();
+      try { if (setClickFxStyle) setClickFxStyle.value = style; } catch {}
       if (style === 'legacy') initClickFx();
       else {
-        // 原版重製：優先用 Pixi/WebGL HDR 後端（rgba16float ＋ app 現成 URP bloom），
-        // 貼圖缺失或環境不支援時退回 Canvas2D 後端（幾何相同、只是沒有真 bloom）。
-        const fx = await initClickFxAuthenticPixi({ app });
-        if (fx) {
-          // bloom 只對 FX 生效（hdrTwoPass 會把 prefilter 來源切成 FX 的 HDR rt）。
-          // 參數對齊 APK MXBloomSettings：Threshold 1.0、Diffusion 1.7。
-          try { window.__setBloom?.('thr', 1.0); } catch {}
-          try { window.__setBloom?.('int', 1.7); } catch {}
-        } else {
-          initClickFxAuthentic();
+        // 原版重製＝整包 Touch-Effect（ZM-Kimu/Blue-Archive-Touch-Effect，MIT）：
+        // 獨立的 DOM 覆蓋層 canvas（自帶 WebGL2 context 與上游 MXFinalBloomRebuilt 後處理），
+        // 掛在 <body> 最頂層（UI 之上）；不進 Pixi hdrRT、不動大廳的 bloom 設定（大廳維持無泛光）。
+        // 影片匯出在 capture 端把覆蓋層畫布疊到影片最上層（見匯出迴圈）。
+        const fx = await initClickFxTouchEffect({ app });
+        if (!fx) {
+          console.warn('[lobby] Touch-Effect 後端不可用，退回舊版仿製 clickFx');
+          initClickFx();
         }
       }
     }
@@ -11961,6 +13758,8 @@ async function init() {
     tickLobbyTimelineAudio();   // 音訊三鏈（intro cue／SoundKeys 逐幀發射；export 模式不發）
     tickLobbySoundKeys();
   });
+  // 2026-12-30 U2：口型在 Spine autoUpdate（NORMAL=0）之後、render（LOW=-25）之前（LOW+1=-24）套用——場景骨架 idle 的 AttachmentTimeline 每次 Spine.update 都會覆寫待機附件。
+  app.ticker.add(() => { wpLipTick(); }, null, UPDATE_PRIORITY.LOW + 1);
   // Re-fit on window resize (resizeTo resizes the canvas, but charScale/sceneScale
   // are only recomputed in fitScene — re-run it so the layout doesn't go stale
   // until the next character switch).
@@ -12043,6 +13842,24 @@ async function init() {
   btnSkip.addEventListener('click', () => { if (skipAvailable()) openSkipConfirm(); });
   // ---- 角色介紹面板（ⓘ）----
   btnInfo?.addEventListener('click', () => toggleInfoPanel());
+  // NIGHT-SPEC §2：首頁右上第二列兩段式日夜開關（純文字標籤＋既有按鈕樣式）
+  // 從首頁／一般廳進 #navBar 時同步開關外觀（變體讀 localStorage，不被記憶大廳蓋掉）
+  btnHome?.addEventListener('click', syncWpTimeToggle);
+  document.getElementById('wpTimeToggle')?.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest && e.target.closest('button[data-v]');
+    if (!btn || !btn.dataset.v) return;
+    if (exporting || animActive) return;
+    wpSetVariant(btn.dataset.v).catch((e) => console.warn('[wp-time] 切換失敗', e?.message || e));
+  });
+  syncWpTimeToggle();
+  // Landing-SPEC §6：自動模式下每分鐘重查本機時鐘，跨過 07:00／19:00 邊界時切換
+  // （wpSetVariant('auto') 內部換算並在變體相同時 no-op）。**套用到工作頁屬推論**。
+  setInterval(() => {
+    try {
+      if (wpTimeModeRaw() !== 'auto' || !wpActive() || exporting || animActive) return;
+      wpSetVariant('auto', { force: false }).catch(() => {});
+    } catch {}
+  }, 60 * 1000);
   infoClose?.addEventListener('click', () => toggleInfoPanel(false));
   infoPanel?.addEventListener('click', (e) => { if (e.target === infoPanel) toggleInfoPanel(false); });   // UI 2.5d：點背景遮罩＝關（GAME_UI_SPEC §3.3）
   // UI 2.6：語音試播舞台條（重播這組 / 回台詞清單＝停止並回到清單）
@@ -12054,7 +13871,7 @@ async function init() {
     playPreviewLine(vid, el);
   });
   document.getElementById('pbBack')?.addEventListener('click', () => { stopPreview(); });
-  // ---- UI 2.5e（P15）：HUD 兩態隱藏——手動 ⤡ 淡出＋還原小鈕連點兩下才還原（遊戲 §2.7／§10.5；判定窗 400ms，遊戲實測 150ms 間隔成功）----
+  // ---- UI 2.5e（P15）：HUD 兩態隱藏——手動 ⤡ 淡出＋還原小鈕（2026-12-23 使用者指示：單擊即還原）----
   document.getElementById('btnHudHide')?.addEventListener('click', () => {
     hudManualHidden = true;
     clearTimeout(idleTimer);
@@ -12062,21 +13879,9 @@ async function init() {
     hud.classList.add('hud-manual-hidden');
   });
   document.getElementById('hudRestore')?.addEventListener('click', () => {
-    const btn = document.getElementById('hudRestore');
-    const now = performance.now();
-    if (now - hudRestoreLast <= 400) {
-      hudRestoreLast = 0;
-      hudManualHidden = false;
-      hud.classList.remove('hud-manual-hidden');
-      btn?.classList.remove('flash');
-      markUserActive();
-    } else {
-      hudRestoreLast = now;
-      // UI 2.6（S02-F3）：單擊無反應看不出要連點兩下 → 第一下顯示提示泡泡（data-hint ::after）
-      try { if (btn) btn.dataset.hint = t('hud.restoreHint'); } catch {}
-      btn?.classList.add('flash');
-      setTimeout(() => btn?.classList.remove('flash'), 180);
-    }
+    hudManualHidden = false;
+    hud.classList.remove('hud-manual-hidden');
+    markUserActive();
   });
   document.getElementById('skipYes')?.addEventListener('click', () => { closeSkipConfirm(); memoryLobbySkip(); });
   document.getElementById('skipNo')?.addEventListener('click', closeSkipConfirm);
@@ -12095,41 +13900,7 @@ async function init() {
   // 2026-12-22：頁面內統計詢問卡（非模態）——按鈕與 Esc
   document.getElementById('statsPromptYes')?.addEventListener('click', () => closeStatsPrompt(true));
   document.getElementById('statsPromptNo')?.addEventListener('click', () => closeStatsPrompt(false));
-  // ---- focus mode (cinema) ---- 底列「專注模式」開關
-  // 用意（使用者 2026-12-22 確認）：把播放器外殼全部拿掉、只當「遊戲大廳畫面」看——
-  // 只留 Spine 角色／場景／粒子／對話氣泡，互動與語音照常；Esc 退出。
-  // 2026-12-22：UI 2.0 把底列搬成 body 直屬的 #hudBottom，舊 focusMode CSS 只寫 #hud／#btnStudents
-  // → 整條底列仍看得到（tests/focus_mode_probe_main.js 抓到）。CSS 已補齊；這裡在進入時把還開著
-  // 的彈窗／toast 收掉，免得隱形模態留在背景搶鍵盤焦點或讓 Esc 一次關兩個東西。
-  const closeFocusLeaks = () => {
-    try { if (preview) stopPreview(); } catch {}
-    try { if (sidePanel.classList.contains('open')) toggleSidebar(false); } catch {}
-    try { if (settingsPanel.classList.contains('open')) toggleSettingsPanel(false); } catch {}
-    try { if (infoPanel?.classList.contains('open')) toggleInfoPanel(false); } catch {}
-    try { if (document.getElementById('rankPanel')?.classList.contains('open')) toggleRankPanel(false); } catch {}
-    try { if (document.getElementById('volPanel')?.classList.contains('open')) toggleVolPanel(false); } catch {}
-    try { if (exportPanel.classList.contains('open')) closeExportPanel(); } catch {}
-    try { if (skipConfirmEl?.classList.contains('show')) closeSkipConfirm(); } catch {}
-    try { if (document.getElementById('statsPrompt')?.classList.contains('show')) closeStatsPrompt(false); } catch {}
-    try { if (toastEl?.classList.contains('show')) { clearTimeout(toastTimer); toastEl.classList.remove('show'); } } catch {}
-  };
-  const toggleFocusMode = (on) => {
-    if (on === undefined) on = !document.body.classList.contains('focusMode');
-    if (on) closeFocusLeaks();
-    document.body.classList.toggle('focusMode', on);
-    btnCtlFocus?.classList.toggle('on', on);
-    // 2026-12-22：專注模式關閉＝預設狀態，不可掛 .off（.ctl-btn.off 是 opacity .42 →
-    // 開關一次後按鈕永久半透明，使用者回報「開啟又關閉後按鈕會變得半透明」）。
-    btnCtlFocus?.classList.remove('off');
-    log('focus mode ' + (on ? 'on' : 'off'));
-  };
-  btnCtlFocus.addEventListener('click', () => toggleFocusMode());
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && document.body.classList.contains('focusMode')) {
-      toggleFocusMode(false);
-      e.preventDefault();
-    }
-  });
+  // 2026-12-23（使用者指示）：「隱藏介面 = 專注模式」→ 專注模式已完全刪除，只留 ⤡ 手動隱藏。
   // 應用內確認框：Esc ＝ 取消（原生 confirm 的鍵盤行為）；統計詢問卡 Esc＝不要
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
@@ -12139,23 +13910,48 @@ async function init() {
 
   // ---- 後製濾鏡（Volume 色散/LGG/Panini）開關，持久化（預設開） ----
   // 2026-12-22（使用者裁決）：濾鏡全部套用遊戲值，只留點擊按鈕開關（不再開彈窗／滑桿倍率）。
+  // 2026-12-23（使用者裁決）：濾鏡效果移入「設定→視覺效果」勾選項（#setPostCk），左側 HUD 不再有按鈕。
   const syncPostUI = () => {
-    btnCtlPost?.classList.toggle('on', baPostOn);
-    btnCtlPost?.classList.remove('off');   // 同專注模式：關閉＝預設狀態，不可留 .off 半透明
+    if (setPostCk) setPostCk.checked = baPostOn;
   };
-  const togglePostFilter = () => {
-    baPostOn = !baPostOn;
+  const applyPostToggle = (on) => {
+    baPostOn = !!on;
     try { localStorage.setItem('ba_post', baPostOn ? '1' : '0'); } catch {}
     if (baPostOn) applyPostGrade(currentLobby); else syncFlashFilters();
     syncPostUI();
     log('filter ' + (baPostOn ? 'on' : 'off'));
   };
-  btnCtlPost?.addEventListener('click', togglePostFilter);
+  setPostCk?.addEventListener('change', () => applyPostToggle(setPostCk.checked));
   syncPostUI();
 
+  // ---- 首頁底部導覽列（UX-SPEC §2／§3）：三顆既有按鈕 + 首頁／桌布 ----
+  // 首頁觸發 wpNavSay()，一般廳照既有入口；exporting 中不反應（REC_LOCK_EVENTS 亦擋）。
+  const navAction = (key, action) => (e) => {
+    if (exporting || animActive) return;
+    const ls = document.getElementById('loadingScreen');
+    if (ls && !ls.classList.contains('hidden')) return;
+    if (wpActive() && wpNavSay(key)) return;
+    action(e);
+  };
+  btnStudents.addEventListener('click', navAction('duty', () => toggleSidebar()));
+  if (btnCtlRank) btnCtlRank.addEventListener('click', navAction('rank', () => toggleRankPanel()));
+  btnCtlExport.addEventListener('click', navAction('export', openExportPanel));
+  btnCtlSettings.addEventListener('click', navAction('settings', toggleSettingsPanel));
+  btnWallpaper?.addEventListener('click', navAction('wallpaper', () => {
+    toggleSettingsPanel(true);
+    switchSettingsTab('wall');
+  }));
+  // 一般廳進首頁（#btnHome）時同步開關的外觀與目前變體
+  btnHome?.addEventListener('click', () => {
+    syncWpTimeToggle();
+    if (exporting || animActive || wpActive()) return;
+    const ls = document.getElementById('loadingScreen');
+    if (ls && !ls.classList.contains('hidden')) return;
+    fadeIn().then(() => loadLobby('Arona_home'));
+  });
+  syncHomeBody();
+  syncNavLoadingLock();
   // ---- settings panel ----
-  btnCtlSettings.addEventListener('click', toggleSettingsPanel);
-  if (btnCtlRank) btnCtlRank.addEventListener('click', () => toggleRankPanel());   // UI 2.5h（P09）：獨立彈窗
   setClose.addEventListener('click', () => toggleSettingsPanel(false));
   document.getElementById('setCloseX')?.addEventListener('click', () => toggleSettingsPanel(false)); settingsBackdrop?.addEventListener('click', () => toggleSettingsPanel(false));
   // UI 2.5h（P09）：排行榜獨立彈窗——把原設定分頁 #setTabRank 搬進 #rankPanelBody、移除設定分頁鈕（ids 不變）
@@ -12324,7 +14120,6 @@ async function onSpaceVerify() {
 
   // ── UI 2.5：「選擇值日生」彈窗事件（遊戲：取消／✕／返回鍵／點遮罩＝不存檔離開；確認才寫回） ──
   const spBy = (id) => document.getElementById(id);
-  btnStudents.addEventListener('click', () => toggleSidebar());
   sbClose.addEventListener('click', () => toggleSidebar(false));
   spBy('spCancel')?.addEventListener('click', () => toggleSidebar(false));
   spBy('spOk')?.addEventListener('click', spConfirm);
@@ -12364,10 +14159,11 @@ async function onSpaceVerify() {
   spBy('spTabSort')?.addEventListener('click', () => { _spFTab = 'sort'; syncSpFilterUI(); });
   spBy('spReset')?.addEventListener('click', () => {                     // 全部重置：只改草稿，按確認才生效
     if (!_spFDraft) return;
-    _spFDraft = { sort: 'name', jpOnly: true };
+    _spFDraft = { sort: 'name', jpOnly: true, selFirst: false };
     syncSpFilterUI();
   });
   spBy('spFJpOnly')?.addEventListener('change', (e) => { if (_spFDraft) _spFDraft.jpOnly = e.target.checked; });
+  spBy('spSelFirst')?.addEventListener('change', (e) => { if (_spFDraft) _spFDraft.selFirst = e.target.checked; });
   for (const id of ['spSortName', 'spSortTop']) {
     spBy(id)?.addEventListener('change', (e) => { if (_spFDraft && e.target.checked) _spFDraft.sort = e.target.value; });
   }
@@ -12415,11 +14211,29 @@ async function onSpaceVerify() {
   });
 
   // ---- video export UI ----
-  btnCtlExport.addEventListener('click', openExportPanel);
   expCancel.addEventListener('click', closeExportPanel);
   document.getElementById('expX')?.addEventListener('click', closeExportPanel);
   exportPanel.addEventListener('click', (e) => { if (e.target === exportPanel) closeExportPanel(); });   // 點背景遮罩＝取消（GAME_UI_SPEC §3.3）
-  expStart.addEventListener('click', () => { closeExportPanel(); startAnimExport(); });
+  document.getElementById('expHomeSel')?.addEventListener('change', (e) => {
+    _homeExportTarget = e.target.value || '';
+    if (expStart) expStart.dataset.homeTarget = _homeExportTarget;
+  });
+  // UX-SPEC §3：首頁按「開始匯出」先進選定的一般廳，載入完成後在該廳重開匯出面板
+  // （選項帶過去，由使用者按開始）；Arona_home 已是首頁本身，直接開錄製。
+  expStart.addEventListener('click', () => {
+    if (exporting) return;
+    const target = wpActive() ? (expStart.dataset.homeTarget || '') : '';
+    if (target && target !== 'Arona_home' && LOBBY_INDEX[target]) {
+      closeExportPanel();
+      fadeIn().then(async () => {
+        await loadLobby(target);
+        if (!wpActive() && currentLobby === target && !exporting) openExportPanel();
+      });
+      return;
+    }
+    closeExportPanel();
+    startAnimExport();
+  });
   expBgm.addEventListener('click', () => { exportBgm(); });   // UI 2.5c：移到設定→音訊
   recStop.addEventListener('click', () => { if (animActive) stopAnimExport(true); });
 
@@ -12434,7 +14248,7 @@ async function onSpaceVerify() {
     showToast(t('set.restartHint'));
   });
   if (setClickFxStyle) setClickFxStyle.addEventListener('change', () => {
-    try { localStorage.setItem('ba_clickfx_style', setClickFxStyle.value); } catch {}
+    try { localStorage.setItem('ba_clickfx_style', setClickFxStyle.value); localStorage.setItem('ba_clickfx_te_v1', '1'); } catch {}
     showToast(t('set.restartHint'));
   });
   // 實驗性：環境粒子（大廳特殊效果）——切換立即套用於目前大廳（免重啟）
@@ -12550,11 +14364,14 @@ async function onSpaceVerify() {
     btnCtlFull.classList.toggle('off', false);
   };
   const toggleFullscreen = () => {
-    if (document.fullscreenElement) {
-      document.exitFullscreen?.();
-    } else {
-      document.documentElement.requestFullscreen?.();
-    }
+    // 2026-12-26（垃圾測試班亂點班·1 複核）：requestFullscreen 被拒（非 user gesture 的合成點擊）時
+    // 會變成 unhandledrejection（TypeError: Permissions check failed）；接住它。
+    try {
+      const p = document.fullscreenElement
+        ? document.exitFullscreen?.()
+        : document.documentElement.requestFullscreen?.();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {}
   };
   btnCtlFull.addEventListener('click', toggleFullscreen);
   document.addEventListener('fullscreenchange', () => {
@@ -12575,7 +14392,7 @@ async function onSpaceVerify() {
 
   if (ORDER.length) {
     const m = location.hash.match(/(?:[&?#])lobby=([^&]+)/);
-    // 開機 lobby：deep-link > 上次看的（localStorage）> index 首位。
+    // 開機 lobby：deep-link > 彩奈的大廳（2026-12-26 使用者要求的啟動預設）> 上次看的 > index 首位。
     // 自動化（autostart/PROBE）固定走首位，保證 determinism。
     let remembered = null;
     if (!BA_DEBUG.auto) {
@@ -12583,7 +14400,8 @@ async function onSpaceVerify() {
     }
     const first = (m && LOBBY_INDEX[m[1]])
       ? m[1]
-      : (remembered && LOBBY_INDEX[remembered] ? remembered : ORDER[0]);
+      : (LOBBY_INDEX[DEFAULT_START_LOBBY] ? DEFAULT_START_LOBBY
+        : (remembered && LOBBY_INDEX[remembered] ? remembered : ORDER[0]));
     if (!BA_DEBUG.auto && m && LOBBY_INDEX[m[1]] && remembered && remembered !== m[1]) _sharedLobbyHint = m[1];
     log(`[lobby] boot選擇 hash="${location.hash}" m=${m ? m[1] : 'null'} inIndex=${m ? !!LOBBY_INDEX[m[1]] : '-'} first=${first}`);
     let bootOk = false;
@@ -12698,7 +14516,7 @@ if (BA_DEBUG.probe) {
       fxCanvas: !!document.querySelector('.baclickfx, [id*="clickfx" i]'),
       uiLang,
       dictLoaded: !!i18nDict,
-      ctlLabels: ['bgm', 'focus', 'post', 'voiceJp'].map(k => `${k}:${ctlText(k)}`).join(', '),
+      ctlLabels: ['bgm', 'post', 'voiceJp'].map(k => `${k}:${ctlText(k)}`).join(', '),
       skipTitle: t('skip.title'),
       skipOk: document.getElementById('skipYes')?.textContent,
       jpOnlyCk: document.getElementById('setJpOnlyCk')?.checked,
@@ -13542,8 +15360,15 @@ function meshGeometryFor(sys) {
 }
 let particleLayer = null;   // Spine 的 child；裝各系統的 Container（前景，z≥0）
 let particleBehind = null; // spine 的前一個 sibling；z<0 的系統（透明佇列 back-to-front：
-                           // 遊戲裡 z<0 的粒子排序在角色後→被角色蓋住。airi boke_R_3(4)
-                           // z=−0.9m 壓在 Airi 裙子上＝遊戲看不到的原因，2026-10-25）
+// 遊戲裡 z<0 的粒子排序在角色後→被角色蓋住。airi boke_R_3(4)
+// z=−0.9m 壓在 Airi 裙子上＝遊戲看不到的原因，2026-10-25）
+let wpFrontLayer = null;   // 工作頁（Arona_home）立繪前層：FxEnter/FxExit 非 POS（P5）
+// 僅工作頁使用；spine.children 次序 [ particleLayer, wpStandee, wpFrontLayer ]（見 reorderWorkpageLayers）。
+// 機制 A（2026-12-29）：工作頁 Spine RQ 2997/2998/2999 三明治夾層——wpBgfxLayer 以
+// spine.addSlotObject 插在邊界 slot（pq<2999 的最後安全 slot）之後，wpBgfxComp 是它的
+// M⁻¹ 補償子容器（仿 wo31Comp：抵消 Spine.updateSlotObject 每幀覆寫的 bone 矩陣與 slotAlpha）。
+// 只在工作頁 BGFX 有頁表且找到安全邊界時存在；否則保持 null（BGFX 退回 particleLayer）。
+let wpBgfxLayer = null, wpBgfxComp = null, wpBgfxBoundaryName = null;
 let particleSystems = [];   // { def, container, parts:[{sp, age, life, vx, vy, spin}], emitT }
 let particleTickerFn = null;
 let particleIdSeq = 0;   // 粒子穩定 id（probe/診斷用：跨取樣追同一顆粒子量速度）
@@ -13787,6 +15612,14 @@ const TEX_GAME_TRUTH = {
   'FX_TEX_Color_02':[h(1),h(1),h(1)],'FX_TEX_Dirt_03':[h(1),h(0),h(1)],'FX_TEX_Dust_04a':[h(1),h(1),h(1)],'FX_TEX_Dust_Glow_1':[h(1),h(0),h(0)],
   'FX_TEX_Dust_Glow_2':[h(1),h(1),h(1)],'FX_TEX_Fire_01':[h(1),h(1),h(1)],'FX_TEX_Fire_Lobby_01':[h(1),h(1),h(1)],'FX_TEX_Fire_Lobby_02':[h(1),h(1),h(1)],
   'FX_TEX_Flare_00':[h(1),h(1),h(1)],'FX_TEX_Flare_01':[h(1),h(1),h(1)],'FX_TEX_Flare_17b':[h(1),h(1),h(1)],'FX_TEX_Fog_01':[h(1),h(1),h(1)],
+  // 2026-12-27 落地班（Landing-SPEC §4）：工作頁 BGFX 缺席的 6 張，主線從真實依賴
+  // bundle 的 typetree 逐張讀出 [m_ColorSpace, m_WrapU, m_WrapV]（見 ask 已知事實 4）：
+  //   Flare_01b（ch0195）/ Flare_10（effectsfreezed prolog，夜間 SUN_Flare_00 的主貼圖，
+  //   缺它會退回 Texture.WHITE 畫出 6899×86 白橫條）/ Triangle_02_1（Ring (3)）＝sRGB+clamp；
+  //   Gra_W_Line_03（perorozilla）／Noise_33（serika_newyear Voronoi）／SCN_Ball_3
+  //   （effectsfreezed 柔邊圓）＝sRGB+repeat（缺登錄會被當 clamp 拉邊）。
+  'FX_TEX_Flare_01b':[h(1),h(1),h(1)],'FX_TEX_Flare_10':[h(1),h(1),h(1)],'FX_TEX_Triangle_02_1':[h(1),h(1),h(1)],
+  'FX_TEX_Gra_W_Line_03':[h(1),h(0),h(0)],'FX_TEX_Noise_33':[h(1),h(0),h(0)],'FX_TEX_SCN_Ball_3':[h(1),h(0),h(0)],
   'FX_TEX_Glow_Trail_01':[h(0),h(1),h(1)],'FX_TEX_Glow_Trail_01a':[h(1),h(1),h(1)],'FX_TEX_Gra_01':[h(1),h(1),h(1)],'FX_TEX_Gra_02b':[h(1),h(0),h(0)],
   'FX_TEX_Gra_L_01_clamp':[h(1),h(1),h(1)],'FX_TEX_Gra_L_03':[h(1),h(0),h(0)],'FX_TEX_Gra_W_01':[h(1),h(1),h(1)],'FX_TEX_Gra_W_02':[h(1),h(1),h(1)],
   'FX_TEX_Gra_W_05':[h(1),h(0),h(0)],'FX_TEX_Gra_W_05Clamp':[h(1),h(1),h(1)],'FX_TEX_Gra_W_17':[h(1),h(1),h(1)],'FX_TEX_Gra_W_18':[h(1),h(1),h(1)],
@@ -14553,11 +16386,44 @@ async function initLobbyExtraMesh(lobbyKey, spineObj, alive) {
   log(`[c5] extra mesh 層：${lobbyKey} ${n} GO（${cand.map((r) => r.go).join('、')}）`);
 }
 
+// P5：工作頁分層次序——固定相對序 [ particleLayer（立繪後）, wpStandee, wpFrontLayer（立繪前） ]。
+// 只重排這三者佔的 slot（其餘 child 如 extra mesh 不丟、不換位、相對序不變）。
+function reorderWorkpageLayers() {
+  if (!spine || !spine.children) return;
+  const isChild = (n) => !!n && n.parent === spine;
+  const A = isChild(particleLayer) ? particleLayer : null;
+  const B = isChild(wpStandee) ? wpStandee : null;
+  const C = isChild(wpFrontLayer) ? wpFrontLayer : null;
+  const desired = [A, B, C].filter(Boolean);
+  if (desired.length < 2) return;
+  const kids = spine.children;
+  const slots = [];
+  for (let i = 0; i < kids.length; i++) if (desired.includes(kids[i])) slots.push(i);
+  for (let k = 0; k < slots.length; k++) {
+    if (spine.children[slots[k]] === desired[k]) continue;
+    spine.setChildIndex(desired[k], slots[k]);
+  }
+}
+
 function teardownLobbyParticles() {
   if (particleTickerFn) { app.ticker.remove(particleTickerFn); particleTickerFn = null; }
   if (particleBehind) { try { particleBehind.destroy({ children: true }); } catch {} particleBehind = null; }
   if (particleLayer) { particleLayer.destroy({ children: true }); particleLayer = null; }
+  if (wpFrontLayer) { try { wpFrontLayer.destroy({ children: true }); } catch {} wpFrontLayer = null; }
+  // 機制 A：BGFX 夾層先從 spine 的 slot 掛點摘除（removeSlotObject 清 _slotsObject 並還原
+  // includeInBuild，Spine.js:670-690）再 destroy；三個模組級變數一併清空。
+  if (wpBgfxLayer) {
+    try { spine?.removeSlotObject?.(wpBgfxLayer); } catch {}
+    try { wpBgfxLayer.destroy({ children: true }); } catch {}
+    wpBgfxLayer = null;
+  }
+  wpBgfxComp = null; wpBgfxBoundaryName = null;
   particleSystems = [];
+  wpFxApi = null;
+  wpFxGates = null;
+  wpFxWakeAll();
+  // (e) kick／nav／hold 三支排程都登錄在 wpFxTimers，teardown 一併清除（wpReset 亦同）。
+  for (const id of [...wpFxTimers]) { try { clearTimeout(id); } catch {} wpFxTimers.delete(id); }
   destroyLobbyWater();
   // 粒子貼圖是 per-lobby 快取的，換大廳不清就會一直累積（Assets 快取 + GPU
   // 貼圖兩份）；只清「不是目前大廳」的鍵。必須走 Assets.unload（只 destroy
@@ -14656,7 +16522,10 @@ function particlesFxEnabled() {
 //   no-material        ：沒有材質引用（FX/intro_fx 的空容器）
 //   no-texture         ：材質沒有任何可用貼圖（連 DSFX slot 都沒有）→ 無從取樣
 function particleGate(sys, pKey, mode = DSFX_MODE) {
-  const actWin = (ACTIVATION_WINDOWS && ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)]) || null;
+  // 工作頁系統的分支代表窗直接帶在 sys.actWin（[0,1e9)），與其他 277 廳的
+  // activation_windows 窗走同一條 actWin 判準；GO active 由 tick 端的 wpEnabled 過濾。
+  const actWin = (sys.wpGroup ? sys.actWin : null)
+    || (ACTIVATION_WINDOWS && ACTIVATION_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)]) || null;
   // spine 事件開關窗（SpineEventToggleObjects）：inactive 容器由動畫事件打開，
   // 沒有 Timeline 窗。有窗＝遊戲會顯示，不得以 inactive 丟棄（工單 16 P7）。
   const toggleWin = (TOGGLE_WINDOWS && TOGGLE_WINDOWS[pKey.toLowerCase()]?.[String(sys.path_id)]) || null;
@@ -14763,7 +16632,15 @@ function initLobbyParticles(lobbyKey) {
       b = next;
     }
   }
-  if (!def?.systems?.length || !spine) { log(`[particles] ${lobbyKey}: 跳過（def=${def ? def.systems?.length ?? 0 : 'null'} spine=${!!spine}）`); return; }
+  // 工作頁（Arona_home／Plana_home）的粒子資料在 WP_DATA.fx（arona_workpage.json），
+  // 不在 lobby_particles.json；仍走同一套 particleSystems／particleGate／tickLobbyParticles。
+  const wpFxSceneDef = (workpageFor(lobbyKey) && WP_DATA && WP_DATA.fx)
+    ? WP_DATA.fx[wpVariant === 'night' ? 'night' : 'day'] : null;
+  if (!def?.systems?.length && !wpFxSceneDef?.systems?.length) {
+    log(`[particles] ${lobbyKey}: 跳過（def=${def ? def.systems?.length ?? 0 : 'null'} wpFx=${wpFxSceneDef ? wpFxSceneDef.systems?.length ?? 0 : 'null'} spine=${!!spine}）`);
+    return;
+  }
+  if (!spine) return;
   particleLayer = new Container();
   particleLayer.eventMode = 'none';
   particleLayer.label = 'lobbyParticles';
@@ -14777,6 +16654,8 @@ function initLobbyParticles(lobbyKey) {
     sim: s.def.simulationSpeed, loop: s.def.looping, dur: s.def.duration, delay: s.def.startDelay,
     rate: s.def.emissionRate, rc: s.def.emissionRateCurve,
     noEmit: !!s.noEmit, actWin: s.actWin || null, wasInWin: !!s.wasInWin,
+    wpGroup: s.wpGroup || null, wpActor: s.wpActor || null,
+    goPath: s.def.goPath || null,   // 2026-12-27：首頁探針要驗「互動後存活的 FxExit 系統屬於目前 actor」（*ActorFxExit 根在 goPath 裡）
     bursts: (s.burstState || []).map((b) => ({ t: b.t, cycles: b.cycles, repeat: b.repeat,
       prob: b.probability, next: b.next, firedCount: b.firedCount, firedLoop: b.firedLoop })),
     // 前 4 顆粒子的「畫面上實際大小/位置/透明度」——用來回答「有沒有生、生了多大」，
@@ -14788,6 +16667,12 @@ function initLobbyParticles(lobbyKey) {
       alpha: +(p.sp?.alpha ?? 0).toFixed(3), age: +(p.age || 0).toFixed(2),
     })),
     tex: s.texName || null, sizeMul: s._sizeMul ?? null,
+    matColor: s.def.matColor || null, startColor: (s.def.startColor && s.def.startColor.rgba) || null,   // Landing-SPEC §4 MAT08 探針：runtime 著色真值（def＝arona_workpage.json 的 sys 物件原引用）
+    // Landing-SPEC §5 探針：mesh 粒子（renderMode=4）的已解析幾何（meshGeometryFor 快取；
+    // null＝走 sprite fallback）。_meshGeo 只在第一次 spawn 呼叫 meshGeometryFor 後存在。
+    meshGeo: s._meshGeo === undefined ? null
+      : (s._meshGeo ? { vertices: (s._meshGeo.positions?.length || 0) / 2,
+          indices: s._meshGeo.indices?.length || 0 } : null),
   }));
   // __particleTrace：逐粒子 trace（唯讀）。?trace=1 或 window.__baTraceOn=true 才記錄；
   // 預設關閉＝零行為改變。spawn 時記一次完整出生參數（RNG 契約的實測值），
@@ -14916,7 +16801,11 @@ function initLobbyParticles(lobbyKey) {
   // intro 期依遊戲機制（All_Layer GO Follow 傳遞給整個 FX 子樹）追蹤縮放。
   // boneFollow=0 可退回純靜態（診斷用）。
   const bfOff = /(?:[&?#])boneFollow=0/.test(location.hash + location.search);
-  const bfName = !bfOff && spine.skeleton ? layerBoneName(spine.skeleton) : null;
+  // P2（2026-12-29 證據：notes_impact §2.2）：工作頁（Arona_home）的 68/64 顆粒子全部是
+  // Arona_workpage_daytime/nighttime 骨架 GO 的子/兄弟 GO，**不跟 All_Layer 骨**（All_Layer
+  // setup world=(0,−500)、20 個動畫 0 條 timeline 綁它）；layerBoneName 認到 All_Layer 會把
+  // particleLayer 推到 (0,+500)（pixi yDown）→ 全部粒子低 338.46 px。工作頁停用 boneFollow。
+  const bfName = !bfOff && !workpageFor(lobbyKey) && spine.skeleton ? layerBoneName(spine.skeleton) : null;
   const fb = bfName ? spine.skeleton.findBone(bfName) : null;
   if (fb) {
     boneFollow.bone = fb;
@@ -14943,6 +16832,26 @@ function initLobbyParticles(lobbyKey) {
   // psOnly=<regex>：單系統隔離（診斷用——一次只看一個 ParticleSystem 的視覺）
   const psOnlyRe = /(?:[&?#])psOnly=([^&\s]+)/.exec(location.hash + location.search)?.[1];
   const psOnly = psOnlyRe ? new RegExp(psOnlyRe, 'i') : null;
+  // 工作頁（Arona_home／Plana_home）特效接線：同一份 particleSystems／particleGate／
+  // tickLobbyParticles 引擎，只把 arona_workpage.json 的 fx.<variant>.systems 餵進來，
+  // 並為每顆系統標註 GO 分支（BGFX 常駐／FxEnter／FxExit／表情 emoticonRoot）。
+  const wpFxDef = wpFxSceneDef;
+  const wpFxScene = wpFxDef && ((wpVariant === 'night' ? 'UIWorkAronaScene_02_Night'
+    : 'UIWorkAronaScene_02_Day') + '/');
+  const wpFxHolder = wpVariant === 'night' ? 'Arona_workpage_nighttime' : 'Arona_workpage_daytime';
+  const wpEnterG = { enabled: false, group: 'FxEnter' };    // FxEnter 根（StandActorFxEnter）
+  // 2026-12-27：FxExit 改成 per-actor 根閘（遊戲：每個 actor 的 fxExitRoot＝自己的 *ActorFxExit GO）。
+  // Map<rootGO 名, { enabled, group:'FxExit', root }>；wpEnableFxExit 只開目前 state 的 actor 那個根。
+  const wpExitGates = new Map();
+  // BGFX 常駐（日間 SUN_Flare_00..03／夜間 Night_BGFX 8 顆；由資料欄位判斷，見 bgfxAllowed）
+  const wpBgfxG = { enabled: true, group: 'BGFX' };
+  const wpEmoRoot = [];                   // 表情：每 actor 的 EmoticonParent
+  // 進廳 initLobbyParticles 在 wpSetState 之後才跑（waitFit 3 rAF），把已設好的
+  // enter 分支窗同步到新建 sysRec。
+  if (wpEnterOnBeforeInit) wpEnterG.enabled = true;
+  wpFxApi = { bgfx: wpBgfxG, enter: [wpEnterG], exit: wpExitGates, emoticonRoot: wpEmoRoot };
+  try { window.__wpFxApiRef = () => wpFxApi; } catch {}
+  wpFxGates = { enter: !!wpEnterOnBeforeInit, exit: false, exitRoot: null, emoticonActor: null, variant: wpVariant };
   // pFrame：GO 空間 ↔ spine 空間的 y 符號。靜態資料無法定案（SkeletonUtility
   // 的映射方向未證實）——legacy（預設）＝舊慣例 −y；flip＝另一候選 +y。
   // 待一張遊戲截圖以 psOnly 對位仲裁（Q&A 協議）。
@@ -14952,7 +16861,8 @@ function initLobbyParticles(lobbyKey) {
   // lobby_particles.json（assets/data 由 private pack 串流，改資料檔會被同步
   // 覆寫）。Star 家族 2026-10-26 用戶核可解禁——與其他粒子統一由實驗性
   // 開關（ba_particles）管理，不再個別封鎖。
-  for (const sys of def.systems) {
+  for (const sys of (def ? def.systems : [])) {
+    const wpBgfx = !!(wpFxDef && sys.wpGroup === 'BGFX');
     const gate = particleGate(sys, pKey);
     if (gate.reason) {
       if (gate.reason === 'no-texture') log(`[particles] 無貼圖映射: ${sys.name} mat=${sys.material && sys.material.m_PathID}`);
@@ -14992,7 +16902,8 @@ function initLobbyParticles(lobbyKey) {
       bx0 = sys.world[0];
       by0 = ySign * sys.world[1];
     }
-    if (boneFollow.bone) container.position.set(bx0 - boneFollow.ref.x, by0 - boneFollow.ref.y);
+    if (wpBgfx) container.position.set(bx0, by0);
+    else if (boneFollow.bone) container.position.set(bx0 - boneFollow.ref.x, by0 - boneFollow.ref.y);
     else container.position.set(bx0, by0);
     // 透明佇列 back-to-front：z<−0.05m 的系統排序在角色之後（被蓋住）；
     // z≥0（含 z=0 同平面）照舊前景。hanako 全系統 z≈0→行為不變（迴歸安全）。
@@ -15027,6 +16938,255 @@ function initLobbyParticles(lobbyKey) {
     sysRec.axZOff = !sysAxes(sysRec).zSane;
     particleSystems.push(sysRec);
   }
+  if (wpFxDef) {
+    // 工作頁 fx 系統 appended 到既有引擎（粒子開關已由 particlesFxEnabled 守門）。
+    let wpAdded = 0, wpFiltered = 0;
+    const wpPKey = wpVariant === 'night' ? 'arona_workpage_nighttime' : 'arona_workpage_daytime';
+    // P3（notes_native_p2 §4.1–4.2；level1 MB#168 UIRoot.UpdateScale 0x1C4DC24）：
+    // 工作頁 UI Root 執行期尺度：scalingStyle=2、manualWidth=2960、manualHeight=1440（Fit）；
+    // activeHeight = round(aspect < 2960/1440 ? 2960/aspect : 1440)（get_activeHeight 0x1C4D4DC）
+    // → localScale S = 2/activeHeight → 1/S = activeHeight/2 = wpLc
+    // （1920×1040 → 1603/2 = 801.5；1920×1080 → 1665/2 = 832.5）。序列化 0.0007864727 是舊殘值。
+    // scalingMode=1（Local）粒子世界尺寸換算 UI-local px 要乘 1/S＝wpLc（不是 PSLOCAL=400）。
+    const sw = app.screen?.width || 1920, sh = app.screen?.height || 1040;
+    const asp = sh > 0 ? sw / sh : (1920 / 1040);
+    const wpActiveH = Math.round(asp < (2960 / 1440) ? 2960 / asp : 1440);
+    const wpLc = wpActiveH / 2;
+    // P5（notes_impact §3.4）：工作頁立繪前層——FxEnter/FxExit 非 POS（MeshTri 剪影 RQ 3000、
+    // Ring Blk_Arona_04 RQ 3000、Ring Touch_Tri_2 RQ 4550）在遊戲中畫在立繪前；BGFX（layer 12）
+    // 與 Emotion（RQ 2998）在立繪後（留在 particleLayer）。spine.children 次序固定
+    // [ particleLayer, wpStandee, wpFrontLayer ]（見 reorderWorkpageLayers）。
+    if (!wpFrontLayer) {
+      wpFrontLayer = new Container();
+      wpFrontLayer.eventMode = 'none';
+      wpFrontLayer.label = 'wpFrontParticles';
+      wpFrontLayer.sortableChildren = true;
+      spine.addChild(wpFrontLayer);
+    }
+    // 機制 A（2026-12-29）：BGFX 夾層掛載。頁表 wpFxDef.pageQueues（arona_workpage.json：頁名→RQ）
+    // 查出「最後一個 pq<2999 且全動畫 alpha 永不≤0 的 slot」（computeWorkpageBgfxBoundary）；
+    // 找到就以 spine.addSlotObject 插進 drawOrder（夜 slot 31 BG_floor／日 slot 2 Black_Waterlight_01），
+    // 並墊 wpBgfxComp 補償子容器；找不到（無頁表／無安全邊界）→ 保持 null，BGFX 退回 particleLayer。
+    {
+      const wpPageQueues = wpFxDef.pageQueues || null;
+      const wpBoundary = wpPageQueues ? computeWorkpageBgfxBoundary(wpPageQueues, 2999) : null;
+      const wpBSlot = wpBoundary && spine?.skeleton ? spine.skeleton.findSlot(wpBoundary.slotName) : null;
+      if (wpBoundary && spine?.addSlotObject && wpBSlot) {
+        try {
+          wpBgfxLayer = new Container();
+          wpBgfxLayer.eventMode = 'none';
+          wpBgfxLayer.label = 'wpBgfxSandwich';
+          spine.addSlotObject(wpBSlot, wpBgfxLayer);   // API 自己設 includeInBuild=false（Spine.js:653）
+          wpBgfxComp = new Container();
+          wpBgfxComp.eventMode = 'none';
+          wpBgfxComp.label = 'wpBgfxComp';
+          wpBgfxLayer.addChild(wpBgfxComp);
+          wpBgfxBoundaryName = wpBoundary.slotName;
+          wpBgfxCompensate();   // 掛載當下立即套 M⁻¹（addSlotObject 內已跑過 updateSlotObject）
+          window.__wpBgfxLayerRef = wpBgfxComp;
+          log(`[wp-sandwich] ${lobbyKey}/${wpVariant}: BGFX 夾層插 slot[${wpBoundary.index}] ${wpBoundary.slotName}（頁 ${wpBoundary.page} pq=${wpBoundary.pageQueue} → RQ${wpBoundary.cutoffQueue}）`);
+        } catch (e) {
+          try { spine.removeSlotObject?.(wpBgfxLayer); } catch {}
+          try { wpBgfxLayer?.destroy({ children: true }); } catch {}
+          wpBgfxLayer = null; wpBgfxComp = null; wpBgfxBoundaryName = null;
+          try { delete window.__wpBgfxLayerRef; } catch {}
+          log('[wp-sandwich] 掛載失敗退回 particleLayer: ' + (e?.message || e));
+        }
+      } else {
+        log(`[wp-sandwich] ${lobbyKey}/${wpVariant}: 無安全邊界（pageQueues=${!!wpPageQueues} boundary=${wpBoundary ? wpBoundary.slotName : null}）→ BGFX 退回 particleLayer`);
+      }
+    }
+    // (a) 2026-12-27（主線 22:55 夜間目視＋bgfx_diag4 定案）：BGFX 的資料過濾＝
+    // **尊重 GO 狀態窗**：psrEnabled≠false、有真實貼圖（非 ParticlesUnlit 容器 PS）、
+    // 且該 GO 分支真的 active（goActive!==false 且 !ancInactive）。
+    // 舊版不查 goActive/ancInactive，把停用的 FX_UIWorkAronaScene_01_Day_BGFX_1 子樹
+    // （8 顆全 ancInactive=True，含日間 Floor Shadow／Floor 01）也放進場＝白天炸出
+    // 2 層 5200×5200 白十字光＋左側 Floor Shadow 大矩形；夜間也多放 6 顆 ancInactive
+    // 的舊副本（正確＝夜間 8 顆 BGFX／日間 4 顆，主線逐顆核對過）。
+    // FxEnter／FxExit／表情群組是靠 actor 狀態窗動態切換的，**不**吃這條 ancInactive
+    // 過濾（它們的 ancInactive 是 prefab 初始值，runtime 由 wpEnableFxEnter／Exit／
+    // PlayEmoticon 開關——見 bgfxAllowed 只對 group==='BGFX' 呼叫）。
+    const bgfxAllowed = (s) => {
+      if (s.psrEnabled === false) return false;
+      if (s.tex === 'ParticlesUnlit') return false;   // BGFX 分支根本身的空 PS
+      if (s.goActive === false || s.ancInactive === true) return false;
+      const parts = (s.goPath || '').slice(wpFxScene.length).split('/');
+      return parts.length > 1;                       // 排除場景根下的 BGFX 分支根自己
+    };
+    for (const s0 of wpFxDef.systems) {
+      const goPath = s0.goPath || '';
+      if (wpFxScene && !goPath.startsWith(wpFxScene)) { wpFiltered++; continue; }
+      const parts = goPath.slice(wpFxScene.length).split('/');
+      let group = s0.group || 'BGFX';
+      if (group === 'BGFX' && !bgfxAllowed(s0)) { wpFiltered++; continue; }
+      if (group !== 'BGFX' && group !== 'FxEnter' && group !== 'FxExit' &&
+          group !== 'FX_Blk_Arona_UIWork_Emotion') { wpFiltered++; continue; }
+      let actor = s0.actor || null;
+      let fxRoot = null;   // FxEnter／FxExit 的根 GO 名（goPath 裡 *ActorFxEnter／*ActorFxExit 那段）
+      if (group === 'FX_Blk_Arona_UIWork_Emotion') {
+        const ai = parts.indexOf('EmoticonParent');
+        if (ai > 0) actor = parts[ai - 1];
+      } else if (group === 'FxEnter' || group === 'FxExit') {
+        // 根 GO 名＝goPath 裡 *FxEnter／*FxExit 那段（含夜間 BothWatchSkyFxExit——不是 *ActorFxExit）
+        const hi = parts.findIndex((p) => /Fx(Enter|Exit)$/.test(p));
+        if (hi >= 0) fxRoot = parts[hi];
+        if (hi >= 0 && !actor) actor = parts[hi];
+      }
+      const wpBgfx = group === 'BGFX';
+      let emoG = null;
+      if (group === 'FX_Blk_Arona_UIWork_Emotion') {
+        emoG = wpEmoRoot.find((x) => x.actor === actor);
+        if (!emoG) { emoG = { actor, enabled: false }; wpEmoRoot.push(emoG); }
+      }
+      // FxExit：per-actor 根閘（wpExitGates：root GO 名 → gate）。wpEnableFxExit 只開目前 state 的 actor 那個。
+      let exitGate = null;
+      if (group === 'FxExit') {
+        const key = fxRoot || '';
+        exitGate = wpExitGates.get(key);
+        if (!exitGate) { exitGate = { enabled: false, group: 'FxExit', root: fxRoot }; wpExitGates.set(key, exitGate); }
+      }
+      // particleGate 是「會不會被畫」的單一判準（init／普查／任何系統共用）。
+      // 工作頁 GO 分支沿用 actWin 窗語意：[0,1e9) 代表分支代表窗（gate 放行），
+      // 實際 ON/OFF 由 g.enabled（wpEnabled）在同一個 inWin 判定內過濾；BGFX 四顆常駐。
+      const sys = Object.assign({}, s0, {
+        wpGroup: group, wpBgfx, pKey: wpPKey,
+        goActive: wpBgfx ? true : false,
+        ancInactive: false,
+        intro: false,
+        actWin: wpBgfx ? null : WP_WIN_ON,   // gate 放行；sysRec 的 GO active 由 wpEnabled 決定
+        // dumper 把材質名放進 sys.tex；引擎的 particleTex() 查的是貼圖名 →
+        // 由 matSlots 的正規槽位取出真貼圖名（_Tex_Main／_Texture／_Tex_Mask）。
+        tex: (s0.matSlots && ((s0.matSlots._Tex_Main || s0.matSlots._Texture || s0.matSlots._Tex_Mask)?.tex)) || s0.tex,
+      });
+      const gate = particleGate(sys, wpPKey);
+      if (gate.reason) {
+        log(`[particles] workpage gate 丟棄 ${group}/${s0.name} reason=${gate.reason} tex=${s0.tex}`);
+        wpFiltered++;
+        continue;
+      }
+      const container = new Container();
+      container.eventMode = 'none';
+      const sm = sys.renderer?.sortMode;
+      if (sm === 2) container.sortableChildren = true;
+      const w3 = sys.world3d;
+      let bx0, by0, kz = 1;
+      if (w3) {
+        // P4（notes_native_p2 §4.4）：工作頁透視 kz＝wpZc/(wpZc + z_ui_local)（z 越大越遠→縮小）；
+        // wpZc＝UI Root z 11.43 world ÷ S＝11.43×wpLc UI-local 單位（1/S＝wpLc＝801.5 @1920×1040）。
+        // 支點＝攝影機軸＝UI Root local (0,0)＝骨架 (0,962)（Arona_workpage_daytime GO local pos (0,−962)）。
+        // z=0 → kz=1、by0=−w3[1] 逐位不變；只影響 z≠0 的 7 顆（日 1／夜 6）。
+        const wpZc = 11.43 * wpLc;
+        kz = wpZc / (wpZc + (w3[2] || 0));
+        bx0 = w3[0] * kz;
+        by0 = -(962 + (w3[1] - 962) * kz);
+      } else {
+        bx0 = sys.world[0];
+        by0 = ySign * sys.world[1];
+      }
+      // 工作頁 BGFX 不在骨架 GO 底下（world 已是 UI px＝scene 根座標），不減 boneFollow.ref。
+      container.position.set(bx0, by0);
+      // 0b（2026-12-27 主線夜間目視＋bgfx_diag4；00:40 主線複核修正尺度）：renderer.
+      // alignment=2（Local）的粒子在遊戲裡是「發射器本地 XY 平面」的 quad——本地 X/Y
+      // 軸經 GO 鏈旋轉後投影成 dump 的 vAxes（**1 本地單位 = 幾 px**，含鏈上 700 倍尺度）。
+      // 夜間 Floor Shadow 的 vAxes 兩軸都接近水平（[536,−38]／[449,78]）＝quad 貼在地面、
+      // 幾乎側視，畫面上只該有約 400px 高的貼地漸層板；舊版把 W×H 畫成直立矩形再轉 90°
+      // ＝2186×3643px 硬邊半透明矩形蓋住左側普拉娜。
+      // 繪製端粒子的本地頂點**已乘過 fullNet**（size = startSize×fullNet×pxu×kz ≈ px 尺度）
+      // → 容器矩陣必須是**無因次**投影：vAxes / (fullNet×kz)，否則雙重乘 ~700 倍＝幾十萬
+      // 像素甩出畫面（00:40 主線複核抓到的數字問題）。套用條件＝「本地 XY 平面真的傾進
+      // 3D」：兩軸非正交（|cross|/(|AXx|·|AXy|) < 0.85）或 z 軸有實長（|VA[2]| >
+      // 0.1·scaleDiv）——夜間 8 顆裡只有 Floor Shadow 命中（|sin|=0.242、zLen=695），
+      // 正交的 Floor 01 系列／Floor Shadow_1（2D Z 旋轉，|sin|=1.000、zLen=0）不套、
+      // 維持直立 quad。粒子本體的 startRotation 在平面內旋轉（sp.rotation 逐幀照舊），
+      // 容器矩陣再把本地 XY 映射到地面投影——順序即 Unity Local 語意。
+      {
+        const VA = Array.isArray(sys.vAxes) && sys.vAxes.length === 3 ? sys.vAxes : null;
+        if (wpBgfx && VA && sys.renderer && sys.renderer.alignment === 2) {
+          const AXX = [VA[0][0], VA[0][1]], AXY = [VA[1][0], VA[1][1]];
+          const cross = AXX[0] * AXY[1] - AXX[1] * AXY[0];
+          const lx = Math.hypot(AXX[0], AXX[1]), ly = Math.hypot(AXY[0], AXY[1]);
+          const scaleDiv = (sys.fullNet ?? 1) * (sys.pxu ?? 1) * kz;
+          const zLen = Math.hypot(VA[2][0], VA[2][1]);
+          const tilted = (lx > 1e-6 && ly > 1e-6 && Math.abs(cross) / (lx * ly) < 0.85)
+            || zLen > 0.1 * scaleDiv;
+          if (tilted && scaleDiv > 1e-6) {
+            // 旗標（不寫死系統名）：tilted 容器把 local +y 映到 −AXY ⇒ aUV.y=1−v_U（UV v 鏡射），
+            // tick 的 DSFX 分支據此補償 uCD[1]（notes_fs_cull_color §1.7）。
+            sys._wpTilted = true;
+            // 機制 B（2026-12-29）：有 3×3 axes3d 時走「逐頂點 3D 透視網格」——container 保持單純平移
+            // (bx0,by0)＋單位旋轉/縮放（container.position.set 在上方），不再用扭曲的 2D 仿射容器矩陣
+            // （舊版無 keystone：Floor Shadow 比 Unity 投影大 ~1.5-1.8×、上移 ~130px，見 notes_night_prefab_audit §1.7）。
+            // 旗標不寫死系統名：任何工作頁 BGFX tilted 且有 axes3d 的系統皆走（目前命中夜 Floor Shadow）。
+            if (Array.isArray(s0.axes3d) && s0.axes3d.length === 3) {
+              sys._wpPersp3d = true;
+              sys._wpAxes3d = s0.axes3d;
+              sys._wpZc = 11.43 * wpLc;
+              sys._wpPivot = (sys.renderer && sys.renderer.pivot) || [0, 0, 0];
+            } else {
+              // 相容退路（舊資料無 axes3d）：維持 P1 的無因次 2D 仿射矩陣（det = cross/scaleDiv² > 0）。
+              try {
+                container.setFromMatrix(new Matrix(
+                  AXX[0] / scaleDiv, -AXX[1] / scaleDiv,
+                  -AXY[0] / scaleDiv, AXY[1] / scaleDiv, bx0, by0));
+              } catch { /* 舊 Pixi 無 setFromMatrix → 維持直立 quad */ }
+            }
+          }
+        }
+      }
+      const sortKey = particleSortKey({ renderOrder: sys.renderOrder,
+        renderFudge: FUDGE_MODE === 'off' ? 0 : sys.renderFudge, zWorld: w3 ? (w3[2] || 0) : 0 });
+      // P5：FxEnter/FxExit 非 POS（s0.tex !== 'ParticlesUnlit'；POS 的 sys.tex 會被 matSlots
+      // 覆寫成 'Default-Particle'，故用原始 s0.tex 判）→ wpFrontLayer（立繪前）；
+      // 機制 A：BGFX 進 wpBgfxComp 夾層（若已掛載；否則退回 particleLayer）；Emotion／POS 留 particleLayer。
+      // zIndex：Touch_Tri 2（material m_PathID 7038234006417956607，RQ 4550）＝1 必在最前，
+      // 其餘（RQ 3000）＝0；wpFrontLayer.sortableChildren=true。
+      const wpFront = !!wpFrontLayer && (group === 'FxEnter' || group === 'FxExit') && s0.tex !== 'ParticlesUnlit';
+      if (wpFront) {
+        wpFrontLayer.addChild(container);
+        container.zIndex = String(s0.material?.m_PathID) === '7038234006417956607' ? 1 : 0;
+      } else if (wpBgfx && wpBgfxComp) {
+        // 機制 A：BGFX（日 4／夜 8 顆）掛進夾層補償容器——畫在 Spine 頁 `..._2_2`（RQ2997）之後、
+        // 頁 `..._2`（RQ2999：教室牆/窗框/置物櫃/桌椅）之前；Emotion／POS 仍留 particleLayer。
+        wpBgfxComp.addChild(container);
+        container.zIndex = sortKey.zIndex;
+      } else {
+        if (sortKey.behind && particleBehind) particleBehind.addChild(container);
+        else particleLayer.addChild(container);
+        container.zIndex = sortKey.zIndex;
+      }
+      const wpEnabled = wpBgfx ? !!wpBgfxG.enabled : false;
+      const wpTex = gate.texName;
+      const sysRec = { def: sys, texName: wpTex, pKey: wpPKey,
+        // BGFX 常駐（無窗）；FxEnter／FxExit／表情帶代表窗 [0,1e9)，
+        // GO active 由 wpEnabled 在同一個 inWin 判定內過濾。
+        actWin: wpBgfx ? null : WP_WIN_ON, toggleWin: null,
+        wasInWin: false, boneFollow: { bone: null, ref: null, cur: null, epoch: 0 },
+        container, parts: [], emitT: 0,
+        wpGroup: group,
+        wpLocalScale: wpLc,   // P3：工作頁 1/S（UIRoot activeHeight/2）→ sysAxes 的 scalingMode=1 lc
+        get wpEnabled() {
+          if (group === 'BGFX') return !!wpBgfxG.enabled;
+          if (group === 'FxEnter') return !!wpEnterG.enabled;
+          if (group === 'FxExit') return !!(exitGate && exitGate.enabled);   // per-actor 根閘（2026-12-27）
+          if (group === 'FX_Blk_Arona_UIWork_Emotion') return !!(emoG && emoG.enabled);
+          return false;
+        },
+        wpBgfx, wpActor: actor,
+        drawZMode: sm === 2 ? 'oldest' : null, worldSim: false, rng: sysRng(sys), kz,
+        subs: null, trail: null, trailDraw: null, lastEmitPos: null, rodAcc: 0,
+        sortForce: sortKey.force,
+        alignDir: !!((sys.shape?.enabled !== false) && sys.dirMod && sys.dirMod.align),
+        burstState: (sys.bursts || []).map((b) => ({ ...b, next: b.t, firedLoop: -1 })) };
+      sysRec.axZOff = !sysAxes(sysRec).zSane;
+      particleSystems.push(sysRec);
+      wpAdded++;
+    }
+    log(`[particles] workpage(${wpVariant}): ${wpAdded} 系統（BGFX ${particleSystems.filter((s) => s.wpBgfx).length}, ` +
+        `FxEnter ${particleSystems.filter((s) => s.wpGroup === 'FxEnter').length}, ` +
+        `FxExit ${particleSystems.filter((s) => s.wpGroup === 'FxExit').length}, ` +
+        `Emotion ${particleSystems.filter((s) => s.wpGroup === 'FX_Blk_Arona_UIWork_Emotion').length}）過濾 ${wpFiltered}`);
+    reorderWorkpageLayers();   // P5：固定 [ particleLayer, wpStandee, wpFrontLayer ]
+  }
   // 子發射器目標解析（SubModule，2026-10-27 第四輪）：同廳 path_id → sysRec。
   // 找不到（跨 prefab／無材質被濾）＝略過；自我引用不建（防遞迴）。
   {
@@ -15045,15 +17205,25 @@ function initLobbyParticles(lobbyKey) {
     if (nSub) log(`[particles] 子發射器連結 ${nSub} 條（birth 為大宗；death/collision 未有事件，略）`);
   }
   if (!particleSystems.length) {
-    // 兩個空容器都要拆（舊版只拆前景層，particleBehind 會留在 spine.parent 下累積）
+    // 三個空容器都要拆（舊版只拆前景層，particleBehind 會留在 spine.parent 下累積）
     particleLayer.destroy(); particleLayer = null;
     if (particleBehind) { particleBehind.destroy({ children: true }); particleBehind = null; }
+    if (wpFrontLayer) { try { wpFrontLayer.destroy({ children: true }); } catch {} wpFrontLayer = null; }
+    // 機制 A：空系統早退也要先摘 slot 掛點再拆夾層（否則 spine._slotsObject 留殘骸、下次 addSlotObject 衝突）
+    if (wpBgfxLayer) {
+      try { spine?.removeSlotObject?.(wpBgfxLayer); } catch {}
+      try { wpBgfxLayer.destroy({ children: true }); } catch {}
+      wpBgfxLayer = null;
+    }
+    wpBgfxComp = null; wpBgfxBoundaryName = null;
     log(`[particles] ${lobbyKey}: 全系統被濾`); return;
   }
   particleLayer.sortableChildren = true;   // 依 renderOrder 排序（同 sorting layer 內）
   if (particleBehind) particleBehind.sortableChildren = true;
   // prewarm 填充（見下方模組級 prewarmRefill）：init 只對 t=0 在窗內者填。
+  // 工作頁 FxEnter／FxExit／表情是 OnEnable 一次性觸發，init 時不 prewarm（等門開重播）。
   for (const sys of particleSystems) {
+    if (sys.wpGroup && (!sys.wpEnabled || !sys.wpBgfx)) continue;
     if (sys.actWin && !sys.actWin.some(([a, b]) => 0 >= a && 0 < b)) continue;
     if (sys.toggleWin && !toggleOpenNow(sys.toggleWin)) continue;
     prewarmRefill(sys);
@@ -15340,10 +17510,13 @@ function dragVelocityGO(vx, vy, vz, drag, dt, multSize, size, multVel, out = _dr
 
 function tickLobbyParticles(dt) {
   if (!particleLayer || !spine) return;
+  wpBgfxCompensate();   // 機制 A：本幀 spine.internalUpdate（NORMAL）已更新 slot bone → 先重套 M⁻¹（tick 在 LOW+1）
   // 骨骼跟隨：layer 變換＝M(t)M(ref)⁻¹——位置=骨骼世界座標「絕對值」（不是 delta：
   // delta 配合容器 rebase 會殘留 −ref 常數誤差，2026-10-25 修正）、旋轉/縮放=相對 ref
   // 的差/比。ref 任意時刻捕捉皆精確（組合中自消）；idle（骨骼靜止在 ref）＝恆等。
-  const bf0 = particleSystems.length ? particleSystems[0].boneFollow : null;
+  // P2 保險：工作頁不套 All_Layer boneFollow（init 端已停用；防未來工作頁廳同時有
+  // LOBBY_PARTICLES 條目時 particleSystems[0] 是別廳系統而把 (0,500) 套回）。
+  const bf0 = !workpageFor(currentLobby) && particleSystems.length ? particleSystems[0].boneFollow : null;
   if (bf0 && bf0.bone) {
     const b = bf0.bone, ref = bf0.ref;
     particleLayer.position.set(b.worldX, b.worldY);
@@ -15380,9 +17553,12 @@ function tickLobbyParticles(dt) {
       // （實測 1010 顆受影響，其中 986 顆是 prefab 靜態 active＝本來就該顯示）。
       const inWin = (!sys.actWin
         || sys.actWin.some(([a, b]) => t >= a && (b >= 1e9 ? true : t < b)))
-        && (!sys.toggleWin || toggleOpenNow(sys.toggleWin));
+        && (!sys.toggleWin || toggleOpenNow(sys.toggleWin))
+        // 工作頁 GO active（SPEC §3.2）：BGFX 常駐，其餘分支依 Actor.OnEnable／
+        // CoPlayFxExit／PlayEmoticon 的 g.enabled 在同一個 inWin 路徑硬清／重播。
+        && (!sys.wpGroup || sys.wpEnabled);
       if (!inWin) {
-        // 窗外＝GO 被停用（timeline m_IsActive）→ Unity 立即不渲染，硬清正確。
+        // 窗外＝GO 被停用（timeline m_IsActive 或工作頁 GO 分支）→ Unity 立即不渲染，硬清。
         if (sys.parts.length) {
           for (const p of sys.parts) destroyParts(p);
           sys.parts.length = 0;
@@ -15394,6 +17570,29 @@ function tickLobbyParticles(dt) {
       // Unity 的 intro 結束是「停發」而不是「GO 停用」，舊版硬清會讓粒子瞬間消失
       // （50 顆受影響）。這裡只設 noEmit，更新迴圈照常把粒子老化到死。
       sys.noEmit = !!(sys.intro && !sys.actWin && ft < 0);
+      // 工作頁 FxEnter／FxExit／表情 OnEnable 一次性爆發：分支由 OFF→ON 時
+      // 重置 clock／burst，讓 MeshTri 剪影與 Ring 從 t=0 重播；貼圖未就緒時
+      // 保留 wasInWin=false，下幀再試（不空轉 clock／不吃 burst）。其他廳零影響。
+      if (sys.wpGroup && !sys.wpBgfx) {
+        // GO 分支 OFF→ON（wasInWin=false）：貼圖就緒才重播 t=0；貼圖未就緒
+        // 則保留 wasInWin=false，下幀重試（不空轉 clock／不吃 burst）。
+        if (!particleTex(sys.pKey, sys.texName, sys.def.matColor)) {
+          sys.wasInWin = false;
+          continue;
+        }
+        // 分支 OFF→ON（wasInWin=false）才重播 t=0（一次性 burst 的 actor OnEnable 語意）。
+        // 2026-12-27：舊版條件是 `spent || !wasInWin`——spent＝burst 已發完，於是分支只要
+        // 開著，每一幀都把 clock 歸 -1、firedCount 歸 0 再重播：StandActorFxEnter 的
+        // MeshTri 剪影（dur 1s、life 0.5s）與 Ring (3)/(5) 變成每幀重發，整個待機都掛在
+        // 畫面上（slot 盤點 [mesh]：左下組 MeshTri×3＋Ring (3)×5，bbox 904×904 白剪影）。
+        // Unity 的 SetActive(true) 對已啟用的 GO 不會重播（粒子系統 looping=false 播完即停），
+        // 所以只認 OFF→ON 邊緣；wpSetState 早於 initLobbyParticles 的進場次序也由
+        // wasInWin=false（首次 tick）涵蓋，不需要 spent。
+        if (!sys.wasInWin) {
+          sys.clock = -1; sys.emitT = 0; sys.noEmit = false;
+          if (sys.burstState) for (const bs of sys.burstState) { bs.next = bs.t; bs.firedLoop = -1; bs.firedCount = 0; bs.edgePending = false; }
+        }
+      }
       if (sys.actWin && !sys.wasInWin) prewarmRefill(sys);
       sys.wasInWin = true;
     }
@@ -15412,10 +17611,14 @@ function tickLobbyParticles(dt) {
     }
     // looping=False＝一次性系統（audit #5）：播完 duration（模擬秒）停發；
     // 已生粒子繼續老化至消失（Unity 語意）。startDelay：延遲後才開始發射。
+    // 工作頁重播 t=0：clock=-1 起，首幀 +sdt 仍 <0 ⇒ 用 clock=0 但保留
+    // wpReplaying 旗標，讓 oneShotDone 放行首幀 burst（其他廳零影響）。
+    const wpReplay = sys.wpGroup && !sys.wpBgfx && sys.clock < 0;
     sys.clock = (sys.clock || 0) + sdt;
+    if (wpReplay) sys.clock = 0;
     const delayed = sys.clock < (d.startDelay || 0);
     const oneShotDone = delayed || sys.noEmit
-      || (d.looping === false && sys.clock > (d.duration ?? 5) + (d.startDelay || 0));
+      || (!wpReplay && d.looping === false && sys.clock > (d.duration ?? 5) + (d.startDelay || 0));
     sys.emitT -= sdt;
     const dur = d.duration ?? 5;
     const tNorm = dur > 1e-9
@@ -15644,7 +17847,12 @@ function tickLobbyParticles(dt) {
         sepRotY = rotOLAt(d.rotationOLy, t, p.age, p.gradU);
       }
       let aMul = colAlphaAt(d.colorOverLifetime, t, p.gradU);
-      let rgb = colRgbAt(d.colorOverLifetime, t, p.gradU, p.rgb);
+      // P6（libunity.so ColorModule::Update 0x968890，0x968a28-0x968a3c：umlal/ushr/addhn
+      // ＝u8 4 通道 round(a*b/255) 乘法）：colorOverLifetime 是「startColor × 梯度」逐通道**相乘**，
+      // 不是取代。colRgbAt 回梯度色（無梯度回 [1,1,1]）；alpha 亦相乘（aMul，下方 a = baseAlpha*aMul）。
+      // 兩條梯度皆 ≥2 rgb 鍵（both 資料 0 例外）；單側缺鍵回 [1,1,1]＝白＝恆等，安全。
+      const colRgb = colRgbAt(d.colorOverLifetime, t, p.gradU, [1, 1, 1]);
+      let rgb = [p.rgb[0] * colRgb[0], p.rgb[1] * colRgb[1], p.rgb[2] * colRgb[2]];
       // ColorBySpeedModule（ch0318 Dust_01_B／_B_1）：速度→顏色梯度（range=[lo,hi]
       // 速度區間）。速度取本地單位/秒（與 ClampVelocity 同一幀），梯度 max 側為真值。
       if (d.colorBySpeed) {
@@ -15693,8 +17901,18 @@ function tickLobbyParticles(dt) {
         bx = W * cy;
         by = H * cx + W * sy * sx;
       }
-      if (ax.capPx != null) { bx = Math.min(bx, ax.capPx); by = Math.min(by, ax.capPx); }
-      if (ax.floorPx != null) { bx = Math.max(bx, ax.floorPx); by = Math.max(by, ax.floorPx); }
+      // P7（libunity.so size3D billboard builder 0xac1f3c，0xac29f8-0xac2aec）：maxParticleSize／
+      // minParticleSize 是**等比例 keep-aspect** 夾限——m=max(W,H)（下限 1e-6）→ clamp(m, min, max)
+      // → ratio=clamped/m → W'=W×ratio、H'=H×ratio（同一 ratio）。舊版逐軸夾限把 日 SUN_Flare_00
+      // 的 7681.8×22.0 layer px（20.92×0.06 長寬比）夾成 7681.8×7681.8＝畫面 5200×5200 白十字。
+      // 單軸／方形粒子（size3D=false → bx==by）結果與舊版等價；size3D=true 與 libunity 同理。
+      if (ax.floorPx != null || ax.capPx != null) {
+        const m = Math.max(bx, by, 1e-6);
+        let cl = m;
+        if (ax.floorPx != null) cl = Math.max(cl, ax.floorPx);
+        if (ax.capPx != null) cl = Math.min(cl, ax.capPx);
+        if (cl !== m) { const r = cl / m; bx *= r; by *= r; }
+      }
       // trace（唯讀、預設關）：把最終繪製尺寸留在粒子上，供逐幀對照讀取。
       // DSFX/mesh 的 sp.width 不是 bx，故不能從顯示物件反推。
       if (window.__baTraceOn) { p.drawW = bx; p.drawH = by; }
@@ -15743,13 +17961,31 @@ function tickLobbyParticles(dt) {
       }
       // PSR pivot（N4）：offset = pivot⊙最終尺寸，隨粒子旋轉。98 顆非零；z 不投影。
       const piv = PIVOT_OFF ? null : particlePivotOffset(d, bx * wRatio, by * wRatio, rotOut + wRotAdd);
-      // Mesh 的 tint/alpha 走 shader（Mesh 沒有 Sprite 的 tint 屬性）；
+      // Mesh／DSFX 的 tint/alpha 走 shader（Mesh 沒有 Sprite 的 tint 屬性）；
       // scale 直接用 px（bx/by 已是 px），不像 Sprite 要除以貼圖寬。
-      const tr = ((tint >> 16) & 255) / 255, tg = ((tint >> 8) & 255) / 255, tb = (tint & 255) / 255;
+      // Linear 色彩空間（libunity 0xf4458；筆記 notes_fix2_particles §2）：rgb 已由 spawnParticle
+      // 做 sRGB→Linear；這裡給 shader 的 uTint 傳浮點線性值（不經 rgbTint 的 8-bit 量化：
+      // 0.0047 量化成 1/255 會把 R 從 0.2436 拉到 0.2015）。Sprite 的 packed tint 仍走 rgbTint。
+      const tr = Math.max(0, Math.min(1, rgb[0])), tg = Math.max(0, Math.min(1, rgb[1])), tb = Math.max(0, Math.min(1, rgb[2]));
+      // 背面剔除（renderMode=0 + _Cull_Mode=2；notes_lane_order_final §2.4/§3.2-3.3）：
+      // 正面法線 dot（相機 − 粒子中心）< 0 ⇒ 不畫（只對命中系統寫 sp.visible，其他系統不動）。
+      const cullBack = particleCullBack(d);
+      const culledBack = cullBack ? particleBackfaceCulled(sys, d, p, ax, rotOL, sepRotX, sepRotY) : false;
       for (const L of p.layers) {
         const sp = L.sp;
-        sp.position.set(wx + (piv ? piv[0] : 0), wy + (piv ? piv[1] : 0));
-        sp.rotation = rotOut + wRotAdd;
+        if (cullBack) sp.visible = !culledBack;
+        const perspL = !!(L.perspGeo && d._wpPersp3d);
+        if (perspL) {
+          // 機制 B：3D 透視已逐頂點烘進網格（container-local 座標）→ sprite 只做純平移 0／無旋轉／單位縮放
+          // （不再套 2D rotOut 旋轉與 bx/by 縮放——旋轉與透視縮扁都在 updateWpPersp3dLayer 的頂點裡）。
+          sp.position.set(0, 0);
+          sp.rotation = 0;
+          sp.scale.set(1, 1);
+          updateWpPersp3dLayer(sys, L, p, rotOL, bx, by);
+        } else {
+          sp.position.set(wx + (piv ? piv[0] : 0), wy + (piv ? piv[1] : 0));
+          sp.rotation = rotOut + wRotAdd;
+        }
         // 系統內粒子順序（particle-sort.js）：只有 sortMode 1/2/4 的容器會進來。
         if (sys.drawZMode === 'oldest') sp.zIndex = drawZOldestFirst(p.age, p.life);
         else if (sys.drawZMode === 'depth') sp.zIndex = drawZByDepth(p.q[2]);
@@ -15758,7 +17994,7 @@ function tickLobbyParticles(dt) {
           // PSR flip 以負 scale 鏡射幾何（shader 沒有 uFlip）。
           const fx = p.flip ? p.flip[0] : 1;
           const fy = p.flip ? p.flip[1] : 1;
-          sp.scale.set(bx * fx * wRatio, by * fy * wRatio);
+          if (!perspL) sp.scale.set(bx * fx * wRatio, by * fy * wRatio);
           const u = L.ug.uniforms;
           u.uAlpha = Math.max(0, Math.min(1, a * L.w));
           u.uTint = [tr, tg, tb];
@@ -15767,6 +18003,9 @@ function tickLobbyParticles(dt) {
             const t = Math.max(0, Math.min(1, p.age / p.life));
             cdVecInto(u.uCD, p.cdDef.cd1, t, p.cdRnd);
             cdVecInto(u.uCD2, p.cdDef.cd2, t, p.cdRnd);
+            // tilted 容器 UV v 鏡射補償（notes_fs_cull_color §1.7）：dsfx 不翻 uCD[1]；
+            // Floor Shadow ST=(1,2,0,0) ⇒ CD1.y −0.88 → −0.12（Pixi 取樣 1.88−2v_U＝Unity）。
+            if (sys.wpBgfx && d._wpTilted && p.layers[0].dsfx) { const st = p.layers[0].dsfx.__dsfx.material._Texture_ST; u.uCD[1] = 1 - st[1] - 2 * st[3] - u.uCD[1]; }
             if (p.cdKind === 'distort1a' && p.cdSel) {
               distort1aVecs(u.uCD, u.uCD2, p.cdSel, p.cdTmp);
               u.uCD[0] = p.cdTmp.t3[0]; u.uCD[1] = p.cdTmp.t3[1];
@@ -15877,7 +18116,11 @@ function sysAxes(sys) {
     return sys._ax;
   }
   const d = sys.def;
-  const lc = d.scalingMode === 1 ? PSLOCAL : 1;
+  // P3：工作頁（sys.wpGroup）的 scalingMode=1 換算係數＝1/S（UIRoot 執行期 localScale 的倒數
+  // ＝wpLocalScale＝activeHeight/2＝801.5 @1920×1040；level1 MB#168 UIRoot.UpdateScale 0x1C4DC24）。
+  // 舊版用 PSLOCAL=400（277 廳 prefab 父層 S*=0.0025 的倒數）→ 工作頁小 2.004 倍；
+  // 其他 277 廳 sysRec 無 wpGroup → 仍走 PSLOCAL（76 廳 550 顆 mode1 零變化）。
+  const lc = d.scalingMode === 1 ? (sys.wpGroup ? (sys.wpLocalScale || 801.5) : PSLOCAL) : 1;
   const kz = sys.kz ?? 1;   // 透視：z 朝相機放大（world3d，見 initLobbyParticles）
   // mode0 尺寸＝startSize × fullNet × pxu（2026-10-27）：世界 lossy × S* → px，
   // S* = 0.25/A（A＝錨點→prefab 根 scale 積）且世界→px = ×400 ⇒ 乘數 = fullNet×100/A。
@@ -15954,6 +18197,132 @@ function particleFlipSigns(d, rng) {
   return (sx < 0 || sy < 0) ? [sx, sy] : null;
 }
 // ---- custom data 曲線取樣：見 renderer/custom-data.js（可單元測試）----
+// ---- Linear 色彩空間轉換（libunity Mathf.GammaToLinearSpace 0xf4458；notes_fs_cull_color §2.1）----
+// ≤0.04045 → v/12.92；<1 → ((v+0.055)/1.055)^2.4；≥1 → v^2.2（HDR 材質 _Color 走 pow 2.2）。
+// 只作用在顏色屬性（Color）的 rgb；alpha 不轉。與 renderer/dsfx-shader.js 的同名函式同式（測試互比）。
+function unityGammaToLinear(v) {
+  if (v <= 0.04045) return v / 12.92;
+  if (v < 1) return Math.pow((v + 0.055) / 1.055, 2.4);
+  return Math.pow(v, 2.2);
+}
+// ---- 粒子背面剔除（renderMode=0；notes_lane_order_final.md §2.4/§3.2-3.3/§5；libunity 0xac1f3c/0xac3d7c）----
+// Unity 粒子面版（renderMode=0）的正面＝粒子 local −Z 那一面：四角 block0..3＝左上、右上、
+// 右下、左下（TL,TR,BR,BL；索引 0,1,2 與 0,2,3），代數叉積 (v1−v0)×(v2−v0) 指向 local −Z。
+// 材質 _Cull_Mode=2（Cull Back）時：正面法線 n＝−normalize(axis3) 與「相機 − 粒子中心」
+// 內積 < 0 ⇒ 整顆不畫。只對「資料明確 _Cull_Mode===2」且 renderMode=0 的系統生效（缺鍵不剔除）。
+// 資料位置：matFloats._Cull_Mode 優先；2025-26 dump 多數材質把全表放 matParams.floats（matFloats
+// 只是家族精選 4-float 子集）→ matFloats 缺鍵時再看 matParams.floats._Cull_Mode。
+function particleCullMode(d) {
+  if (!d) return null;
+  if (d.matFloats && typeof d.matFloats._Cull_Mode === 'number') return d.matFloats._Cull_Mode;
+  const pf = d.matParams && d.matParams.floats;
+  if (pf && typeof pf._Cull_Mode === 'number') return pf._Cull_Mode;
+  return null;
+}
+function particleCullBack(d) {
+  return !!d && d.renderMode === 0 && particleCullMode(d) === 2;
+}
+// 節點三軸（world3d 框，3×3 欄向量）。優先用 dump 的 axes3d（工作頁 enrich 有 Z 分量）；
+// 277 廳只有 vAxes（三軸螢幕 x,y 投影）＋ axLen（投影前軸長）→ 還原每柱 z 分量：
+//   z_j = ±√(axLen_j² − x_j² − y_j²)；正交條件 z_k·z_i = −(x_k·x_i + y_k·y_i)；
+//   整體符號由框手性決定：工作頁框（z 朝遠、同 Unity left-handed）det>0；
+//   277 廳框（z 朝相機、kz=D/(D−z)）det<0（30 顆遊戲可見的 align=2+cull=2 面相機系統皆要求）。
+// 資料不足以唯一決定（缺鍵、|v|>axLen、正交殘差大、退化）→ 回 null（不剔除）。
+function particleAxes3(d, sys) {
+  if (d && Array.isArray(d.axes3d) && d.axes3d.length === 3
+      && d.axes3d.every((r) => Array.isArray(r) && r.length === 3)) {
+    return d.axes3d.map((r) => [r[0], r[1], r[2]]);
+  }
+  const VA = d && d.vAxes, AL = d && d.axLen;
+  if (!Array.isArray(VA) || VA.length !== 3 || !Array.isArray(AL) || AL.length !== 3) return null;
+  if (!VA.every((v) => Array.isArray(v) && v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]))) return null;
+  if (!AL.every((v) => Number.isFinite(v))) return null;
+  const q = VA.map((v, i) => ({ x: v[0], y: v[1], s: Math.abs(AL[i]) }));
+  const z2 = q.map((c) => c.s * c.s - c.x * c.x - c.y * c.y);
+  if (z2.some((z, i) => z < -1e-3 * q[i].s * q[i].s)) return null;   // 投影比軸長還長 ⇒ 資料不一致
+  const z = q.map((c, i) => Math.sqrt(Math.max(0, z2[i])));
+  let k = 0;
+  for (let i = 1; i < 3; i++) if (z[i] > z[k]) k = i;
+  if (!(z[k] > 1e-6 * q[k].s)) return null;   // 三軸全落螢幕平面 ⇒ 無法決定整體 z 符號
+  const out = q.map((c, i) => [c.x, c.y, z[i]]);
+  for (let i = 0; i < 3; i++) {
+    if (i === k) continue;
+    const zi = -(q[k].x * q[i].x + q[k].y * q[i].y) / z[k];
+    if (Math.abs(Math.abs(zi) - z[i]) > 1e-2 * Math.max(1, q[i].s)) return null;   // 非正交 ⇒ 不猜
+    out[i][2] = zi;
+  }
+  const [a, b, c] = out;
+  const cr = [b[1] * c[2] - b[2] * c[1], b[2] * c[0] - b[0] * c[2], b[0] * c[1] - b[1] * c[0]];
+  const det = a[0] * cr[0] + a[1] * cr[1] + a[2] * cr[2];
+  const wantDet = sys && sys.wpGroup ? 1 : -1;
+  if (det * wantDet < 0) for (const col of out) col[2] = -col[2];
+  return out;
+}
+// 相機位置（與 world3d 同框）：工作頁＝(0, 962, −wpZc)（wpZc=11.43×wpLc；notes_native_p2 §4.4）；
+// 277 廳＝kz=8720/(8720−z) ⇒ 相機在 z=+8720（initLobbyParticles）。
+function particleCamPos(sys) {
+  if (sys && sys.wpGroup) return [0, 962, -(11.43 * (sys.wpLocalScale || 801.5))];
+  return [0, 0, 8720];
+}
+// 粒子中心（world3d 框）：emitter world3d + sScale·Σ q_i·axis_i（q＝GO 空間座標）。
+function particleCenter3d(d, p, ax, A) {
+  const w3 = d && Array.isArray(d.world3d) ? d.world3d : [0, 0, 0];
+  const sc = ax ? ax.sScale : 1;
+  const q = p && Array.isArray(p.q) ? p.q : [0, 0, 0];
+  return [
+    w3[0] + (q[0] * A[0][0] + q[1] * A[1][0] + q[2] * A[2][0]) * sc,
+    w3[1] + (q[0] * A[0][1] + q[1] * A[1][1] + q[2] * A[2][1]) * sc,
+    (w3[2] || 0) + (q[0] * A[0][2] + q[1] * A[1][2] + q[2] * A[2][2]) * sc,
+  ];
+}
+// 背面剔除判定：true＝正面背向相機（dot < 0）→ 不畫。alignment=0（View）＝always camera-facing
+// （Unity View billboard 朝相機建面）⇒ 永不剔除；缺鍵／軸資料無法重建 ⇒ 不剔除。
+// rotation3D（d.rot3D=true）：粒子面本身還繞自己的軸旋轉——原生 0xabb8ec 的
+// c_i = R_total·(size_i·scale_i·ê_i)、R_total = R_node·Quaternion.Euler(rotX, rotY, rotZ)
+// （notes_front_sign_final §A1.2 emu：X→Rx、Y→Ry、Z→Rz、X=Y=90° ⇒ R＝Ry·Rx·Rz）。
+// 故正面法線 n＝−normalize(R_node·R_part·ẑ)；R_part·ẑ＝Ry(ey)·Rx(ex)·Rz(ez)·ẑ，
+// ex＝rotX0+sepRotX、ey＝rotY0+sepRotY、ez＝rot0+rotOL（rotationOverLifetime；Rz 不改變 ẑ）。
+// 節點三軸 A[0..2] 去長度後為 R_node 三欄（非均勻縮放只縮欄長）。
+// rotation3D=false（0xac6544／0xacf8fc 路徑）維持原式 n＝−normalize(axis3)。
+// rotOL／sepRotX／sepRotY＝當幀 rotationOverLifetime 的 z／x／y 角（tick 已求值）。
+function particleBackfaceCulled(sys, d, p, ax, rotOL = 0, sepRotX = 0, sepRotY = 0) {
+  if (!particleCullBack(d)) return false;
+  const al = d.renderer ? d.renderer.alignment : 0;
+  if (al === 0) return false;
+  const A = particleAxes3(d, sys);
+  if (!A) return false;
+  let n;
+  if (d.rot3D === true) {
+    const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-9 ? [v[0] / l, v[1] / l, v[2] / l] : null; };
+    const a0 = unit(A[0]), a1 = unit(A[1]), a2 = unit(A[2]);
+    if (!a0 || !a1 || !a2) return false;
+    const ex = (p && p.rotX0 || 0) + sepRotX;
+    const ey = (p && p.rotY0 || 0) + sepRotY;
+    const ez = (p && p.rot0 || 0) + rotOL;
+    // R_part＝Ry(ey)·Rx(ex)·Rz(ez)（Unity Quaternion.Euler(x,y,z)）作用在 local ẑ 上：
+    // 依序 Rz(ez) → Rx(ex) → Ry(ey)。
+    let vx = 0, vy = 0, vz = 1;
+    { const c = Math.cos(ez), s = Math.sin(ez); const nx = vx * c - vy * s, ny = vx * s + vy * c; vx = nx; vy = ny; }
+    { const c = Math.cos(ex), s = Math.sin(ex); const ny = vy * c - vz * s, nz = vy * s + vz * c; vy = ny; vz = nz; }
+    { const c = Math.cos(ey), s = Math.sin(ey); const nx = vx * c + vz * s, nz = -vx * s + vz * c; vx = nx; vz = nz; }
+    // R_node·(R_part·ẑ)（節點三軸為 R_node 三欄）；正面＝local −Z ⇒ 取負。
+    const nx = a0[0] * vx + a1[0] * vy + a2[0] * vz;
+    const ny = a0[1] * vx + a1[1] * vy + a2[1] * vz;
+    const nz = a0[2] * vx + a1[2] * vy + a2[2] * vz;
+    const l = Math.hypot(nx, ny, nz);
+    if (!(l > 1e-9)) return false;
+    n = [-nx / l, -ny / l, -nz / l];
+  } else {
+    const c2 = A[2];
+    const len = Math.hypot(c2[0], c2[1], c2[2]);
+    if (!(len > 1e-9)) return false;
+    n = [-c2[0] / len, -c2[1] / len, -c2[2] / len];   // 正面法線＝local −Z 經節點三軸
+  }
+  const c = particleCenter3d(d, p, ax, A);
+  const cam = particleCamPos(sys);
+  const dot = n[0] * (cam[0] - c[0]) + n[1] * (cam[1] - c[1]) + n[2] * (cam[2] - c[2]);
+  return dot < 0;
+}
 function spawnParticle(sys, opts) {
   const d = sys.def;
   // DSFX 材質：以真正的 Additive_0 fragment 取代 Sprite 近似。
@@ -16368,6 +18737,7 @@ function spawnParticle(sys, opts) {
   if (frac > 0.02) layers.push(Object.assign({ w: frac }, mkLayer(tex0)));
   if (!layers.length) layers.push(Object.assign({ w: 1 }, mkLayer(tex0)));
   function makeLayerDsfx(t0) {
+    if (d._wpPersp3d) return makeLayerDsfxPersp(t0);   // 機制 B：tilted 3D → 細分透視網格（旗標在 sys.def＝d，同 d._wpTilted 慣例）
     const m = createDsfxQuad({
       texture: t0,
       textures: dsfxTex || undefined,
@@ -16384,6 +18754,31 @@ function spawnParticle(sys, opts) {
     m.rotation = -rot0;
     sys.container.addChild(m);
     return { sp: m, tex: t0, ug: m.__dsfx.ug, dsfx: m };
+  }
+  // 機制 B（2026-12-29）：工作頁 tilted 3D 系統（夜 Floor Shadow 等：d._wpPersp3d＝sys.def._wpPersp3d）的細分透視網格層。
+  // 幾何每顆粒子獨立（createSubdividedQuadGeometry：81 頂點/128 三角形；不共用 _quadGeomCache 的
+  // 4 頂點方形）；頂點位置由 tickLobbyParticles 的 persp 分支（updateWpPersp3dLayer）寫入。
+  // 銷毀：destroyParts 看到 L.perspGeo 會自行 geo.destroy()（Mesh.destroy 不銷毀幾何）。
+  function makeLayerDsfxPersp(t0) {
+    const txP = Math.max(1, ((d.uvTiles && d.uvTiles[0]) || 1) | 0);
+    const tyP = Math.max(1, ((d.uvTiles && d.uvTiles[1]) || 1) | 0);
+    const geo = createSubdividedQuadGeometry(WP_PERSP_GRID, txP, tyP);
+    const m = createDsfxMesh({
+      geometry: geo,
+      textures: dsfxTex || { _Tex_Main: t0, _Texture: t0 },
+      family: dsfx.family,
+      material: dsfx.material,
+      uvTiles: d.uvTiles,
+      frame: meshUV ? meshUV.fi : 0,
+      tint: (d.startColor?.rgba || [1, 1, 1, 1]).slice(0, 3),
+      alpha: d.startColor?.rgba?.[3] ?? 1,
+    });
+    applyDsfxWrap(m.shader && m.shader.resources,
+      { ...(dsfx.textures || {}), _Texture: sys.texName });
+    m.position.set(ox, oy);
+    m.rotation = -rot0;
+    sys.container.addChild(m);
+    return { sp: m, tex: t0, ug: m.__dsfx.ug, dsfx: m, perspGeo: geo, perspKey: null };
   }
   // DSFX mesh 粒子：同一 fragment，幾何改用 MESH_GEOM（Mask／Distort 大宗是 mesh）。
   function makeLayerDsfxMesh(t0) {
@@ -16561,6 +18956,11 @@ function spawnParticle(sys, opts) {
     const pr = Math.min(1, Math.abs(d.randomizeDirection));
     if (sys.rng() < pr) rot0 = -rot0;
   }
+  // Linear 色彩空間（globalgamemanagers m_ActiveColorSpace=1；PSR m_ApplyActiveColorSpace=True —
+  // notes_fs_hidden_cause §B.4、notes_fs_cull_color §2）：Unity 在 Linear 專案把粒子顏色
+  // （startColor → vertex vColor）sRGB→Linear 後才送 shader（libunity Mathf.GammaToLinearSpace
+  // 0xf4458：≤0.04045→/12.92、<1→((v+0.055)/1.055)^2.4、≥1→v^2.2）。只轉 rgb，alpha 不轉。
+  p.rgb = [unityGammaToLinear(p.rgb[0]), unityGammaToLinear(p.rgb[1]), unityGammaToLinear(p.rgb[2])];
   const tint = rgbTint(p.rgb);
   for (const L of layers) { L.sp.tint = tint; L.sp.alpha = p.baseAlpha * L.w; }
   // World simulationSpace（moveWithTransform=1）：出生當下凍結發射器的世界框 M_τ（層矩陣
@@ -16660,6 +19060,9 @@ function destroyParts(p) {
     // DSFX mesh 要走 releaseDsfxMesh：順便清掉 Pixi uniformDirtyGroups 的條目
     // （key=group.uid，只增不刪；每顆一個 group → 高生成率廳會線性洩漏）。
     if (L.dsfx) releaseDsfxMesh(L.sp, app.renderer); else L.sp.destroy();
+    // 機制 B：細分透視網格是 per-particle 自建幾何（不在 _quadGeomCache 共用快取）→ 自行釋放
+    // （Mesh.destroy() 只把 geometry 參考設 null，不會 destroy 幾何）。
+    if (L.perspGeo) { try { L.perspGeo.destroy(); } catch {} }
   }
   if (p.trailSp) for (const s of p.trailSp) s.destroy();   // 綠帶精靈池（見 tickTrailFor）
 }
@@ -17102,6 +19505,144 @@ function computeWaterBoundary(dataKey, waterQueue) {
 // alpha 正規化：updateSlotObject 同時設 waterLayer.alpha＝skeleton.color.a×slot.color.a（Spine.js:570）；
 //   plain-child 模式的水 alpha 恆 1 ⇒ 在 comp 上反除回去（Hanako 邊界 slot color.a=1，今日為 no-op；
 //   slot_rgba 動畫若動到邊界 slot 顏色也由每幀重算吸收）。
+// ===== 機制 A（2026-12-29）：工作頁 Spine RQ 2997 / 2998 / 2999 三明治夾層 =====
+// 遊戲真值（notes_night_prefab_audit §1.5）：Spine background 是兩個 submesh——頁 `..._2_2`（材質 RQ 2997：
+// 星空/海/地板等 slots 0..31 夜、0..13 日）與頁 `..._2`（材質 RQ 2999：教室牆/窗框/置物櫃/桌椅）；
+// BGFX 材質 RQ 2998（夜：Floor Shadow、SUN_Flare_00/01/02、Floor 01、Floor Shadow_1；及 RQ 2999 的
+// Floor 01_2/01_3）夾在兩者之間，只從教室頁 alpha≈0 的窗格/破牆天空透出。
+// Pixi 以 spine.addSlotObject(slot, container) 把容器插進 skeleton drawOrder（SpinePipe.js:121-142：
+// 在該 slot 附件之後 collectRenderables），故取「drawOrder 中最後一個 PageQueue<cutoff 的 slot，
+// 且全動畫 slotAlpha 永不≤0」當邊界（notes_spine_boundary_anim.md：夜 slot 31 BG_floor、日 slot 2
+// Black_Waterlight_01；日 slot 13 在 Idle_12_Touch_M alpha 歸零會令 BGFX 整批隱形故退到 slot 2）。
+// 找不到（無頁表／無 PQ<cutoff／無安全 slot）回 null → 呼叫端退回 particleLayer（不炸）。
+function computeWorkpageBgfxBoundary(pageQueues, cutoffQueue = 2999) {
+  const skel = spine?.skeleton;
+  const slots = skel?.drawOrder;
+  if (!slots?.length || !pageQueues || typeof pageQueues !== 'object') return null;
+  const skin = skel.data?.defaultSkin;
+  const pageOf = (slot) => {
+    const p = slot?.getAttachment?.()?.region?.page?.name || null;
+    if (p) return p;
+    // 目前無附件（日 slots 3..13 setup attachmentName 為 None）→ 查 defaultSkin 同 slot 任一附件的頁
+    const atts = skin?.attachments?.[slot?.data?.index];
+    if (atts) {
+      for (const k in atts) {
+        const nm = atts[k]?.region?.page?.name;
+        if (nm) return nm;
+      }
+    }
+    return null;
+  };
+  // 會把 slot alpha 打到 ≤0 的 slot index（slot 顏色 timeline：RGBA(5 entries, alpha@4)／
+  // Alpha(2 entries, alpha@1)／RGBA2(8 entries, alpha@4)；RGB(4)/RGB2(7) 無 alpha 通道）。
+  const zeroAlpha = new Set();
+  try {
+    for (const an of skel.data?.animations || []) {
+      for (const tl of an?.timelines || []) {
+        const si = tl?.slotIndex;
+        if (si === undefined) continue;
+        const ent = (typeof tl.getFrameEntries === 'function') ? tl.getFrameEntries() : 0;
+        const aOff = ent === 5 ? 4 : ent === 2 ? 1 : ent === 8 ? 4 : -1;
+        if (aOff < 0) continue;
+        const fr = tl.frames;
+        if (!fr || !fr.length) continue;
+        for (let i = 0; i + aOff < fr.length; i += ent) {
+          if (!(fr[i + aOff] > 0)) { zeroAlpha.add(si); break; }
+        }
+      }
+    }
+  } catch { /* 偵測失敗＝不排除任何 slot（退到最後一個 pq<cutoff slot） */ }
+  let cand = -1;
+  for (let i = 0; i < slots.length; i++) {
+    const p = pageOf(slots[i]);
+    const q = p ? pageQueues[p] : undefined;
+    if (typeof q === 'number' && q > 0 && q < cutoffQueue) cand = i;   // 最後一個 pq<cutoff
+  }
+  for (let i = cand; i >= 0; i--) {
+    const s = slots[i];
+    const p = pageOf(s);
+    const q = p ? pageQueues[p] : undefined;
+    if (!(typeof q === 'number' && q > 0 && q < cutoffQueue)) continue;
+    if (zeroAlpha.has(s?.data?.index)) continue;
+    if (!((s?.data?.color?.a ?? 1) > 0)) continue;
+    return { slotName: s.data.name, index: i, page: p, pageQueue: q, cutoffQueue };
+  }
+  return null;
+}
+
+// 機制 A：M⁻¹ 補償（仿 wo31Compensate）——Spine.updateSlotObject 每幀把邊界 slot 的 bone 寫進
+// wpBgfxLayer.localTransform（Spine.js:562-572：a=bone.a,b=bone.c,c=−bone.b,d=−bone.d,
+// tx=bone.worldX,ty=bone.worldY）並把容器 alpha 設成 skeleton.color.a×slot.color.a；補償寫在子容器
+// wpBgfxComp（不能寫在 wpBgfxLayer 自己——每幀被覆寫）⇒ 淨變換＝identity、淨 alpha＝1。
+function wpBgfxCompensate() {
+  if (!wpBgfxComp || !wpBgfxBoundaryName || !spine?.skeleton) return;
+  const slot = spine.skeleton.findSlot(wpBgfxBoundaryName);
+  const bone = slot?.bone;
+  if (!bone) return;
+  const m = new Matrix(bone.a, bone.c, -bone.b, -bone.d, bone.worldX, bone.worldY);
+  if (!isFinite(m.a + m.b + m.c + m.d)) return;
+  const det = m.a * m.d - m.b * m.c;
+  if (!isFinite(det) || Math.abs(det) < 1e-8) return;
+  m.invert();
+  wpBgfxComp.setFromMatrix(m);
+  const sA = (spine.skeleton.color?.a ?? 1) * (slot.color?.a ?? 1);
+  wpBgfxComp.alpha = sA > 0 ? 1 / sA : 0;
+}
+
+// 機制 B（2026-12-29）：工作頁 tilted 3D 系統（夜 Floor Shadow 等：BGFX、alignment=2、vAxes 傾進 3D、
+// 有 axes3d）的逐頂點 3D 透視投影。真值公式（notes_night_winding_cull §1.5 + §3）：
+//   R_total = R_node · R_z(+theta)，theta = p.rot0 + rotOL + anchorRoll（勿取負）；
+//   vertex(u,v) = world3d + rx·X_p + ry·Y_p，rx/ry = R_z(theta)·(lx,ly)，lx=(u−0.5+piv.x)·W_ui、ly=(v−0.5+piv.y)·H_ui；
+//   透視 kzi = wpZc / max(100, wpZc + Z)，容器座標 sx = X·kzi − bx0、sy = −(962 + (Y−962)·kzi) − by0。
+// axes3d[i]＝R_node·e_i×fullNet×pxu（＝vAxes[i] 加 Z 分量）⇒ ux=axes3d[0]/sc3、uy=axes3d[1]/sc3 為單位軸；
+// 故 X = w3[0] + rx·ux[0] + ry·uy[0]（不再乘 sc3——多乘一次會大 700 倍；此式與 Unity 重投影四角
+// (483.57,468.66)/(1687.05,287.82)/(905.93,260.58)/(−339.53,412.30) 逐位吻合，見 notes_night_sandwich_fix §B）。
+// 幾何＝createSubdividedQuadGeometry(8)（81 頂點/128 三角形）；只在 Wu/Hu/theta 變動時重寫＋buffer.update()。
+const WP_PERSP_GRID = 8;
+function updateWpPersp3dLayer(sys, L, p, rotOL, bx, by) {
+  const d = sys.def;
+  const geo = L && L.perspGeo;
+  const ax3 = d._wpAxes3d;   // 旗標／軸在 sys.def（d）——init wp 迴圈把 _wpPersp3d/_wpAxes3d/_wpZc/_wpPivot 寫在 def 物件（同 d._wpTilted 慣例）
+  const w3 = d.world3d;
+  if (!geo || !Array.isArray(ax3) || ax3.length !== 3 || !Array.isArray(w3)) return;
+  const kzSys = sys.kz || 1;
+  const Wu = bx / Math.max(1e-6, kzSys);
+  const Hu = by / Math.max(1e-6, kzSys);
+  const theta = (p.rot0 || 0) + (rotOL || 0) + (p.anchorRoll || 0);
+  const piv = d._wpPivot || [0, 0, 0];
+  const key = `${Wu},${Hu},${theta}`;
+  if (L.perspKey === key) return;
+  L.perspKey = key;
+  const sc3 = (d.fullNet || 1) * (d.pxu || 1);
+  const ux0 = ax3[0][0] / sc3, ux1 = ax3[0][1] / sc3, ux2 = ax3[0][2] / sc3;
+  const uy0 = ax3[1][0] / sc3, uy1 = ax3[1][1] / sc3, uy2 = ax3[1][2] / sc3;
+  const cT = Math.cos(theta), sT = Math.sin(theta);
+  const w30 = w3[0], w31 = w3[1], w32 = w3[2] || 0;
+  const wpZc = d._wpZc;
+  const bx0 = sys.container.position.x, by0 = sys.container.position.y;
+  const pos = geo.positions;
+  const count = pos.length >> 1;
+  const side = Math.round(Math.sqrt(count));
+  if (!(side >= 2) || side * side !== count) return;
+  const N = side - 1;
+  for (let iv = 0; iv <= N; iv++) {
+    const ly0 = (iv / N - 0.5 + (piv[1] || 0)) * Hu;
+    for (let iu = 0; iu <= N; iu++) {
+      const lx = (iu / N - 0.5 + (piv[0] || 0)) * Wu;
+      const rx = lx * cT - ly0 * sT;
+      const ry = lx * sT + ly0 * cT;
+      const X = w30 + rx * ux0 + ry * uy0;
+      const Y = w31 + rx * ux1 + ry * uy1;
+      const Z = w32 + rx * ux2 + ry * uy2;
+      const kzi = wpZc / Math.max(100, wpZc + Z);
+      const i = (iv * side + iu) * 2;
+      pos[i] = X * kzi - bx0;
+      pos[i + 1] = -(962 + (Y - 962) * kzi) - by0;
+    }
+  }
+  try { geo.getBuffer('aPosition').update(); } catch {}
+}
+
 function wo31Compensate() {
   if (!wo31Comp || !wo31BoundaryName || !spine?.skeleton) return;
   const slot = spine.skeleton.findSlot(wo31BoundaryName);
@@ -17653,3 +20194,54 @@ document.addEventListener('pointercancel', (e) => {
   const el = e.target && e.target.closest ? e.target.closest(UI_BTN_SCALE_SEL) : null;
   if (el && _uiBtnScaleAnims.get(el)) _uiBtnScalePlay(el, UI_BTN_SCALE_UP);
 }, true);
+
+// ---- 說話口型輔助（2026-12-30：說話者角色核對；函式宣告會提升，放檔尾避免推高前面 gcl_row_probes 的行號漂移）────
+function wpLipSpeakerCharId(speaker) {
+  // arona_workpage.json 的台詞欄位 speaker（'Arona' | 'Plana'）→ CharacterId（states[].characterId：
+  // 彩奈 9009000、普拉娜 9009005）。lipsync.json 的 voices[].characterId 是 DialogCategory 的角色
+  // （夜間類別 79 全部 9009005），不代表實際說話者，所以說話者以台詞的 speaker 欄位為準；
+  // wpLipStart 用它和 wpState.characterId（Stand 立繪畫的角色）核對。
+  return speaker === 'Arona' ? 9009000 : speaker === 'Plana' ? 9009005 : null;
+}
+function wpLipProbe() {
+  // 探針：目前口型狀態（只驅動站立立繪 wpStandee）＋場景骨架嘴形 slot 現值（非 Stand 迴歸：
+  // 播放台詞時不得改動）＋目前狀態 go 名（取樣時區分 sample 屬於哪個狀態）。
+  try {
+    const sceneMouths = (() => {
+      if (!spine || !spine.skeleton) return [];
+      const out = [];
+      for (const slot of spine.skeleton.slots) {
+        const att = slot.getAttachment ? slot.getAttachment() : slot.attachment;
+        const nm = att && att.name;
+        if (nm && /(?:^|_)(?:mouse|mouth)_\d+$/i.test(nm)) out.push({ slot: slot.data.name, attachment: nm });
+      }
+      return out.sort((a, b) => String(a.slot).localeCompare(String(b.slot)));
+    })();
+    const stateGo = wpState ? (wpState.go || wpState.name || null) : null;
+    const L = wpLip;
+    if (!L) return { clip: null, slot: null, attachment: null, lastShape: null, skel: null, stateGo, sceneMouths };
+    const att = L.slot && (L.slot.getAttachment ? L.slot.getAttachment() : L.slot.attachment);
+    return { clip: L.clip, slot: L.slot ? L.slot.data.name : null,
+             attachment: att ? att.name : null, lastShape: L.last == null ? null : L.last,
+             skel: L.skel === wpStandee ? 'standee' : 'scene', stateGo, sceneMouths };
+  } catch { return null; }
+}
+
+// ---- 導覽面板輔助（2026-12-30 U3：收合／切換時結束台詞並解除鎖定；同放檔尾避免行號漂移）────
+function wpNavClearTimers() {
+  for (const id of [wpNavTimer, wpNavHoldTimer]) {
+    if (id != null) { try { clearTimeout(id); } catch {} wpFxTimers.delete(id); }
+  }
+  wpNavTimer = null;
+  wpNavHoldTimer = null;
+}
+// 2026-12-30（複核：導覽面板操作鎖定）：收合或切換面板時一併結束導覽台詞並解除 wpDialogBusy
+// （否則 holdTimer 要等 2200ms 才解鎖，期間 Stand BodyTouch＝wpStandBodyTouch 被 if (wpDialogBusy) 擋住）。
+function wpNavEnd() {
+  wpNavSayPanel = null;
+  ++wpDialogSeq;   // 作廢已排程的 openNav／holdTimer 閉包
+  wpNavClearTimers();
+  wpDialogBusy = false;
+  try { hideChat(); } catch {}
+}
+
