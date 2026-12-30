@@ -1360,11 +1360,14 @@ export function unityGammaToLinear(v) {
 }
 // 2026-12-30 libunity 逐指令閉合（notes_fs_deep2_color_shader_review.md＋notes_fs_deep2_bit30_final.md）：
 // 材質 m_Colors 的 g2l 由 PropertySheet per-value flags bit30(0x40000000) 控制——0x30989c
-// SetColorProperty 僅在 bit30 有設時轉 RGB（alpha 不轉）；0x313eb8 CBUpload 亦只依既有 bit30
-// 決定是否 g2l。而 bit30 的寫入者（0x3098f0 orr #0x40000000）只由 w3 bit0=1 觸發；Color 型別
-// 遷移分支 0x31d978（跳表 0x1039e58[1]=0x00）是 `and w22,w8,#0x20; lsr w2,w22,#5 → 0x30a6a4`，
-// 也就是取 m_Flags bit5。DSFX shader 的 _Color m_Flags=16（bit5=0），93 個 0x30989c 呼叫者
-// 全部分類後沒有任何路徑為它設 bit30；因此材質色的序列化值直接進 shader，不能再做一次 g2l。
+// SetColorProperty 僅在 bit30 有設時轉 RGB（alpha 不轉）；0x313eb8 只依既有 bit30 決定是否 g2l。
+// 完整載入鏈：Shader 載入（0x9c6eb8→0x3205fc→0x31d69c）建 m_DefaultProperties 時，Color 型別
+// （m_Type=0）走 0x31d958 cbz w9,#0x31d9b4：`tbnz w8,#4`（dump.cs:1127232 ShaderPropertyFlags.HDR=16）
+// 若為 HDR 則跳過 `mov w22,#1`，保留 w22=(m_Flags>>5)&1（Gamma=32）傳給 0x31da0c bl 0x30989c。
+// 之後 Material::BuildProperties（0x306d0c）以 0x306f4c memcpy 連 bit30 旗標陣列一起拷貝，再於
+// 0x320e8c→0x320fec 以 w3=0 寫入 m_SavedProperties.m_Colors（0x311d98 複製亦原樣保留 bit30）。
+// 79 筆 shader 普查：所有 DSFX/*／WAKAMOFire*／Lobby_Order 的 _Color/_Color0 皆為 m_Flags=16（HDR=1、
+// Gamma=0），且 DSFX_FAMILIES 未綁任何非 HDR shader；故序列化值直通 shader，不再 g2l。
 // 2026-11-20：改為 export，讓 tests/dsfx_binding_smoke_test.mjs 能直接驗證 22 家族的
 // uniform 表建構（原本未加 guard 的 `of family.matFloats` 就在這裡拋錯）。
 export function materialFromSystem(def, family) {

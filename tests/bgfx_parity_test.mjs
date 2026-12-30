@@ -809,7 +809,7 @@ console.log('[P11] 粒子背面剔除（renderMode=0 + _Cull_Mode=2；local −Z
     'P11t tick 逐粒子繪製：命中系統以 sp.visible=!culledBack 控制繪製，法線收到當幀 rotationOverLifetime（rotOL／sepRotX／sepRotY）；非命中系統不寫 visible');
 }
 
-console.log('[P12] Linear 色彩空間：startColor sRGB→Linear，材質 _Color bit30=0 直通（libunity 0xf4458 / 0x30989c / 0x31d978；notes_fs_deep2_bit30_final.md）');
+console.log('[P12] Linear 色彩空間：startColor sRGB→Linear，材質 _Color bit30=0 直通（libunity 0xf4458 / 0x30989c / 0x31d9b4 / 0x320fec；notes_fs_deep2_bit30_final.md）');
 {
   const dsfxMod12 = await import('../renderer/dsfx-shader.js');
   const g2l = dsfxMod12.unityGammaToLinear;
@@ -878,11 +878,11 @@ console.log('[P12] Linear 色彩空間：startColor sRGB→Linear，材質 _Colo
   ok(/export function unityGammaToLinear\(v\)/.test(refSrc12) && /rgb: \[unityGammaToLinear\(sc\.rgb\[0\]\)/.test(refSrc12),
     'P12k 參考模型 system.mjs 同步：unityGammaToLinear + startColor rgb 轉換');
   const dsfxSrc12 = fs.readFileSync(path.join(root, 'renderer/dsfx-shader.js'), 'utf8');
-  ok(/0x31d978/.test(dsfxSrc12) && /0x30989c/.test(dsfxSrc12)
+  ok(/0x31d9b4/.test(dsfxSrc12) && /0x320fec/.test(dsfxSrc12) && /0x30989c/.test(dsfxSrc12)
     && !/linearColor4/.test(dsfxSrc12)
     && /_Color: \[c\[0\], c\[1\], c\[2\], ca\]/.test(dsfxSrc12)
     && /m\[k\] = \[v\[0\], v\[1\], v\[2\], v\[3\]\];/.test(dsfxSrc12),
-    'P12l dsfx-shader.js：m_Colors（_Color/_Color0/matParams.colors）依 bit30=0 直通，不再重复 g2l；floats 不動');
+    'P12l dsfx-shader.js：m_Colors（_Color/_Color0/matParams.colors）依 bit30=0 直通，不再重複 g2l；floats 不動');
 }
 
 console.log(`\nbgfx_parity_test: ${pass} assertions PASS`);
