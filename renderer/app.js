@@ -18329,13 +18329,13 @@ function particleCenter3d(d, p, ax, A) {
 }
 // 背面剔除判定：true＝正面背向相機（dot < 0）→ 不畫。alignment=0（View）＝always camera-facing
 // （Unity View billboard 朝相機建面）⇒ 永不剔除；缺鍵／軸資料無法重建 ⇒ 不剔除。
-// rotation3D（d.rot3D=true）：粒子面本身還繞自己的軸旋轉——原生 0xabb8ec 的
-// c_i = R_total·(size_i·scale_i·ê_i)、R_total = R_node·Quaternion.Euler(rotX, rotY, rotZ)
-// （notes_front_sign_final §A1.2 emu：X→Rx、Y→Ry、Z→Rz、X=Y=90° ⇒ R＝Ry·Rx·Rz）。
-// 故正面法線 n＝−normalize(R_node·R_part·ẑ)；R_part·ẑ＝Ry(ey)·Rx(ex)·Rz(ez)·ẑ，
-// ex＝rotX0+sepRotX、ey＝rotY0+sepRotY、ez＝rot0+rotOL（rotationOverLifetime；Rz 不改變 ẑ）。
+// rotation3D（d.rot3D=true）：renderMode=0 + alignment 0/1/2 走 libunity 0xac1f3c builder
+// （notes_fs_edge_sim_rot §2.1–2.3：模擬端把 startRotationX/Y/Z 字面值寫進 psdata，builder 套
+//  R_euler = Ry(−θy)·Rx(−θx)·Rz(−θz)，三軸皆 R(−θ)；舊註解引的 0xabb8ec 是 renderMode=4 網格
+//  路徑、不經本函式）。故正面法線 n＝−normalize(R_node·R_euler·ẑ)；R_euler·ẑ＝Ry(−ey)·Rx(−ex)·Rz(−ez)·ẑ，
+//  ex＝rotX0+sepRotX、ey＝rotY0+sepRotY、ez＝rot0+rotOL（rotationOverLifetime；Rz 不改變 ẑ）。
 // 節點三軸 A[0..2] 去長度後為 R_node 三欄（非均勻縮放只縮欄長）。
-// rotation3D=false（0xac6544／0xacf8fc 路徑）維持原式 n＝−normalize(axis3)。
+// rotation3D=false（0xac6544 路徑，同為 Rz(−θ)）維持原式 n＝−normalize(axis3)（Rz 不改變 ẑ）。
 // rotOL／sepRotX／sepRotY＝當幀 rotationOverLifetime 的 z／x／y 角（tick 已求值）。
 function particleBackfaceCulled(sys, d, p, ax, rotOL = 0, sepRotX = 0, sepRotY = 0) {
   if (!particleCullBack(d)) return false;
@@ -18348,16 +18348,16 @@ function particleBackfaceCulled(sys, d, p, ax, rotOL = 0, sepRotX = 0, sepRotY =
     const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-9 ? [v[0] / l, v[1] / l, v[2] / l] : null; };
     const a0 = unit(A[0]), a1 = unit(A[1]), a2 = unit(A[2]);
     if (!a0 || !a1 || !a2) return false;
-    const ex = (p && p.rotX0 || 0) + sepRotX;
-    const ey = (p && p.rotY0 || 0) + sepRotY;
-    const ez = (p && p.rot0 || 0) + rotOL;
-    // R_part＝Ry(ey)·Rx(ex)·Rz(ez)（Unity Quaternion.Euler(x,y,z)）作用在 local ẑ 上：
-    // 依序 Rz(ez) → Rx(ex) → Ry(ey)。
+    // libunity 0xac1f3c 套 R(−θ)：三軸角度取負（notes_fs_edge_sim_rot §2.2 emu：+90° → Rx/Ry/Rz(−90°)）。
+    const ex = -((p && p.rotX0 || 0) + sepRotX);
+    const ey = -((p && p.rotY0 || 0) + sepRotY);
+    const ez = -((p && p.rot0 || 0) + rotOL);
+    // R_euler＝Ry(ey)·Rx(ex)·Rz(ez) 作用在 local ẑ 上：依序 Rz(ez) → Rx(ex) → Ry(ey)。
     let vx = 0, vy = 0, vz = 1;
     { const c = Math.cos(ez), s = Math.sin(ez); const nx = vx * c - vy * s, ny = vx * s + vy * c; vx = nx; vy = ny; }
     { const c = Math.cos(ex), s = Math.sin(ex); const ny = vy * c - vz * s, nz = vy * s + vz * c; vy = ny; vz = nz; }
     { const c = Math.cos(ey), s = Math.sin(ey); const nx = vx * c + vz * s, nz = -vx * s + vz * c; vx = nx; vz = nz; }
-    // R_node·(R_part·ẑ)（節點三軸為 R_node 三欄）；正面＝local −Z ⇒ 取負。
+    // R_node·(R_euler·ẑ)（節點三軸為 R_node 三欄）；正面＝local −Z ⇒ 取負。
     const nx = a0[0] * vx + a1[0] * vy + a2[0] * vz;
     const ny = a0[1] * vx + a1[1] * vy + a2[1] * vz;
     const nz = a0[2] * vx + a1[2] * vy + a2[2] * vz;
@@ -19642,13 +19642,16 @@ function wpBgfxCompensate() {
 }
 
 // 機制 B（2026-12-29）：工作頁 tilted 3D 系統（夜 Floor Shadow 等：BGFX、alignment=2、vAxes 傾進 3D、
-// 有 axes3d）的逐頂點 3D 透視投影。真值公式（notes_night_winding_cull §1.5 + §3）：
-//   R_total = R_node · R_z(+theta)，theta = p.rot0 + rotOL + anchorRoll（勿取負）；
-//   vertex(u,v) = world3d + rx·X_p + ry·Y_p，rx/ry = R_z(theta)·(lx,ly)，lx=(u−0.5+piv.x)·W_ui、ly=(v−0.5+piv.y)·H_ui；
+// 有 axes3d）的逐頂點 3D 透視投影。真值公式（notes_fs_edge_sim_rot §2.3、§3；libunity 0xac1f3c e2e emu）：
+//   模擬端把 prefab startRotation 字面值寫進 psdata+0x220（FS = +1.570796251），builder 0xac1f3c 以
+//   R_euler = Ry(−θy)·Rx(−θx)·Rz(−θz) 套用（三軸皆 R(−θ)）→ FS 四角 S+：(1578.35,543.63)/
+//   (−553.67,979.69)/(−1654.13,789.88)/(483.57,468.66)，y 469..980（全在地平線以下、不碰海面帶
+//   y 261..395）。舊版用 R(+θ) 得到 S−（y 249..466 海面帶）＝符號反了，正是夜間極淡暗藍斜邊的根因。
+//   R_total = R_node · R_euler，theta = p.rot0 + rotOL + anchorRoll（z 旋轉取負）；
+//   vertex(u,v) = world3d + rx·X_p + ry·Y_p，rx/ry = R_z(−theta)·(lx,ly)，lx=(u−0.5+piv.x)·W_ui、ly=(v−0.5+piv.y)·H_ui；
 //   透視 kzi = wpZc / max(100, wpZc + Z)，容器座標 sx = X·kzi − bx0、sy = −(962 + (Y−962)·kzi) − by0。
 // axes3d[i]＝R_node·e_i×fullNet×pxu（＝vAxes[i] 加 Z 分量）⇒ ux=axes3d[0]/sc3、uy=axes3d[1]/sc3 為單位軸；
-// 故 X = w3[0] + rx·ux[0] + ry·uy[0]（不再乘 sc3——多乘一次會大 700 倍；此式與 Unity 重投影四角
-// (483.57,468.66)/(1687.05,287.82)/(905.93,260.58)/(−339.53,412.30) 逐位吻合，見 notes_night_sandwich_fix §B）。
+// 故 X = w3[0] + rx·ux[0] + ry·uy[0]（不再乘 sc3——多乘一次會大 700 倍）。
 // 幾何＝createSubdividedQuadGeometry(8)（81 頂點/128 三角形）；只在 Wu/Hu/theta 變動時重寫＋buffer.update()。
 const WP_PERSP_GRID = 8;
 function updateWpPersp3dLayer(sys, L, p, rotOL, bx, by) {
@@ -19681,8 +19684,9 @@ function updateWpPersp3dLayer(sys, L, p, rotOL, bx, by) {
     const ly0 = (iv / N - 0.5 + (piv[1] || 0)) * Hu;
     for (let iu = 0; iu <= N; iu++) {
       const lx = (iu / N - 0.5 + (piv[0] || 0)) * Wu;
-      const rx = lx * cT - ly0 * sT;
-      const ry = lx * sT + ly0 * cT;
+      // R_z(−theta)：rx = lx·cosθ + ly·sinθ、ry = −lx·sinθ + ly·cosθ（libunity 0xac1f3c R(−θ)）
+      const rx = lx * cT + ly0 * sT;
+      const ry = -lx * sT + ly0 * cT;
       const X = w30 + rx * ux0 + ry * uy0;
       const Y = w31 + rx * ux1 + ry * uy1;
       const Z = w32 + rx * ux2 + ry * uy2;

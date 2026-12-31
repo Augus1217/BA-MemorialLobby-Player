@@ -696,7 +696,8 @@ try {
     const fsWu = fsBx / kzL, fsHu = fsBy / kzL;
     const fsAnalytic = (u, v) => {
       const lx = (u - 0.5 + fsPiv[0]) * fsWu, ly = (v - 0.5 + fsPiv[1]) * fsHu;
-      const rx = lx * Math.cos(fsTheta) - ly * Math.sin(fsTheta), ry = lx * Math.sin(fsTheta) + ly * Math.cos(fsTheta);
+      // libunity 0xac1f3c 套 R(−θ)（notes_fs_edge_sim_rot §2.2–2.3）：rx=lx·cosθ+ly·sinθ、ry=−lx·sinθ+ly·cosθ
+      const rx = lx * Math.cos(fsTheta) + ly * Math.sin(fsTheta), ry = -lx * Math.sin(fsTheta) + ly * Math.cos(fsTheta);
       const X = fsData.world3d[0] + rx * fsAx[0][0] / fsSc3 + ry * fsAx[1][0] / fsSc3;
       const Y = fsData.world3d[1] + rx * fsAx[0][1] / fsSc3 + ry * fsAx[1][1] / fsSc3;
       const Z = (fsData.world3d[2] || 0) + rx * fsAx[0][2] / fsSc3 + ry * fsAx[1][2] / fsSc3;
@@ -727,10 +728,10 @@ try {
     const fsMeshOk = !!fsMesh && fsMesh.verts === 81 && fsMesh.side === 9 && fsMesh.rot === 0
       && Math.abs(fsMesh.scale[0] - 1) < 1e-6 && Math.abs(fsMesh.scale[1] - 1) < 1e-6;
     const fsOk = !!fsB && fsB.w >= 500 && fsB.w <= 4000 && fsB.h >= 50 && fsB.h <= 900
-      && fsCx >= 450 && fsCx <= 1150
-      && fsMeshOk && fsCornerErr < 3 && fsYmin >= 245 && fsYmax <= 485
+      && fsCx >= -300 && fsCx <= 1150
+      && fsMeshOk && fsCornerErr < 3 && fsYmin >= 460 && fsYmax <= 1010
       && fsMatIdentity && posNear && plZero;
-    check('0b. 夜間 Floor Shadow（機制 B）：container 純平移（位置＝wpLc/wpZc 透視公式、localTransform 單位陣）、mesh 81 頂點/四角螢幕座標＝Unity 3D 透視數學 <3px、y 範圍 [245,485]（不再衝上 y=123）、particleLayer=(0,0)',
+    check('0b. 夜間 Floor Shadow（機制 B）：container 純平移（位置＝wpLc/wpZc 透視公式、localTransform 單位陣）、mesh 81 頂點/四角螢幕座標＝libunity 0xac1f3c R(−θ) 3D 透視數學 <3px、y 範圍 [460,1010]（S+ 全在地平線下、不碰海面帶 y 261..395）、particleLayer=(0,0)',
       fsOk, { bounds: fsB, cx: fsCx, expPos: fsExpPos, gotPos: pack0 && pack0.fs && pack0.fs.pos,
         gotMat: pack0 && pack0.fs && pack0.fs.mat, fsMatIdentity,
         mesh: fsMesh, expCorners: fsExpCorners, cornerErr: +Number(fsCornerErr).toFixed(3), yRange: [fsYmin, fsYmax],

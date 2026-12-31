@@ -564,12 +564,12 @@ console.log('[P10] 工作頁 3D 逐頂點透視 8×8 網格（機制 B；夜 Flo
   updatePersp(sysF, L10, p10, 0, bx10, by10);
   const posArr = geo.positions;
   const cornerAt = (iu, iv) => { const i = (iv * 9 + iu) * 2; return [bx010 + posArr[i], by010 + posArr[i + 1]]; };   // app UI-px（含 container 平移）
-  // 獨立解析式（notes_night_winding_cull §3）重算，防「函式自己對自己」
+  // 獨立解析式（notes_fs_edge_sim_rot §2.3／§3：libunity 0xac1f3c 套 R(−θ)）重算，防「函式自己對自己」
   const ax3 = fsP.axes3d, sc3 = (fsP.fullNet || 1) * (fsP.pxu || 1);
   const Wu = bx10 / kz10, Hu = by10 / kz10, th = fsP.startRotation.v;
   const analyticLocal = (u, v) => {
     const lx = (u - 0.5 + fsP.renderer.pivot[0]) * Wu, ly = (v - 0.5 + fsP.renderer.pivot[1]) * Hu;
-    const rx = lx * Math.cos(th) - ly * Math.sin(th), ry = lx * Math.sin(th) + ly * Math.cos(th);
+    const rx = lx * Math.cos(th) + ly * Math.sin(th), ry = -lx * Math.sin(th) + ly * Math.cos(th);
     const X = fsP.world3d[0] + rx * ax3[0][0] / sc3 + ry * ax3[1][0] / sc3;
     const Y = fsP.world3d[1] + rx * ax3[0][1] / sc3 + ry * ax3[1][1] / sc3;
     const Z = (fsP.world3d[2] || 0) + rx * ax3[0][2] / sc3 + ry * ax3[1][2] / sc3;
@@ -582,17 +582,18 @@ console.log('[P10] 工作頁 3D 逐頂點透視 8×8 網格（機制 B；夜 Flo
     anaErr = Math.max(anaErr, Math.abs(a[0] - (c[0] - bx010)), Math.abs(a[1] - (c[1] - by010)));
   }
   ok(anaErr < 1e-2, `P10e 網格頂點＝獨立解析式（<0.01 px；實測 ${anaErr.toExponential(2)}，float32 buffer 截斷量級）`);
-  // Unity 黃框四角（notes_night_winding_cull §3 表；screen=(960+kU·px, 520+kU·(py+962))，kU=520/wpLc）
+  // Unity 黃框四角（notes_fs_edge_sim_rot §2.2／§3：libunity 0xac1f3c e2e emu rotZ=+π/2 → S+；
+  // screen=(960+kU·px, 520+kU·(py+962))，kU=520/wpLc）
   const kU = 520 / WP_LC_1040;
   const toUnityScreen = ([px, py]) => [960 + kU * px, 520 + kU * (py + 962)];
-  const unityTruth = { '0,0': [483.57, 468.66], '1,0': [1687.05, 287.82], '1,1': [905.93, 260.58], '0,1': [-339.53, 412.30] };
+  const unityTruth = { '0,0': [483.57, 468.66], '1,0': [-1654.13, 789.88], '1,1': [-553.67, 979.69], '0,1': [1578.35, 543.63] };
   let maxErrU = 0;
   for (const [k, exp] of Object.entries(unityTruth)) {
     const [u, v] = k.split(',').map(Number);
     const got = toUnityScreen(cornerAt(Math.round(u * 8), Math.round(v * 8)));
     maxErrU = Math.max(maxErrU, Math.abs(got[0] - exp[0]), Math.abs(got[1] - exp[1]));
   }
-  ok(maxErrU < 1.0, `P10f 四角對 Unity 黃框（notes_night_winding_cull §3）最大誤差 ${maxErrU.toFixed(3)} px < 1px`);
+  ok(maxErrU < 1.0, `P10f 四角對 Unity 黃框（notes_fs_edge_sim_rot §2.2 S+）最大誤差 ${maxErrU.toFixed(3)} px < 1px`);
   // Player 螢幕座標：charScale＝vw/3000 × aspectScaleFor（@1920×1040：1+0.15·t＝1.05769）、spine=(960, vh/2+962·charScale)
   const kP = (1920 / 3000) * (1 + 0.15 * ((2.1666667 - 1920 / 1040) / (2.1666667 - 1.3333333)));
   const spinePosP = [960, 520 + 962 * kP];
@@ -602,12 +603,13 @@ console.log('[P10] 工作頁 3D 逐頂點透視 8×8 網格（機制 B；夜 Flo
   const ps = { '0,0': toPlayerScreen(cornerAt(0, 0)), '1,0': toPlayerScreen(cornerAt(8, 0)), '1,1': toPlayerScreen(cornerAt(8, 8)), '0,1': toPlayerScreen(cornerAt(0, 8)) };
   const ysP = Object.values(ps).map((c) => c[1]);
   const yMinP = Math.min(...ysP), yMaxP = Math.max(...ysP);
-  ok(yMinP >= 245 && yMaxP <= 485, `P10h Player 螢幕四角 y 範圍 [${yMinP.toFixed(1)}, ${yMaxP.toFixed(1)}]（修前舊 2D 仿射 y=123..466；上緣壓回 y≈${yMinP.toFixed(0)}）`);
+  ok(yMinP >= 460 && yMaxP <= 1010, `P10h Player 螢幕四角 y 範圍 [${yMinP.toFixed(1)}, ${yMaxP.toFixed(1)}]（S+ 全在地平線以下 y≈466..1000，不碰海面帶 y 261..395）`);
   const segYAtX = (A, B, x) => A[1] + ((x - A[0]) / (B[0] - A[0])) * (B[1] - A[1]);
-  const yBot = segYAtX(ps['0,0'], ps['1,0'], 1200);
-  const yTop = segYAtX(ps['1,0'], ps['1,1'], 1200);
-  ok(yBot - yTop >= 80 && yBot - yTop <= 110 && Math.abs(yTop - 260) <= 15,
-    `P10i x=1200：高度 ${(yBot - yTop).toFixed(1)} px（修前舊 2D 仿射 ~182-193 px）、上緣 y=${yTop.toFixed(1)}（≈260）`);
+  // x=1200 縱切：u=0 邊（(0,0)→(0,1)）與 v=1 邊（(0,1)→(1,1)）之間
+  const yLow = segYAtX(ps['0,0'], ps['0,1'], 1200);
+  const yHigh = segYAtX(ps['0,1'], ps['1,1'], 1200);
+  ok(yHigh - yLow >= 95 && yHigh - yLow <= 125 && Math.abs(yLow - 517) <= 12,
+    `P10i x=1200：高度 ${(yHigh - yLow).toFixed(1)} px、上緣 y=${yLow.toFixed(1)}（≈517；S+ 在地平線下）`);
   // 快取：未變動不重寫、Wu 變動就重寫
   geo.positions[0] = 12345;
   updatePersp(sysF, L10, p10, 0, bx10, by10);
@@ -696,30 +698,31 @@ console.log('[P11] 粒子背面剔除（renderMode=0 + _Cull_Mode=2；local −Z
   ok(cull.particleBackfaceCulled(lobbySys, backLobby, { q: [0, 0, 0] }, { sScale: 1 }) === true,
     'P11l 277 廳反向（vAxes[0]/[1] 對調 → det>0 → axis3=+z、normal=−z 背向相機）→ 剔除');
 
-  // (3b) rotation3D=true：正面法線＝−normalize(R_node·R_part·ẑ)，R_part＝Quaternion.Euler(rotX,rotY,rotZ)
-  //      （notes_front_sign_final §A1.2：X→Rx、Y→Ry、Z→Rz、X=Y=90° ⇒ R＝Ry·Rx·Rz）。
+  // (3b) rotation3D=true：正面法線＝−normalize(R_node·R_euler·ẑ)，R_euler＝Ry(−ey)·Rx(−ex)·Rz(−ez)
+  //      （notes_fs_edge_sim_rot §2.2–2.3：libunity 0xac1f3c 對模擬端寫入的字面角度套 R(−θ)，三軸皆負）。
   //      合成節點 axes3d＝單位矩陣（R_node＝I）；wpSys 相機 z＝−11.43×801.5＝−9161.145。
   const rotDef = (extra = {}) => mkDef([[1, 0, 0], [0, 1, 0], [0, 0, 1]], { rot3D: true, ...extra });
-  // rotY0=±π/2 → R_part·ẑ=(±1,0,0)；world3d=[5000,0,0] → cam−center=(−5000,962,−9161.1)
+  // rotY0=+π/2 → ey=−π/2 → R_euler·ẑ=(−1,0,0) → normal=(1,0,0)；world3d=[5000,0,0] → cam−center=(−5000,962,−9161.1)
   const rYp = rotDef({ world3d: [5000, 0, 0] });
-  ok(cull.particleBackfaceCulled(wpSys, rYp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: Math.PI / 2 }, { sScale: 1 }) === false
-    && cull.particleBackfaceCulled(wpSys, rYp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: -Math.PI / 2 }, { sScale: 1 }) === true,
-    'P11u rotation3D 法線隨 startRotationY 轉：+90° → 法線(−1,0,0)·(cam−c)=+5000>0 可見；−90° → −5000<0 剔除');
-  // rotX0=+π/2 → R_part·ẑ=(0,−1,0) → normal=(0,1,0)；world3d=[0,5000,0] → cam−center=(0,−4038,−9161)
+  ok(cull.particleBackfaceCulled(wpSys, rYp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: Math.PI / 2 }, { sScale: 1 }) === true
+    && cull.particleBackfaceCulled(wpSys, rYp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: -Math.PI / 2 }, { sScale: 1 }) === false,
+    'P11u rotation3D 法線隨 startRotationY 轉（R(−θ)）：+90° → 法線(1,0,0)·(cam−c)=−5000<0 剔除；−90° → +5000>0 可見');
+  // rotX0=−π/2 → ex=+π/2 → R_euler·ẑ=(0,−1,0) → normal=(0,1,0)；world3d=[0,5000,0] → cam−center=(0,−4038,−9161)
   const rXp = rotDef({ world3d: [0, 5000, 0] });
-  ok(cull.particleBackfaceCulled(wpSys, rXp, { q: [0, 0, 0], rot0: 0, rotX0: Math.PI / 2, rotY0: 0 }, { sScale: 1 }) === true
+  ok(cull.particleBackfaceCulled(wpSys, rXp, { q: [0, 0, 0], rot0: 0, rotX0: -Math.PI / 2, rotY0: 0 }, { sScale: 1 }) === true
+    && cull.particleBackfaceCulled(wpSys, rXp, { q: [0, 0, 0], rot0: 0, rotX0: Math.PI / 2, rotY0: 0 }, { sScale: 1 }) === false
     && cull.particleBackfaceCulled(wpSys, rXp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: 0 }, { sScale: 1 }) === false,
-    'P11v rotation3D 法線隨 startRotationX 轉：+90° → 法線(0,1,0)·(cam−c)=−4038<0 剔除；0° → +9161>0 可見');
-  // 歐拉順序 R＝Ry·Rx·Rz（非 Rx·Ry）：x=y=45°、world3d=[0,8962,0] → cam−center=(0,−8000,−9161)；
-  // Ry·Rx·ẑ=(0.5,−0.7071,0.5) → normal·(cam−c)=−1076.3<0 剔除（若誤用 Rx·Ry 會是 +580.6 → 可見）。
-  const rEuler = rotDef({ world3d: [0, 8962, 0] });
+    'P11v rotation3D 法線隨 startRotationX 轉（R(−θ)）：−90° → 法線(0,1,0)·(cam−c)=−4038<0 剔除；+90° 與 0° → 可見');
+  // 歐拉順序 R＝Ry(−ey)·Rx(−ex)·Rz(−ez)（非 Rx·Ry）：x=y=45°、world3d=[0,−7038,0] → cam−center=(0,8000,−9161)；
+  // Ry(−45)·Rx(−45)·ẑ=(−0.5,0.7071,0.5) → normal=(0.5,−0.7071,−0.5)·(cam−c)=−1076.3<0 剔除（若誤用 Rx·Ry 會是 +580.6 → 可見）。
+  const rEuler = rotDef({ world3d: [0, -7038, 0] });
   ok(cull.particleBackfaceCulled(wpSys, rEuler, { q: [0, 0, 0], rot0: 0, rotX0: Math.PI / 4, rotY0: Math.PI / 4 }, { sScale: 1 }) === true,
-    'P11w rotation3D 歐拉順序＝Unity Quaternion.Euler(x,y,z)＝Ry·Rx·Rz（x=y=45°：dot=−1076.3<0 → 剔除；Rx·Ry 會 +580.6 → 可見）');
-  // rotationOverLifetime：sepRotY 併入歐拉 y（d.rotSeparateAxes 的 y 角速度）；rotOL 繞 local Z 不改變正面法線。
-  ok(cull.particleBackfaceCulled(wpSys, rYp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: 0 }, { sScale: 1 }, 0, 0, -Math.PI / 2) === true
-    && cull.particleBackfaceCulled(wpSys, rYp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: 0 }, { sScale: 1 }, 0, 0, Math.PI / 2) === false
+    'P11w rotation3D 歐拉順序＝Ry(−ey)·Rx(−ex)·Rz(−ez)（x=y=45°：dot=−1076.3<0 → 剔除；Rx·Ry 會 +580.6 → 可見）');
+  // rotationOverLifetime：sepRotY 併入歐拉 y（R(−θ)：sepRotY=−90° → ey=+90°）；rotOL 繞 local Z 不改變正面法線。
+  ok(cull.particleBackfaceCulled(wpSys, rYp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: 0 }, { sScale: 1 }, 0, 0, -Math.PI / 2) === false
+    && cull.particleBackfaceCulled(wpSys, rYp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: 0 }, { sScale: 1 }, 0, 0, Math.PI / 2) === true
     && cull.particleBackfaceCulled(wpSys, rYp, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: 0 }, { sScale: 1 }, 1.234, 0, 0) === false,
-    'P11x rotationOverLifetime：sepRotY=−90° → 剔除、+90° → 可見；rotOL=1.234（繞 local Z 的 roll）不改法線 → 可見');
+    'P11x rotationOverLifetime（R(−θ)）：sepRotY=−90° → 可見、+90° → 剔除；rotOL=1.234（繞 local Z 的 roll）不改法線 → 可見');
   // rotation3D=false 維持現狀：忽略粒子自身旋轉（startRotationX/Y、rotationOverLifetime），法線＝−normalize(axis3)。
   const flatDef = mkDef([[1, 0, 0], [0, 1, 0], [0, 0, 1]], { world3d: [5000, 0, 0], rot3D: false });
   ok(cull.particleBackfaceCulled(wpSys, flatDef, { q: [0, 0, 0], rot0: 0, rotX0: 0, rotY0: -Math.PI / 2 }, { sScale: 1 }, 0, 0, -Math.PI / 2) === false
@@ -763,10 +766,8 @@ console.log('[P11] 粒子背面剔除（renderMode=0 + _Cull_Mode=2；local −Z
     if (cull.particleBackfaceCulled(lobbySys, s, p, { sScale: (s.fullNet ?? 1) * (s.pxu ?? 1) })) { culledLobby++; culledNames.push(`${lb} ${s.name}`); }
     else visibleLobby++;
   }
-  ok(noN === 0 && visibleLobby === 30 && culledLobby === 3
-    && culledNames.every((n) => n.startsWith('ch0144_home '))
-    && culledNames.map((n) => n.replace(/^ch0144_home /, '')).sort().join(',') === 'BLK Dust (C),BLK Dust (L),BLK Dust (R)',
-    `P11n 資料 277 廳 Local billboard（33；rot3D 粒子用完整旋轉 R_node·Euler(x,y,z)）：正面可見 ${visibleLobby}、背向剔除 ${culledLobby}（${culledNames.join('、')}）、法線解不出 ${noN}`);
+  ok(noN === 0 && visibleLobby === 33 && culledLobby === 0,
+    `P11n 資料 277 廳 Local billboard（33；rot3D 粒子用 libunity 0xac1f3c R(−θ)：R_node·Ry(−ey)·Rx(−ex)·Rz(−ez)）：正面可見 ${visibleLobby}、背向剔除 ${culledLobby}（${culledNames.join('、')}）、法線解不出 ${noN}`);
   const wpAll = [...WP.fx.night.systems.map((s) => ['night', s]), ...WP.fx.day.systems.map((s) => ['day', s])];
   const wpCull2r0 = wpAll.filter(([, s]) => cullModeOf(s) === 2 && s.renderMode === 0);
   const nightActive11 = wpCull2r0.filter(([v, s]) => v === 'night' && s.group === 'BGFX' && bgfxAllowed(s, NIGHT_SCENE));
