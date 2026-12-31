@@ -1,4 +1,4 @@
-// ui_polish_probe_main.js — 2026-12-22 六項回報的真 Electron 行為探針（items 2–6；item 1 在 focus_mode_probe_main.js）
+// ui_polish_probe_main.js — 2026-12-22 六項回報的真 Electron 行為探針（items 2–6；item 1 專注模式已於 2026-12-23 刪除）
 //   xvfb-run -a ./node_modules/.bin/electron tests/ui_polish_probe_main.js
 //
 // 流程（全新 userData，不帶 autostart → 走真正的第一次啟動）：
@@ -6,7 +6,7 @@
 //      點公告→公告面板（不觸發 TAP）；點 MENU→設定面板開在標題畫面上方；Esc 關；再點 TAP TO START 進大廳。
 //   B. 統計詢問（item 3）：首次進大廳出現頁面內 #statsPrompt（非 #appConfirm 模態）；按「參加」→ optin=1。
 //   C. 設定面板（item 2）：開啟過程與穩定後 #settingsPanel 背景透明（無黑色長方形）、backdrop 全螢幕。
-//   D. 濾鏡（item 4）：點 #btnCtlPost 直接開關（無 #postPanel、無 ba_post_user、遊戲原值）。
+//   D. 濾鏡（2026-12-23 移至設定→視覺效果 #setPostCk；無 #btnCtlPost、無 #postPanel、無 ba_post_user、遊戲原值）。
 //   E. HUD 分散化（item 5）：無 #hudNav；膠囊 3＋右上列 3＋左欄 3＋右下匯出 1；皆可見且不重疊。
 // 截圖輸出：~/.cache/ba-probe/ui27/
 const { app, BrowserWindow } = require('electron');
@@ -123,9 +123,15 @@ app.whenReady().then(async () => {
   check('title-tap-band-style', title.tts.display === 'flex' && /gradient/.test(title.tts.bg) && title.tts.text === 'TAP TO START' && title.tts.color === 'rgb(92, 131, 187)', { display: title.tts.display, color: title.tts.color, text: title.tts.text, fs: title.tts.fs });
   check('title-loading-spinner-restored', !!title.indicator && title.indicator.spinner && /assets\/loading\/spinner\.png/.test(title.indicator.spinner.src || '') && /spin/.test(title.indicator.spinner.anim || '') && title.indicator.text === '檢查更新中……', title.indicator);
 
-  // 公告按鈕（不觸發 TAP）
+  // 公告按鈕（不觸發 TAP）＋ 2026-12-23：公告視窗比照設定視窗有彈窗動畫（遮罩淡入＋baPopupMove／baPopupAlpha）
   await clickAt(title.noticeBtn.x + title.noticeBtn.w / 2, title.noticeBtn.y + title.noticeBtn.h / 2);
-  await sleep(350);
+  await sleep(40);
+  const noticeAnim = await js(`(() => { const el = document.getElementById('titleNotice'); const box = el.querySelector('.tn-box');
+    return { overlayAnim: getComputedStyle(el).animationName, boxAnim: box ? getComputedStyle(box).animationName : '', boxTf: box ? getComputedStyle(box).transform : '',
+      names: box ? box.getAnimations().map((a) => a.animationName) : [] }; })()`);
+  check('title-notice-animates-like-settings', /spFadeIn/.test(noticeAnim.overlayAnim) && /baPopupMove/.test(noticeAnim.boxAnim) && /baPopupAlpha/.test(noticeAnim.boxAnim)
+    && noticeAnim.names.includes('baPopupMove') && noticeAnim.names.includes('baPopupAlpha'), noticeAnim);
+  await sleep(310);
   const noticeOpen = await js(`(() => { const n = document.getElementById('titleNotice'); const ls = document.getElementById('loadingScreen');
     return { open: !!n && !n.hidden, body: (document.getElementById('titleNoticeBody')?.textContent || '').slice(0, 30), lsHidden: ls?.classList.contains('hidden'), lsFade: ls?.classList.contains('fade-out') }; })()`);
   check('title-notice-opens-without-tap', noticeOpen.open && !noticeOpen.lsHidden && !noticeOpen.lsFade, noticeOpen);
@@ -134,9 +140,13 @@ app.whenReady().then(async () => {
   await sleep(200);
   check('title-notice-closes', await js(`document.getElementById('titleNotice').hidden === true`), {});
 
-  // MENU → 設定面板開在標題畫面上方
+  // MENU → 設定面板開在標題畫面上方（2026-12-23：且必須播與大廳設定視窗同一套彈窗動畫）
   await clickAt(title.menuBtn.x + title.menuBtn.w / 2, title.menuBtn.y + title.menuBtn.h / 2);
-  await sleep(500);
+  await sleep(40);
+  const menuAnim = await js(`(() => { const fr = document.querySelector('#settingsPanel .sp-frame');
+    return { names: fr ? fr.getAnimations().map((a) => a.animationName) : [], dur: fr ? getComputedStyle(fr).animationDuration : '', tf: fr ? getComputedStyle(fr).transform : '' }; })()`);
+  check('title-menu-settings-animates', menuAnim.names.includes('baPopupMove') && menuAnim.names.includes('baPopupAlpha') && /0\.3333s/.test(menuAnim.dur), menuAnim);
+  await sleep(460);
   const menuOpen = await js(`(() => { const sp = document.getElementById('settingsPanel'); const ls = document.getElementById('loadingScreen');
     return { open: sp.classList.contains('open'), cls: document.body.classList.contains('title-menu-open'), lsZ: getComputedStyle(ls).zIndex, spZ: getComputedStyle(sp).zIndex, bg: getComputedStyle(sp).backgroundColor }; })()`);
   check('title-menu-opens-settings-above', menuOpen.open && menuOpen.cls && Number(menuOpen.lsZ) < Number(menuOpen.spZ) && menuOpen.bg === 'rgba(0, 0, 0, 0)', menuOpen);
@@ -206,49 +216,57 @@ app.whenReady().then(async () => {
   await js(`document.getElementById('setCloseX').click()`);
   await sleep(300);
 
-  // D. 濾鏡直接開關（item 4）
+  // D. 濾鏡（2026-12-23 移入設定→視覺效果 #setPostCk；不再有 #btnCtlPost／#postPanel）
   const post = await js(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     try { localStorage.removeItem('ba_post_user'); localStorage.setItem('ba_post', '1'); } catch {}
-    const btn = document.getElementById('btnCtlPost');
+    const out = { btnGone: !document.getElementById('btnCtlPost'), panelGone: !document.getElementById('postPanel') };
+    document.getElementById('btnCtlSettings').click(); await sleep(500);
+    document.getElementById('setTabBtnMain')?.click(); await sleep(150);
+    const ck = document.getElementById('setPostCk');
+    out.ckExists = !!ck;
     const on = () => !!window.ba_debug.post.status.on;
-    if (!btn.classList.contains('on')) { btn.click(); await sleep(150); }   // 正規化：前次執行可能停在 off
-    const out = { panelGone: !document.getElementById('postPanel'), on0: btn.classList.contains('on'), off0: btn.classList.contains('off'), active0: on() };
-    btn.click(); await sleep(200);
-    out.off = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: on() };
-    btn.click(); await sleep(200);
-    out.back = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: on() };
+    if (ck && !ck.checked) { ck.click(); await sleep(150); }   // 正規化：前次執行可能停在 off
+    out.on0 = ck?.checked; out.active0 = on();
+    ck.click(); await sleep(200);
+    out.off = { checked: ck.checked, stored: localStorage.getItem('ba_post'), active: on() };
+    ck.click(); await sleep(200);
+    out.back = { checked: ck.checked, stored: localStorage.getItem('ba_post'), active: on() };
     out.userStored = localStorage.getItem('ba_post_user');
+    document.getElementById('setCloseX').click(); await sleep(250);
     return out;
   })()`);
-  check('filter-direct-toggle', post.panelGone && post.on0 && !post.off0 && post.active0
-    && !post.off.on && !post.off.off && post.off.stored === '0' && !post.off.active
-    && post.back.on && !post.back.off && post.back.stored === '1' && post.back.active && post.userStored === null, post);
+  check('filter-setting-toggle', post.btnGone && post.panelGone && post.ckExists && post.on0 && post.active0
+    && !post.off.checked && post.off.stored === '0' && !post.off.active
+    && post.back.checked && post.back.stored === '1' && post.back.active && post.userStored === null, post);
 
-  // E. HUD 分散化（item 5）
+  // E. HUD 分散化＋對齊遊戲原圖（UI 2.8：膠囊 top 2.5vh、右上列同款斜切鈕、左欄 2 欄格、右下任務鈕）
   const hud = await js(`(() => {
     const r = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; };
     const vis = (el) => { const c = getComputedStyle(el); const b = el.getBoundingClientRect(); return c.display !== 'none' && c.visibility !== 'hidden' && parseFloat(c.opacity) >= 0.05 && b.width >= 2 && b.height >= 2; };
     return {
       hudNavGone: !document.getElementById('hudNav'),
       cap: r('#hudCapsule'), capBtns: [...document.querySelectorAll('#hudCapsule .cap-btn')].filter(vis).map((b) => b.id),
-      left: r('#hudLeft'), sideBtns: [...document.querySelectorAll('#hudLeft .side-btn')].filter(vis).map((b) => b.id),
+      left: r('#hudLeft'), sideBtns: [...document.querySelectorAll('#navBar .side-btn')].filter(vis).map((b) => b.id),
       topBtns: [...document.querySelectorAll('#hudTopBtns > *')].filter(vis).map((b) => b.id),
-      bottomBtns: [...document.querySelectorAll('#hudBottom button')].filter(vis).map((b) => b.id),
+      bottomBtns: [...document.querySelectorAll('#navBar button')].filter(vis).map((b) => b.id),
       exportRect: r('#btnCtlExport'),
-      btnRects: Object.fromEntries(['btnStudents','btnCtlRank','btnCtlPost','btnCtlBgm','btnCtlFull','btnCtlSettings','btnInfo','btnSkip','btnCtlFocus','btnCtlExport'].map((id) => [id, r('#' + id)])),
+      capOrdered: (() => { const bs = [...document.querySelectorAll('#hudCapsule .cap-btn')];
+        return bs.length === 3 && bs.every((b, i) => i === 0 || bs[i - 1].offsetLeft + bs[i - 1].offsetWidth <= b.offsetLeft + 1); })(),
+      btnRects: Object.fromEntries(['btnStudents','btnCtlRank','hudCapsule','btnInfo','btnSkip','btnHudHide','btnCtlExport'].map((id) => [id, r('#' + id)])),
     };
   })()`);
   console.log('[ui27] hud=' + JSON.stringify(hud));
-  const overlap = (a, b) => a && b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const overlap = (a, b) => a && b && a.w > 1 && b.w > 1 && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
   const rects = hud.btnRects;
   const overlaps = [];
   const ids = Object.keys(rects);
   for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) if (overlap(rects[ids[i]], rects[ids[j]])) overlaps.push(ids[i] + '/' + ids[j]);
-  check('hud-scattered-layout', hud.hudNavGone && hud.capBtns.length === 3 && hud.sideBtns.length === 3 && hud.topBtns.length === 3 && hud.bottomBtns.length === 1
-    && hud.cap && hud.cap.x > 1600 && hud.cap.y === 0 && hud.left && hud.left.x < 80 && hud.left.y > 100
-    && hud.exportRect && hud.exportRect.x + hud.exportRect.w === 1920 && hud.exportRect.y + hud.exportRect.h >= 1000
-    && overlaps.length === 0, { hudNavGone: hud.hudNavGone, cap: hud.capBtns, side: hud.sideBtns, top: hud.topBtns, bottom: hud.bottomBtns, overlaps, exportRect: hud.exportRect });
+  check('hud-scattered-layout', hud.hudNavGone && hud.capBtns.length === 3 && hud.capOrdered && hud.sideBtns.length === 2
+    && hud.topBtns.includes('btnInfo') && hud.topBtns.length >= 1 && hud.topBtns.length <= 2 && hud.bottomBtns.length === 3
+    && hud.cap && hud.cap.x > 1500 && Math.abs(hud.cap.y - 26) <= 3 && hud.left && hud.left.w === 0 && hud.left.h === 0
+    && hud.exportRect && hud.exportRect.x > 1500 && hud.exportRect.y + hud.exportRect.h >= 900
+    && overlaps.length === 0, { hudNavGone: hud.hudNavGone, cap: hud.capBtns, capOrdered: hud.capOrdered, side: hud.sideBtns, top: hud.topBtns, bottom: hud.bottomBtns, capRect: hud.cap, leftRect: hud.left, overlaps, exportRect: hud.exportRect });
   await shot('06_lobby_hud');
   check('no-console-errors', pageErrors.length === 0, pageErrors.slice(0, 3));
 

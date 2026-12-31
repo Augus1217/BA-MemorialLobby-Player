@@ -28,7 +28,7 @@ const ok = (cond, msg) => { assert(cond, msg); pass++; };
 // ---- 1. 資料契約：每廳都有本體 skel/atlas ----
 {
   const names = Object.keys(INDEX);
-  ok(names.length === 285, `索引應有 285 廳（本地已下載的），實際 ${names.length}`);
+  ok(names.length === 287, `索引應有 287 廳（本地已下載的＋2026-12-26 新增 Arona_home＋夜間骨架 Arona_home_night），實際 ${names.length}`);
   const noMain = names.filter(k => !INDEX[k] || typeof INDEX[k].skel !== 'string' || !INDEX[k].skel || typeof INDEX[k].atlas !== 'string' || !INDEX[k].atlas);
   ok(noMain.length === 0, `缺本體 skel/atlas 的廳：${noMain.join(',')}`);
   for (const k of ['Aru_home', 'Fuuka_home', 'Momoi_home', 'Wakamo_home', 'Yuzu_home']) {
@@ -126,7 +126,7 @@ let unloaded = [];
 
 // ---- 4. 缺 skel/atlas 的明確錯誤（loadLobby 守衛＋五語 key） ----
 {
-  const guard = "if (!entry.skel || !entry.atlas) { showErr(t('msg.noSpine', { name })); return; }";
+  const guard = "if (!entry.skel || !entry.atlas) { nlBusyClear(); showErr(t('msg.noSpine', { name })); return; }";
   ok(src.includes(guard), 'loadLobby 必須有缺 skel/atlas 的守衛（msg.noSpine）');
   for (const lang of ['zh-TW', 'zh-CN', 'ja', 'en', 'ko']) {
     ok(typeof I18N[lang]?.['msg.noSpine'] === 'string' && I18N[lang]['msg.noSpine'].includes('{name}'), `${lang} 的 msg.noSpine 要存在且含 {name}`);

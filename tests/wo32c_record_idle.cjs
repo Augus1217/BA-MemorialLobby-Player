@@ -56,14 +56,14 @@ app.whenReady().then(async () => {
     webPreferences: { nodeIntegration: false, contextIsolation: true } });
   const url = `${DEV_URL}/index.html#lobby=${LOBBY}&fx=1&autostart=1${HUD}`;
   // hud=0 在 renderer 沒有 consumer（grep 證實）⇒ 真正的隱藏由錄影器自己做：
-  // 注入 CSS 蓋掉 UI chrome（#hud 上列／#btnStudents 浮動鈕／#sidePanel 側欄）。
+  // 注入 CSS 蓋掉 UI chrome（#hud 含底部導覽列／#navBar／#sidePanel 側欄）。
   // 只動測試工具，不碰產品碼；letterbox lb* 是佈局不是 HUD，維持原樣。
   // ⚠️ app.js:8204 開機會「拿不到快取 → location.reload() 一次」，會把注入的樣式
   // 連同文件一起清掉 ⇒ 掛 did-finish-load 每次重載後自動補打＋錄製中每 10 幀守門。
-  const HIDE_CSS = '#hud,#btnStudents,#sidePanel{display:none!important}';
+  const HIDE_CSS = '#hud,#navBar,#sidePanel{display:none!important}';
   let hudReinjects = 0;
   const hudState = () => win.webContents.executeJavaScript(`(() => {
-    return ['#hud','#btnStudents','#sidePanel'].map((x) => {
+    return ['#hud','#navBar','#sidePanel'].map((x) => {
       const el = document.querySelector(x);
       if (!el) return x + ':absent';
       const cs = getComputedStyle(el);
@@ -72,7 +72,7 @@ app.whenReady().then(async () => {
     }).join(' ');
   })()`);
   const hudAllHidden = () => win.webContents.executeJavaScript(
-    `['#hud','#btnStudents','#sidePanel'].every((x) => {` +
+    `['#hud','#navBar','#sidePanel'].every((x) => {` +
     ` const el = document.querySelector(x); return !el || getComputedStyle(el).display === 'none'; })`);
   const hudInject = async () => {
     await win.webContents.executeJavaScript(

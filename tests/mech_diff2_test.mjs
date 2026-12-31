@@ -64,8 +64,10 @@ const engineStartColor = new Function('gradRgbAt', 'gradAlphaAt', 'd', 'p', 'rng
   scBlock.replace(/sys\.rng\(\)/g, 'rng()') + '\n  return p;'
 ).bind(null, engine.gradRgbAt, engine.gradAlphaAt);
 
-// inline rot3D 尺寸投影（app.js:14463-14478）——原文抽出。
-const projBlock = slice('const W = p.baseSize * sizeOL', '\n      if (ax.capPx != null)', 'size projection inline');
+// inline rot3D 尺寸投影（app.js 抽 tick 內 W/H 投影段，止於 maxParticleSize 夾限前）——原文抽出。
+// 2026-12-29 P7：夾限由逐軸改成等比例 keep-aspect（開頭 `if (ax.floorPx != null || ax.capPx != null) {`），
+// 本段只比投影係數（不吃夾限），終點錨改同步到新夾限行。
+const projBlock = slice('const W = p.baseSize * sizeOL', '\n      // P7（libunity.so size3D billboard builder', 'size projection inline');
 const engineProject = new Function('p', 'sizeOL', 'sizeOLY', 'sizeSpdX', 'sizeSpdY', 'sepRotX', 'sepRotY',
   projBlock + '\n  return { bx, by, W, H, rxT, ryT };'
 );

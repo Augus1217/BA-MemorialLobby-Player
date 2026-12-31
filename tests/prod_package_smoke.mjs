@@ -100,6 +100,7 @@ const snap = () => page.evaluate(() => {
     nlLoaded: imgs.filter((i) => i.complete && i.naturalWidth > 0).length,
     nlFallback: nl ? nl.classList.contains('nl-fallback') : null,
     tip: tip ? { src: tip.getAttribute('src'), nw: tip.naturalWidth, nh: tip.naturalHeight, complete: tip.complete, shown: vis(tip) } : null,
+    tipText: (q('#nlTipText')?.textContent || '').trim(),
     boot: boot ? boot.textContent.trim().slice(0, 90) : null,
   };
 }).catch((e) => { if (/沒回報/.test(String(e))) throw e; return { err: String(e).slice(0, 120) }; });
@@ -112,8 +113,8 @@ async function watchUntil(pred, maxMs, shotName, burstPrefix) {
   while (Date.now() - t0 < maxMs) {
     last = await snap();
     if (last.boot && last.boot !== lastBoot) { lastBoot = last.boot; bootLog.push(`${((Date.now() - t0) / 1000).toFixed(1)}s ${last.boot}`); }
-    if (last.fadeOn && last.tip && last.tip.complete && last.tip.nw > 0 && last.nlImgs > 0) {
-      nlSeen.push({ t: Math.round((Date.now() - t0) / 100) / 10, nlLoaded: last.nlLoaded, nlImgs: last.nlImgs, nw: last.tip.nw, nh: last.tip.nh, src: String(last.tip.src).split('/').pop(), fallback: last.nlFallback });
+    if (last.fadeOn && last.tipText && last.nlImgs > 0) {
+      nlSeen.push({ t: Math.round((Date.now() - t0) / 100) / 10, nlLoaded: last.nlLoaded, nlImgs: last.nlImgs, tipText: String(last.tipText).slice(0, 40), fallback: last.nlFallback });
       if (!shotDone && shotName) { shotDone = true; await shot(shotName); }
       if (!nlDetail) {
         nlDetail = await page.evaluate(() => {
@@ -249,7 +250,7 @@ try {
     console.log(`   panels: ${JSON.stringify(d.panels)} loadingScreen=${JSON.stringify(d.loadingScreen)}`);
   }
   const nl1 = boot.nlSeen;
-  check('B2-nowloading-tip-image-prod', nl1.some((s) => s.nw > 0), JSON.stringify(nl1.slice(-1)));
+  check('B2-nowloading-tip-text-prod', nl1.some((s) => !!s.tipText), JSON.stringify(nl1.slice(-1)));
   check('B3-nowloading-sprites-16-prod', nl1.some((s) => s.nlLoaded === 16 && s.nlImgs === 16), `last=${JSON.stringify(nl1.slice(-1))}`);
   check('B4-nowloading-no-fallback', nl1.length > 0 && nl1.every((s) => s.fallback === false), `samples=${nl1.length}`);
   await page.waitForTimeout(2500);
@@ -295,7 +296,7 @@ try {
     out.scripts = [...document.scripts].map((s) => s.src ? s.src.split('/').pop() : '(inline ' + s.textContent.trim().length + 'ch)');
     out.baKeys = Object.keys(window.ba || {});
     out.lang = document.documentElement.lang;
-    out.hudText = (document.querySelector('#hudLeft')?.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    out.hudText = (document.querySelector('#navBar')?.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 80);
     return out;
   });
   check('C1-protocol-file', a.protocol === 'file:', a.protocol);
@@ -381,7 +382,7 @@ try {
     for (const l of sw.bootLog.slice(0, 20)) console.log('   switch: ' + l);
     check('F2-switch-to-second-lobby', sw.ok, `target=${target.key} ${JSON.stringify(sw.last).slice(0, 200)}`);
     const nl2 = sw.nlSeen;
-    check('F3-switch-nowloading-tip+16sprites', nl2.some((s) => s.nw > 0 && s.nlLoaded === 16), JSON.stringify(nl2.slice(-1)));
+    check('F3-switch-nowloading-tip+16sprites', nl2.some((s) => !!s.tipText && s.nlLoaded === 16), JSON.stringify(nl2.slice(-1)));
     await page.waitForTimeout(2500);
     await shot('prod_08_lobby_second.png');
     // location.hash 不會變（hash 只是啟動時的輸入，app.js 沒有任何寫入 hash 的程式）→ 驗選廳面板的「目前大廳」標記

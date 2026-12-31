@@ -165,7 +165,11 @@ const { taCurveAt, taAlphaAt, taTimeAt } = new Function(
 
   // 現行值未被改動：Bloom 維守 MXBloomSettings（uThr=1.0/int=1.7/13-tap prefilter）
   ok(/__setBloom\?\.\(\s*('|")thr\1\s*,\s*1\.0/.test(src) || /num\('bloomThr',\s*1\.0\)/.test(src), 'Player uThr 應維持 1.0');
-  ok(/__setBloom\?\.\(\s*('|")int\1\s*,\s*1\.7/.test(src), 'Player 擴散 int 應維持 1.7');
+  // 2026-12-25 UI 2.15：點擊特效改為 DOM 覆蓋層自帶上游 MXFinalBloomRebuilt（unity-scene.json bloom
+  // threshold 1 / intensity 1.7）；大廳 Pixi bloom 不再被 Stage 5 打開（__setBloom('int',1.7) 已移除）。
+  ok(/__setBloom\?\.\(\s*('|")int\1\s*,\s*1\.7/.test(src)
+    || /"intensity":\s*1\.7/.test(fs.readFileSync(path.join(root, 'vendor/blue-archive-touch-effect/unity-scene.json'), 'utf8')),
+    'Player 擴散 int 應維持 1.7（大廳維持無泛光；1.7 由上游 Touch-Effect unity-scene.json bloom 提供）');
   ok(/13-tap/.test(src), 'Player 13-tap prefilter 註記應還在（未加 single-tap 分支）');
   ok(!/volume.*0\.39|0\.39.*volume/i.test(src.split('function ')[0]), '不應把 volume 的 0.39 接進後製');
 

@@ -102,8 +102,10 @@ const birth3dBlock = slice(
 const engineBirth3d = new Function('mmcAt', 'ROT3D_OFF', 'd', 'sys', 'sizeMul',
   birth3dBlock + '\n  return { sizeY, rotX0, rotY0 };').bind(null, engine.mmcAt, false);
 
-// rot3D · size3D 投影 inline（app.js:14466–14477）。
-const projBlock = slice('const W = p.baseSize * sizeOL', '\n      if (ax.capPx != null)', 'size projection inline');
+// rot3D · size3D 投影 inline（app.js 抽 tick 內 W/H 投影段，止於 maxParticleSize 夾限前）。
+// 2026-12-29 P7：夾限改等比例 keep-aspect（開頭 `if (ax.floorPx != null || ax.capPx != null) {`），
+// 本段只比投影係數（不吃夾限），終點錨同步到新夾限前的 P7 註解行。
+const projBlock = slice('const W = p.baseSize * sizeOL', '\n      // P7（libunity.so size3D billboard builder', 'size projection inline');
 const engineProject = new Function('p', 'sizeOL', 'sizeOLY', 'sizeSpdX', 'sizeSpdY', 'sepRotX', 'sepRotY',
   projBlock + '\n  return { bx, by, W, H, rxT, ryT };');
 

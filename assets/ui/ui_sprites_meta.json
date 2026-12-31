@@ -519,5 +519,221 @@
     "page": "Common",
     "src": "Loading_Halo_2",
     "w": 44
+  },
+  "icon_change": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 80,
+    "page": "Common",
+    "src": "Common_Icon_Change",
+    "w": 80
+  },
+  "icon_chevron": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 106,
+    "page": "Common",
+    "src": "Common_Btn_Arrow",
+    "w": 69
+  },
+  "icon_filter": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 66,
+    "page": "Common",
+    "src": "Common_Icon_Filter_01",
+    "w": 86
+  },
+  "icon_hide": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 75,
+    "page": "Common",
+    "src": "Common_UIHide_Icon",
+    "w": 89
+  },
+  "icon_home": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 81,
+    "page": "Common",
+    "src": "Common_Top_Home_Btn",
+    "w": 85
+  },
+  "icon_lock": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 83,
+    "page": "Common",
+    "src": "Common_Icon_Lock",
+    "w": 65
+  },
+  "icon_order": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 55,
+    "page": "Common",
+    "src": "Common_Icon_Order",
+    "w": 118
+  },
+  "icon_photo": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 104,
+    "page": "Common",
+    "src": "Cafe_Icon_Photo",
+    "w": 120
+  },
+  "icon_pin_off": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 106,
+    "page": "Common",
+    "src": "Common_Btn_Pin_02",
+    "w": 106
+  },
+  "icon_pin_on": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 106,
+    "page": "Common",
+    "src": "Common_Btn_Pin_01",
+    "w": 106
+  },
+  "icon_play": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 73,
+    "page": "Common",
+    "src": "Common_Icon_Play",
+    "w": 73
+  },
+  "icon_rank": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 54,
+    "page": "Common",
+    "src": "PermanentRaid_Icon_PersonalRank",
+    "w": 52
+  },
+  "icon_restore": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 67,
+    "page": "Common",
+    "src": "Common_UIHide_Icon2",
+    "w": 78
+  },
+  "icon_search": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 88,
+    "page": "Common",
+    "src": "Common_Icon_Search",
+    "w": 87
+  },
+  "icon_student": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 130,
+    "page": "Common",
+    "src": "Common_Icon_Student",
+    "w": 107
+  },
+  "icon_time": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 45,
+    "page": "Common",
+    "src": "Common_Icon_Time",
+    "w": 41
+  },
+  "icon_top": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 36,
+    "page": "Common",
+    "src": "Common_Icon_Top",
+    "w": 60
+  },
+  "icon_video": {
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "h": 84,
+    "page": "Common",
+    "src": "Cafe_Icon_Video",
+    "w": 120
   }
 }

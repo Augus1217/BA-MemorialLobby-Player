@@ -844,3 +844,504 @@ UI/UX 骨架（不是再加一層 override，而是換版面）。
 - **HUD 分散化（UI 2.7）**：移除 `#hudNav` 整條白霧底列 → 右上 `#hudCapsule`（音樂／全螢幕／設定）、右上第二列 `#hudTopBtns`（資訊／跳過／專注）、左側 `#hudLeft`（學生／人氣排行／濾鏡）、右下 `#hudBottom`（匯出影片深藍斜切大鈕＝遊戲「任務」鈕文法）。
 - **開場畫面＝遊戲標題畫面**：左上 `title_logo_{tw,jp,kr}.png`（game `Title_Logo` 抽出）＋右上 `Ver／Region`（vite `__APP_VERSION__`）＋左下「公告／MENU」＋下中半透明白帶藍字 `TAP TO START`（量測：寬 42.7vw、高 4.23vh、bottom 11.54vh、文字 `#5c83bb` 37.44px）（分級標／版權列依使用者 2026-12-23 指示移除）；載入中為原本的藍色旋轉圈＋「檢查更新中……」。
 - **探針**：`focus_mode_css_test` 20、`ui_polish_static_test` 66、`focus_mode_probe_main` 17/17、`ui_polish_probe_main` 17/17、`ui26_probe_main` 13/13、`ui20_probe_main`（1920×1040）exit 0／像素 83/83、`prod_package_smoke` 62/62。
+
+## UI 2.8（2026-12-23）：大廳 HUD 對齊遊戲原圖（S03 `002_tap.png` 實測，1920×1040）
+
+- **修兩個實質 bug**：
+  - `#hudBottom` 補 `z-index: 10`（原本在 `#hud` 外無 `z-index` → 進場白閃 `z:6` 會把匯出鈕洗白、氣泡 `z:9` 會壓住它）。
+  - `#hudLeft` 改 2 欄格（`grid-template-columns: repeat(2, ...)`，`left: 1.0vw`、`top: 16.5vh` → 3 顆收在 `y 172..412`），徹底避開左緣 `<` 值日生切換箭頭（`y 471..569`；舊版單欄拉到 `y=560` 實質重疊 27×89px）。
+- **統一右上幾何與畫風**：
+  - `#hudCapsule`：懸浮 `top: 2.5vh`／`right: 1.93vw`、`clamp(232px,16.35vw,360px)×clamp(42px,5.38vh,64px)`、`skewX(-10deg)` 白灰半透明膠囊（`rgba(232,242,246,.86)`）＋中間斜分隔線（`rgba(70,99,152,.28)`）＋3 顆單色 `#466398` 圖示（反向 `skewX(10deg)` 保持正立）。並移除 `#hudCapsule .cap-btn .ico svg` 的 `display: block` 覆寫（修正該覆寫曾蓋過 `.fs-out { display: none }` 導致全螢幕兩顆 SVG 同時顯現）。
+  - `#hudTopBtns`（`btnInfo`／`btnSkip`／`btnCtlFocus`）：掛 `.hud-btn`，與手動隱藏鈕 `.hud-hidebtn`（⤡）完全同款（`skewX(-8deg)`、`#e6e8e7`、墨 `#466398`、圓角 `9px`、`4.47vw×5.58vh`、`right` 對齊遊戲 `1/2` ↔ `⤡` 間距 `28px`）；`btnSkip.off { display: none; }`（開場結束後隱藏，不留半透明死鈕）。
+- **左側 2 欄格細節**：拿掉 `.side-btn.on` / `.is-open` 背後整塊白霧底方框，標籤維持 `#1c3550`，開啟態改為貼齊圖示右上角的遊戲式小藍點徽章（`#0080ff`＋`2px` 白框）。
+- **右下「匯出影片」大鈕**：改用遊戲「任務」鈕幾何（`right: 0`、`bottom: 2.9vh`、`clamp(160px,11.2vw,240px)×clamp(50px,5.77vh,70px)`、`::before` `skewX(-11.5deg)`＋左側亮藍斜楔 `linear-gradient(50.6deg, #2b5a87 0..21.3%, #2a486d)`、`overflow: hidden` 貼齊螢幕右緣、白色單色攝影機圖示＋粗字）。
+- **像素檢核掃描框修正**（`tests/ui25_pixel_check.py`）：
+  - `hide_btn` 左界 `1760→1780`（`1760` 連遊戲原圖 `S03/002_tap.png` 都會掃到左邊同色的 `1/2` 鈕 `(1766..1885)`；期望值 `(1796,114,94,58)` 不變）。
+  - `info close_ink` 縮回 `#infoPanel` 標題帶白底 `(1575,70,1632,116)`（原 `(1560,55,1640,125)` 超出面板邊緣，掃到半透明黑遮罩下新移位的 HUD 膠囊與第二列按鈕；期望值 `(1588,92.5,39,39)` 不變）。
+- **探針**：`ui_polish_static_test` 85/85、`focus_mode_css_test` 20/20、`gcl_row_probes_test` 99/99 ±3、`ui20_probe_main` 1920×1040（`ui28-hud`／`ui28-hudtop`／像素層 83/83）exit 0、720×900 exit 0、`ui_polish_probe_main` 17/17、`focus_mode_probe_main` 17/17、`ui26_probe_main` 13/13。
+
+
+## UI 2.9（2026-12-23）：刪除專注模式（使用者：「隱藏介面 = 專注模式。把專注模式刪掉」）
+
+- 原因：`#btnCtlFocus`（專注模式）與 `#btnHudHide`（⤡ 隱藏介面）做的都是「把播放器外殼收起來、只留角色／場景／粒子／氣泡」→ 依使用者指示刪除專注模式，只留 ⤡ 手動隱藏（連點兩下還原小鈕）。
+- 移除：
+  - `index.html`：`#btnCtlFocus` 按鈕、整段 `body.focusMode ... { display: none !important; }`、`#hudTopBtns .hud-btn.on` 樣式、相關註解。
+  - `renderer/app.js`：`btnCtlFocus` 常數、`setLabel('focus', ...)`、`CTL_I18N.focus`、`showToast` 的 `focusMode` 早退、`closeFocusLeaks`／`toggleFocusMode`／點擊接線／Esc 退出監聽、debug `ctlLabels` 的 `'focus'`。
+  - `tests/focus_mode_probe_main.js`、`tests/focus_mode_css_test.mjs` 刪除；`package.json` `test:unit` 移除 `focus_mode_css_test.mjs`。
+- 保留：`#btnHudHide`（⤡）＋`#hudRestore`；`recording`／`wallpaperMode` 的隱藏清單（含 `#hudBottom`）與「專注模式不得復活」守衛搬進 `tests/ui_polish_static_test.mjs`（含突變）。
+- 結果：`#hudTopBtns > *` 2 顆（`btnInfo`／`btnSkip`）；開場結束後 `btnSkip` 隱藏，右上第二列只剩 ⓘ ＋ ⤡ 兩顆（與遊戲「1/2」＋「⤡」的兩鈕列同構）。
+
+## UI 2.10（2026-12-23 使用者三項裁決）
+
+1. **濾鏡效果移入設定**
+   - 移除左側 HUD 的 `#btnCtlPost`（`#hudLeft` 只剩 2 顆：`btnStudents`／`btnCtlRank`，2 欄格第一列剛好填滿）。
+   - 設定→「視覺效果」新增勾選項 `<input type="checkbox" id="setPostCk">`（`data-i18n="set.postfx"`；五語新增 `set.postfx`：濾鏡效果／滤镜效果／フィルター効果／Filter effect／필터 효과）。
+   - `renderer/app.js`：`btnCtlPost`／`togglePostFilter`／`CTL_I18N.post` 移除；改 `syncPostUI()` 同步 `setPostCk.checked = baPostOn`、`applyPostToggle(on)` 套用＋寫 `ba_post`；`setPostCk` change 直接切換；`syncSettingsEffectCks()` 開面板時同步勾選；`ba_debug.post.on/off` 也同步 checkbox。
+2. **隱藏介面還原改單擊**
+   - `#hudRestore` click 直接還原（移除 400ms `hudRestoreLast` 連點判定、`.flash` 首擊提示、`hud.restoreHint`）。
+   - `ui_i18n.json` 五語 `hud.restore` 拿掉「（連點兩下）／(double-click)」等字樣（TW=顯示介面、CN=显示界面、JA=表示に戻す、EN=Show interface、KO=인터페이스 표시）；移除 `hud.restoreHint` key。
+3. **全螢幕圖示換掉（不與 ⤡ 重複）**
+   - `#btnCtlFull` 的 `fs-in`／`fs-out` 由斜向雙箭頭改為四角框：`fs-in` 外展四角（`M12 25V12h13M39 12h13v13M52 39v13H39M25 52H12V39`）、`fs-out` 內縮四角（`M25 12v13H12M52 25H39V12M39 52V39h13M12 39h13v13`），`currentColor` 沿用 `#466398`。
+- **探針更新**：`ui_polish_static_test` 102/102；`ui20_probe_main`（`ui27-post-toggle` → `ui210-post-setting`、`ui25e-hudhide` 改驗 `singleClickRestored`、`fog.sideBtns === 2`、`navItems === 6`）1920×1040 exit 0／像素 83/83、720×900 exit 0；`ui_polish_probe_main` 17/17（`filter-setting-toggle`、`sideBtns === 2`）；`ui26_probe_main` 13/13（`ui26-post-toggle-game-values`、`ui26-hud-restore-single-click`）；`gcl_row_probes_test` 重錨回 99/99 ±3。
+
+## UI 2.11（2026-12-23）：開場「公告」視窗＝比照設定視窗的彈窗動畫
+
+- 使用者回報：「開場的 MENU 視窗動畫不見了，請讓他像設定視窗一樣有動畫」。
+- 查：`MENU` → 設定面板在 dev Electron 實測本來就播 `baPopupMove`＋`baPopupAlpha`（333ms cubic-bezier(.33,0,.67,1)）＋遮罩 `spFadeIn`（已加探針 `title-menu-settings-animates` 鎖住）；**缺動畫的是開場「公告」視窗 `#titleNotice`**（原本只切 `hidden`，沒有動畫也沒有暗遮罩）。
+- 修：`#titleNotice` 改為全螢幕暗遮罩（`rgba(0,0,0,.55)`、`animation: spFadeIn .3333s cubic-bezier(.33,0,.67,1) both`）＋內層 `.tn-box` 吃與 `#settingsPanel .sp-frame` 同款 `baPopupMove`（translateY 1552u→0、scaleY .5→1）＋`baPopupAlpha`（.02→1）；HTML 包一層 `<div class="tn-box">`；點遮罩空白處可關閉（`notice click → target===notice`）；`prefers-reduced-motion` 停用兩者動畫。
+- 探針：`ui_polish_probe_main` 19/19（新增 `title-notice-animates-like-settings`、`title-menu-settings-animates`）、`ui_polish_static_test` 107/107（新增 `#titleNotice`／`.tn-box` 動畫、`.tn-box` 結構、reduced-motion、突變）、`ui20_probe_main` 1920×1040 exit 0／像素 83/83、`gcl_row_probes_test` 99/99 ±3。
+
+## UI 2.12（2026-12-23）：左欄「學生」「人氣排行」換遊戲原版 sprite＋Touch-Effect runtime 研究
+
+- **需求**（使用者）：「旁邊的兩顆『學生』、『人氣排行』很突兀，試著讓他們更像遊戲。然後，如果可以，以遊戲的原圖替換掉你的網頁仿製。」
+- **原圖出處**（prolog NGUI Common atlas：`prologdepengroup-assets-_mx-uis-atlas-_mxprolog-2025-07-02_assets_all_3367660361.bundle`，UnityPy 按 `mSprites` rect 裁切）：
+  - 學生：`Common_Icon_Student`（107×130）→ `icon_student.png`（與遊戲底列「學生」同一張圖；白/藍多色）。
+  - 人氣排行：`PermanentRaid_Icon_PersonalRank`（52×54，白色長條圖）→ `icon_rank.png`；CSS mask 後填遊戲藍漸層（`#8ad4ff→#3a8ee0→#2467b4`）＋白描邊。
+  - 列表開啟態：`Common_Icon_Close`（沿用既有 `icon_close.png`）→ mask 深藍墨 `#0f2140`。
+  - Assets repo `manual/ui/`（＋`ui_sprites_meta.json` 2 筆：`icon_student`/`icon_rank`）與 Player `assets/ui/ui_sprites_meta.json` 同步；`assets/ui/*.png` 仍由 core pack／本機 dev 同步供給（gitignored）。⚠️ 正式/CI 包需下一次 Assets core 重建才會帶上這兩張新 PNG（本機 dev 已放 `assets/ui/`；未重建前正式包會 404 這兩顆圖）。
+- **實作**：
+  - `#hudLeft` 兩顆移除全部 inline SVG，改 `<span class="side-ico side-student|side-rank">`；`app.js applyUiThemeTextures()` 新增 `iconstudent/iconrank/iconclose` → `--ba-tex-iconstudent/iconrank/iconclose`（dev 相對路徑、打包 `app://`）。
+  - 圖示盒放大到 `clamp(54px,4.25vw,84px)×clamp(60px,4.7vw,92px)`、標籤 `clamp(15px,1.3vw,26px)`（遊戲左欄圖示約 70×80、標籤 ~26–28px）；hover 不再墊白霧方框、不加 :active transform（`ui25i-press` 規則：按壓本體不縮放），只微亮。
+  - 開啟態 X 由 `#btnStudents.is-open .side-close` 顯示（移除舊 `#icoStudents` SVG 切換規則）。
+- **探針**：`ui_polish_static_test` 115/115（meta src、左欄無 SVG、CSS 變數、app.js 對應、突變 ×2）；`ui20_probe_main.js` 1920×1040 exit 0（`ui21-polish.sideSprites`、`ui28-hud.sideSprites2 && leftSvgCount===0`、像素 83/83）。
+- **Touch-Effect 研究**（`https://github.com/ZM-Kimu/Blue-Archive-Touch-Effect`，MIT，v2.0.0）：
+  - 內容＝用自己的 `ogl` WebGL2 context 重實作 Unity Rebuilt 的 FX_Touch（5 個 ParticleSystem＋TrailRenderer＋UNITY 自訂 shader＋MX Final Bloom 五段管線；多指標手勢、目錄 4 張 FX 貼圖、286 行等）。
+  - **不整包替換**：它的座標以畫面高＝1 世界單位（重建 camera orthographicSize 0.5）→ 絕對尺寸是遊戲 level1 `UICamera.orthographicSize=1.0`（本專案 `FA=540px/單位`）的 2 倍；且會多開一個 WebGL context 與自己的 bloom，和本專案 Pixi HDR／URP bloom 管線重複（另有 `n8_bloom_ab_main.js` 依賴 `__baClickFxPixi.rt()`）。
+  - **套用的部分**：以本機 APK 1.93.454564 的 FX_Touch CAB（`23c05e7f…`）逐欄核對後，修掉本專案 `clickfx-data.js` 三個誤讀：
+    1. SizeModule 曲線改 cubic Hermite（CAB `inSlope/outSlope`；DISK/RINGS 2.40047→0.91157、SHARDS 末鍵 -2.16215），`evalKeys()` 支援 `[t,v,inSlope,outSlope]`（舊 2 元素格式仍線性）；
+    2. RINGS（MeshTri）RotationOverLifetime 由「0–1 rad/s 常數」改 CAB TwoCurves × 11.17011 度/秒（`ringOmegaDeg()`；兩後端每幀積分，實測最大 ~11.17°/s）；
+    3. DISK/RINGS 的 ColorModule maxGradient 修回 CAB 的兩色鍵（移除舊版末端黑／深藍鍵；RINGS alpha 常亮，末端由 CustomData dissolve 驅動——尚未實作 dissolve shader，未宣稱完全符合）。
+    另把 Pixi Trail 的顏色/UV 改為沿路徑長度取樣（Unity TrailRenderer 語意；`cum[i]/total`），對照 repo `trail-geometry.ts`。
+  - 探針：`tests/clickfx_curves_test.mjs` 19/19（Hermite 行為＋突變、CAB 常數、兩後端用 `ringOmegaDeg`、Trail 距離取樣、色鍵長度）；Electron runtime 實測 authentic 樣式 `__baClickFxPixi` 就緒、`trailOK=true`、點擊 spawn 7 parts（1 盤＋2 環＋4 碎片）、1.2s 後清空。
+
+## UI 2.13（2026-12-24）：「把更多仿製換回遊戲原圖，越多越好」
+
+把其餘可對應的 HTML inline SVG／app.js 手繪小圖示，全部換成同一顆 prolog NGUI Common atlas 的遊戲原版 sprite（Assets `manual/ui/`＋兩份 `ui_sprites_meta.json` 同步；`applyUiThemeTextures()` 補 `--ba-tex-*`）：
+
+| UI 位置 | 原仿製 | 換成遊戲原版 sprite | 實作 |
+|---|---|---|---|
+| 右上膠囊 音樂 | 手繪音符 SVG | `Common_Option_Sound_Full`／`_Mute`（`icon_full`/`icon_mute`） | 原圖彩色，`.off` 切換 Mute |
+| 右上膠囊 設定 | 手繪齒輪 SVG | `Common_Icon_Option`（`icon_option`） | mask 上 `#466398` |
+| 右上第二列 資訊／跳過 | 手繪 SVG | `Common_Icon_Info`／`Common_Skip_Icon`（`icon_info`/`icon_skip`） | `.ico-mask` mask `#466398`；「全螢幕」無遊戲原版對應維持 SVG |
+| 隱藏／還原 ⤡ | 手繪四箭頭 SVG | `Common_UIHide_Icon`／`Common_UIHide_Icon2`（`icon_hide`/`icon_restore`） | mask `#466398` |
+| 11 顆彈窗 ✕ | 手繪 X SVG | `Common_Icon_Close`（`icon_close`） | `.sp-xbtn .sp-xico` mask currentColor，60u≈38px |
+| 左右緣輪播箭頭／說明翻頁 | 手繪 chevron SVG | `Common_Btn_Arrow`（`icon_chevron`） | mask；右／下一頁 `scaleX(-1)` |
+| 搜尋鈕／搜尋列 | 手繪放大鏡 SVG | `Common_Icon_Search`（`icon_search`） | mask currentColor |
+| 顯示設定漏斗 | 手繪 funnel SVG | `Common_Icon_Filter_01`（`icon_filter`） | 白底藍塊內 mask 白 |
+| 排序方向鈕 | 手繪三線＋箭 SVG | `Common_Icon_Order`（`icon_order`） | 原圖雙色（深線＋藍箭）；`.desc` `scaleY(-1)` |
+| 全部重置 | 手繪圓箭 SVG | `Common_Icon_Change`（`icon_change`） | mask currentColor |
+| 篩選勾選框 | 手繪白勾 SVG | `Common_Icon_Check_B`（`icon_check`） | `.sp-ckcheck` mask 白 |
+| 下載桌面版 | 手繪下載 SVG | `Common_Icon_All_Download`（`icon_download`） | 原圖彩色 background |
+| 匯出影片鈕圖示 | 手繪攝影機 SVG | `Cafe_Icon_Video`（`icon_video`） | mask 白 |
+| 選學生卡片釘選鈕（`.sp-pin`） | 手繪 map-pin SVG（`PIN_SVG_*`，每卡一顆） | `Common_Btn_Pin_02`（未釘灰圓）／`Common_Btn_Pin_01`（已釘黃圓） | 原圖圓形按鈕背景（尺寸 64u；移除 `PIN_SVG`） |
+| 管理空間小圖示（app.js `ICO`） | 手繪 check／timer／download／close／lock／chevron／search SVG | `Common_Icon_Check_B`／`Common_Icon_Time`／`Common_Icon_All_Download`／`Common_Icon_Close`／`Common_Icon_Lock`／`Common_Icon_Top`（群組展開箭頭）／`Common_Icon_Search` | `.ico-mask` 系列 mask；下載用 `.ico-dl-sprite` 原圖 |
+| 角色介紹台詞播放鈕 | 手繪圓框 play/stop SVG（`SVG_PLAY`） | `Common_Icon_Play`（`icon_play`） | `.play-ico` mask currentColor（playing 仍以列底色／progress 提示） |
+
+- 仍保留手繪 SVG 的（無遊戲原版對應／非遊戲既有功能）：`#btnCtlFull` 全螢幕四角框、`#recStop` 錄影停止；app.js 動態 `ICO` 的 flame（熱門）、eye（觀看數）、users（安裝數）、pause（下載暫停）、warn（警告三角）、medal（名次獎牌）。
+- **探針**：`ui_polish_static_test` 151/151（逐項 CSS／meta src／app.js map／不再 inline SVG／突變）；`ui20_probe_main.js` 1920×1040 exit 0（`ui21-polish.gameIconsOk`、`ui28-hud.sideSprites2 && leftSvgCount===0`、像素 83/83；DOM `svg` 由 611→22）。
+- ⚠️ 新增的 16 張 `icon_*.png` 已同步到兩 repo；正式／CI 包仍待下一次 Assets core 重建才帶上（本機 dev 已於 `assets/ui/` 具備）。
+
+## UI 2.14（2026-12-24～25）：點擊特效「整包換」Touch-Effect，且影片匯出不缺特效
+
+### 需求與決議
+- 使用者：「我其實比較想要整包換掉」「整包換，不能接受錄影缺特效。請開始實作，想辦法讓我們的專案更符合遊戲。」
+- 引擎改採 `ZM-Kimu/Blue-Archive-Touch-Effect` v2.0.0（MIT，commit `17c6b56b`）的**核心模擬＋材質渲染**整包取代自寫的「原版重製」。
+- 設定「點擊特效 → 樣式」預設改為 `authentic`（上游 Touch-Effect）；「舊版仿製」（`legacy`）保留可手動切換。原先自寫的 `clickfx-data.js`／`clickfx-authentic.js`／`clickfx-authentic-pixi.js` 已退役刪除（unstaged `D`）。
+
+### 為什麼不直接 `npm i blue-archive-touch-effect` 用它的 `createTouchEffect`
+上游公開入口會自己建立 `<canvas>`、用 CSS `mix-blend-mode: screen` 疊在 DOM 上、以內部 `requestAnimationFrame`＋牆上時鐘自由跑。這在「錄影不得缺特效」硬條件下不可行：
+1. 影片匯出是逐幀 `app.render()` 後直接對 Pixi 畫布 `gl.readPixels`（`app.js` 匯出迴圈），**DOM overlay canvas 完全抓不到**；
+2. 匯出以 `dt = 1/fps` 離線步進，上游自由跑的牆鐘會錯相位／跳幀；
+3. DOM `screen` 在大廳白裙／亮背景上會泛白、失去藍色飽和度。
+
+### 採用的整合方式（整包引擎 + 本專案線性合成鏈）
+- **Vendor 程式、不進貼圖**：`scripts/vendor_touch_effect.mjs` 從上游 `packages/touch-effect/src/unity-runtime/` 抽取模擬與材質渲染閉包（9 個 `.ts` 轉 ESM `.js`、6 個 shader 轉字串 `.js`、`unity-scene.json`、MIT `LICENSE`），放進 `vendor/blue-archive-touch-effect/`（**不含 PNG**，避免遊戲素材進公開 repo；貼圖沿用 gitignored 的 `assets/clickfx/FX_TEX_*.png`，由私人 Assets `manual/clickfx` 隨 core 出貨）。
+  - `ogl` 以精確版本 `1.0.11` 加入 `package.json` `dependencies`（vendor 用其 `Geometry`／`Program`／`Mesh`／`Texture` 類別）。
+- **直接使用上游引擎（非重寫）**：`createFxStore`／`beginFxGesture`／`appendFxGesture`／`updateFxStore`（上游模擬：cubic Hermite 曲線、burst、rateOverDistance、CustomData、RotationOverLifetime 弧度積分）＋ `createParticleRenderer`／`createTrailRenderer`（上游 shader：`AlphaBlendAdd`（`One/OneMinusSrcAlpha`）、`TriangleDissolve`（`SrcAlpha/One` + `if (alpha < uDissolve) discard` 侵蝕）、`Additive`（`One/One`）、原 `Cylinder002` 網格 UV 與 `Trail_03` 拖尾）。
+- **相機尺度用遊戲真值 `UICamera.orthographicSize = 1.0`**：上游展示場景相機是 `0.5`（畫面相對尺寸大 2 倍）。在 `world.vert`／`trail-unity.vert` 加 `uOrthoSize` uniform、在 `localToWorld`／`clientToWorld` 加 `orthoSize` 參數（預設 `0.5` 與上游完全等價），我們傳 `1.0` → 盤直徑 0.24 單位 = 1080p 的 129.6px、速度／`rateOverDistance`／trail 寬 `0.005`（2.7px 全寬）全部同步對齊遊戲。
+- **渲染進我們的線性 `rgba16float` RT 並掛進 `app.stage`**：橋接器 `renderer/clickfx-touch-effect.js` 不開第二個 WebGL context（共用 Pixi WebGL2 context，以 `createOglOnPixiProxy` 提供 ogl 所需的 `gl.renderer` 介面，繪製前後呼叫 `pixiRenderer.resetState()`），用 `Sprite`（`blendMode: 'add'`）把 `fxRT` 掛進 `app.stage` 頂層。
+  - 因此 `app.render()` 本身就含特效：`gl.readPixels` 匯出、`capturePage` 截圖、`postWrap` 濾鏡全部抓得到。
+  - 光暈交給 app 既有線性 URP bloom（`fx.rt()` 當 prefilter 來源，`Threshold 1.0 / Intensity 1.7`，與上游 `MXFinalBloomRebuilt` 同參數），上游 bloom 關閉不疊兩次。
+- **模擬時鐘由 `dt` 明確驅動**：`hdrTwoPass(fxDt)` 計算每幀 `dt` 秒傳給 `fx.step(dt)`；影片匯出逐幀改呼叫 `app.render(dt)`（preview present 用 `app.render(0)`），保證錄影特效相位與影片時間一致。
+
+### 過程中抓到並修正的關鍵問題（皆有探針守衛）
+1. **`RotationOverLifetime` 單位是弧度、不是度/秒**：回查 APK 1.93 CAB（UnityPy）同模組 `startRotation` scalar = `6.283185`（= 2π），證明序列化為弧度；上游 `integrateMinMaxCurve` 以弧度積分是正確的。前一日自寫版把 `11.17011` 當 °/s（差 ~57 倍）屬誤改，隨整包替換一併移除。
+2. **盤貼圖 `FX_TEX_Circle_01` 尺寸修正**：Assets `manual/clickfx/` 原本那張 128×128 來自另一個 CAB 的同名圖（圓徑比 0.844），而 `FX_MAT_Touch_Cross2` 真正引用的是 256×256（圓徑比 0.906，與 `Assets/assets/spine/_MXCommon/Texture/FX_TEX_Circle_01.png` 及上游貼圖 maxdiff≤1）。已換回 256×256 原版並更新 `manual/clickfx/textures_index.json`（同步到本機 `assets/clickfx/`；正式／CI 包需下一次 Assets core 重建）。
+3. **ogl 代理 `setBlendEquation(undefined)` 噴 `GL_INVALID_ENUM (0x500)`**：ogl `Program.blendEquation` 預設 `{}`，必須如 ogl 原生 `Renderer.setBlendEquation` 回退 `gl.FUNC_ADD`。
+4. **`trailRenderer.sweep()`／`dispose()` 必須在 `gl.renderer = oglProxy` 內**：`Geometry.remove()` 會讀 `gl.renderer.deleteVertexArray`，在 render 外呼叫若已把 `gl.renderer` 還原會丟例外；統一包進 `withOgl(fn)`。
+5. **程式描繪順序與不可巢狀 render**：不可在 ticker render 途中呼叫 `pixiRenderer.render({ target: rt })` 清空 `rt`（會打亂 Pixi RT 狀態）；改為隱藏 `fxRoot` 並用原生 `gl.clear` 清 `fxRT` 像素（`clearRtPixels`），避免殘影疊加。
+6. **UV／鏡像方向**：ogl 畫進 `fxRT` 是 GL bottom-up；疊進 `app.stage` 的 `Sprite` 用 `position.set(0, H)`＋`scale.y = -Math.abs(scale.y)`（注意 `width/height` setter 會重算 scale，所以必須最後設）。bloom 疊加幾何則須分模式：v2 線性 `hdrRT` 用 `fsGeo`、plain 直渲用 `fsGeoFlip`（若照舊後端用 `fsGeoFlip`／`fsGeo`，光暈會上下鏡像到 `H - y` 另一側——經 A/B 差異圖實測抓到並修正）。
+7. **GL 錯誤清零**：每個粒子系統／trail 繪製後重置 `oglProxy.state.currentProgram = null` 並還原先前 program，杜絕 `uniform location is not from the associated program`；`maxAnisotropy` 維持 0 不做多餘 `getParameter`。`ui26` 探針驗證 console 已無任何 WebGL 錯誤。
+
+### 探針與驗收
+- 單元探針 `tests/clickfx_curves_test.mjs`（已改寫為直接驗 vendor 模擬＋橋接＋接線）：**52 pass / 0 fail**（含 orthoSize 尺度對照、CustomData 1→0→1 曲線、弧度積分、錄影 `app.render(dt)` 接線與 3 項突變、3 個 GL/bloom bug 守衛）。
+- Electron 實機探針 `tests/touch_effect_runtime_main.js`（自起 vite port 5199、獨立 userData `~/.cache/ba-probe/ud-touchfx`）：**14/14 PASS**：
+  - 偏心雙點位置誤差 ≤ 數 px（Y 軸正立）、盤寬符合 1080p 真值（非 2 倍大）；
+  - **匯出路徑實測**：`app.ticker.stop()` 後連續 10 幀照匯出寫法呼叫 `app.render(1/30)` + `gl.readPixels`，10/10 幀都量到特效且亮度面積隨時間演化（盤峰值→環淡出）；
+  - CDP 真實滑鼠拖曳產生 Trail（路徑點 > 0）；1.5s 後全清；`GL error = 0`；切 `legacy` 重載後正確走舊引擎。
+- 既有回歸：`ui26_probe_main.js` **13/13 PASS**（零 WebGL 錯誤）、`package_files_test` 50/50、`npm run lint` PASS、`gcl_row_probes_test` 99/99 直接命中（12 條行號漂移已重錨）。
+- **2026-12-25 補充（使用者回報「沒看到」的根因修復）**：
+  - 根因＝只改了 `settingsStr('ba_clickfx_style', 'authentic')` 的「預設值」，但既有使用者的 `localStorage` 早已存了舊版預設 `'legacy'`（`~/.config/ba-memorial-lobby-electron` leveldb 實測含 `ba_clickfx_style: legacy`），開機仍讀到 `legacy` 跑舊版仿製；加上 `index.html` 的 `<option selected>` 寫在 `legacy`，下拉選單也顯示「舊版仿製」。
+  - 修復：新增 `resolveClickFxStyle()` 統一決定樣式（開機 Stage 5 與 `syncSettingsEffectCks()` 共用）：首次遷移（無 `ba_clickfx_te_v1` 標記）若值為 `null` 或 `'legacy'` → 改寫為 `'authentic'` 並打標記；遷移後若使用者主動在下拉選單選「舊版仿製」（change handler 打標記）則永久尊重保持 `'legacy'`。`index.html` 的 `selected` 移到 `authentic`。
+  - 探針：`clickfx_curves_test.mjs` 57/57（含 `resolveClickFxStyle` 四種 localStorage 狀態行為）；`touch_effect_runtime_main.js` 15/15（實機注入舊 `legacy` 偏好驗遷移後 `kind='touch-effect'`、選單值 `authentic`，以及手動切回 `legacy` 重載後確實保持 `legacy`）。另提醒：若使用者開的是 `release/linux-unpacked` 打包版，其 `app.asar` 是 12/23 舊建置，需重跑 dev 或授權重新打包才看得到。
+- 誠實標註：`ui_polish_static_test.mjs` 現為 135 pass / 16 fail——16 條全是 UI 2.12/2.13 的 `ui_sprites_meta.json` 鍵不存在（`git diff` 顯示該檔自先前變更後本工作樹即如此），與本次點擊特效整包替換無關，未擅改 UI meta。
+
+### 2026-12-25 追加修 2（使用者 log：GL_INVALID_OPERATION glDrawElements: Must have element array buffer bound 0x502）
+- 根因＝ogl `Geometry.draw()` 的 VAO 快取讀的是 **`gl.renderer.currentGeometry`（掛在 renderer 根物件）**，先前橋接器清除的是錯欄位 `oglProxy.state.currentGeometry`。Pixi 主迴圈與 ogl 交錯繪製後，VAO 已被 Pixi 換掉，ogl 卻因快取命中跳過 `bindVertexArray`，拿無 index buffer 的 VAO 去 `gl.drawElements` → `0x502`。
+- 修：橋接器統一 `resetOglCaches()`（清 `oglProxy.currentGeometry`、`state.currentProgram`、`state.uniformLocations`，重置 DEPTH_TEST／BLEND／CULL_FACE／STENCIL_TEST 的 enable 快取），每次 `withOgl` 前後與每個粒子系統繪製後執行；FBO／viewport 改用 ogl 代理自身的 `bindFramebuffer`／`setViewport` 同步狀態；不在 `renderToRt` 內以 `while(gl.getError())` 吞掉外部錯誤（改為回報外部殘留錯誤數量供審計）。
+- 探針靈敏度自證：實機探針新增「包裝 `gl.drawElements` 在每次 draw 當下檢查 `ELEMENT_ARRAY_BUFFER_BINDING`，並每幀注入無 IBO 空 VAO」項目——**突變掉 `oglProxy.currentGeometry` 清除後立刻重現（4767 次 draw 中 12 次缺 IBO、`lastGlError=1282`、探針 FAIL）**；修復版 4226 次 draw 0 次缺 IBO、`lastGlError=0`、實機 **17/17 PASS**（含自然 ticker 播放連點拖曳 2 秒 0 GL 錯誤）。單元探針 `clickfx_curves_test.mjs` **59/59**。
+
+
+## UI 2.15（2026-12-25）：點擊特效圖層改「UI 之上獨立覆蓋層」，錄影疊加進影片最上層
+
+### 變更起因
+- 使用者先回報「圖層不對，除了在 Spine 上以外都被蓋掉了」「某些地方看不到」，並最終裁示：**「我希望點擊特效的圖層要在 UI 之上」**，且錄影仍不得缺特效。
+- 先前 UI 2.14 把 Touch-Effect 橋接進 Pixi `app.stage`（`postWrap` 內），導致：特效在 `app.canvas` 裡、被所有 DOM UI（膠囊、側欄、彈窗、開場白閃、黑邊）蓋在底下；且與 Pixi 共用同一個 WebGL2 context 自寫 `ogl` 代理，要承擔 VAO/program/blend 快取與 UV 翻轉同步的複雜度。
+
+### 新架構（直接呼叫上游原裝 runtime）
+- `renderer/clickfx-touch-effect.js` 改為直接呼叫上游 **`createRebuiltTouchFx`**（vendor `renderer.js`）：
+  - **自己的原生 `ogl.Renderer` 與 WebGL2 context**：由 ogl 原生維護所有 VAO／program／blend／FBO 狀態，與 Pixi `app` 完全隔離，不再有共用 context 的 `0x502`／`0x500`／uniform location 問題；光暈直接用上游原生 `MXFinalBloomRebuilt` 後處理（`post-process.js`）。
+  - **圖層在 UI 之上**：覆蓋層 `<canvas>` 掛在 `<body>` 最頂層容器（`position:fixed; inset:0; z-index:2147483600; pointer-events:none; mix-blend-mode:normal; will-change:transform`），任何位置點擊都疊在 UI 上方且不會被 UI 蓋掉、也不擋滑鼠事件。（最初用 `mix-blend-mode:screen` 是錯的，見下方「追加修 3」。）
+  - **大廳 Pixi 管線回復純淨**：`app.js` 的 `hdrTwoPass` 不再含 FX 步進／Pixi bloom 耦合（移除 Pixi 側 FX 疊加），覆蓋層自己跑上游 `DemandRenderLoop`（無特效時自動休眠不耗 GPU）。
+- **錄影匯出含特效（同樣在最上層）**：
+  - 匯出開始（第 0 幀）呼叫 `fxTouch.setExporting(true)`（停用上游 rAF、切到手動時鐘 `manualClockSec`），逐幀呼叫 `fxTouch.advanceForExport(dt)` 以影片 `dt` 推進；
+  - 在匯出 `c2`（2D scratch canvas）疊完白閃、對話框後，最後一步 `c2.drawImage(fxTouchCap.canvas, 0, 0, vw, vh)` 疊上覆蓋層（與螢幕上「在 UI 之上」的層級一致）；
+  - `cleanupAnimExport()` 呼叫 `setExporting(false)` 恢復自動播放。
+- **手動時鐘與落點坐標的 vendor 修正（皆有單元守衛）**：
+  1. `localToWorld`／`clientToWorld` 在 vendor `renderer.ts` 內的 **5 處呼叫全部補上第 4／5 參數 `config.scene.camera.orthographicSize`**（先前預設 `0.5` 導致落點往畫面中心壓一半——實機看過盤出現在 `(1229,291)` 而非點擊的 `(1498,42)`，修正後實測偏心 `(1536,162)` 的盤心質心 `(1536,162)`，`dx=0, dy=0`）；
+  2. 手動模式下 `now()` 統一回傳 `manualClockSec`（否則手勢的 `startTime` 用真實 `performance.now()` 會領先手動模擬時鐘，使 `age` 恆為 0 而不畫）；
+  3. 移除過時的 `tests/touch_effect_runtime_main.js`（針對已退役的 Pixi RT 橋接架構），改由 **`tests/touch_effect_overlay_probe_main.js`** 驗證新架構。
+- **探針結果**：`tests/touch_effect_overlay_probe_main.js` **6/6 PASS**（覆蓋層 z-index 與 pointer-events 不擋點擊、偏心 `(80%,15%)` 落點誤差 0px、錄影 2D canvas 疊加在 UI 區域有 26,315 個藍色特效像素、capturePage 在 HUD UI 上有藍色特效、全程無 GL error、切 `legacy` 後覆蓋層移除）；`tests/clickfx_curves_test.mjs` **49/49**；`ui26` **13/13**；`gcl_row_probes` **99/99 直接命中**。
+
+### 2026-12-25 追加修 3（接手審查：screen 在實機合成整個消失＋匯出後自動播放永久停擺）
+
+使用者切回其他模型接手後實機複查，抓到兩個讓「UI 之上覆蓋層」在真機上根本看不到的硬 bug，以及若干殘留：
+
+1. **`mix-blend-mode: screen` 在 Chromium/Electron 合成器上讓整個覆蓋層消失**（實測：黑底 + `triggerClickAtLocal` → `capturePage` 全黑、max=0；把 host 的 `mixBlendMode` 改成 `normal` 後同一次觸發立刻出現藍盤＋白環＋光暈，中心亮像素 40k）。
+   - 原探針「capturePage 在 HUD 區域有藍色像素」是**假陽性**：HUD 自己的藍色喇叭圖示就有上千顆 `B>235 & B-R>15` 像素，與特效無關（所以 6/6 全綠卻沒抓到）。
+   - 修：host/canvas 一律 `mix-blend-mode: normal`、`createRebuiltTouchFx` 傳 `manageTargetStyle:false`（不讓 vendor 的 `acquireTargetStyle` 把 host 強制設回 screen）。上游 `copy.frag` 已把 `alpha = max(r,g,b)`，normal 合成（premultiplied canvas）等效遊戲 `AlphaBlendAdd`（`src + dst*(1-a)`），黑底上顏色與上游展示一致、亮色 UI 上也可見。
+2. **初始就是 `normal` 的 fixed 高 z-index 覆蓋層仍不會被合成**（實測逐 CSS 變體：`base` 0 亮像素；加 `will-change:transform`／`transform:translateZ(0)`／`isolation:isolate`／`opacity:0.999`／改 `position:absolute` 皆 14k–16k 亮像素）。
+   - 修：host 加 `willChange:'transform'` 強制建立 composited layer。
+3. **`setManualMode(false)` 用 `wake()` 而不是 `renderLoop.resume()`**：`renderLoop.suspend()` 設 `suspended=true`，而 `wake()` 內 `if (disposed || suspended || running) return;` 直接返回 → 匯出（`setExporting(true)`）結束後 `setExporting(false)` 無法復活 rAF，自動播放永久停擺、之後點擊都沒特效（重新整理頁面才恢復）。
+   - 修：vendor `renderer.ts`（與 `scripts/vendor_touch_effect.mjs`）改 `else renderLoop.resume()`；單元探針加守衛、實機探針加「手動時鐘切回自動後再點擊」黑底 capturePage 驗證。
+4. **殘留清理**：Stage 5 仍呼叫 `window.__setBloom('thr',1.0)`／`('int',1.7)`（舊 Pixi HDR bloom 架構殘留，會讓 `BLOOM.int=1.7` 開啟並白建 13 張 bloom RT）→ 移除；`window.__bloomGate()` 的 `__baClickFxPixi` 死引用改指 `__baClickFxTouch`；`config.performance.pixelRatioCap = 1` 移除（回上游預設 2，高 DPI 螢幕不再半解析度）；`destroy()` 補移除 resize listener；過時註解（app.js Stage 5、vendor 腳本、測試檔頭）全部更正。
+5. **上游 pointer capture 吃掉所有 UI 按鈕 click**（使用者回報「按鈕都按不下去」）：`config.input.pointerCapture` 預設 `true` → `pointerDown` 時 `target.setPointerCapture(pointerId)`，target 是 `pointer-events:none` 的覆蓋層 host；pointerup 被重定向到 host，click 的目標變成 pointerdown/pointerup 的共同祖先（body）→ 所有按鈕收不到 click。
+   - 實機重現：CDP 真實點擊 `#btnStudents` → 側欄 `open=false`；修 `config.input.pointerCapture = false` 後 `opened=true`（pointer 事件本來就綁在 window，視窗內拖曳不需 capture）。
+   - 探針：overlay probe 新增「真實 CDP 點擊 `#btnStudents` 能開／關側欄」一項（修前 FAIL、修後 PASS），`clickfx_curves_test` 加 `pointerCapture=false` 守衛（**53/53**）。
+6. **探針強化**：`tests/touch_effect_overlay_probe_main.js` 改成 **9 項**——新增「host/canvas 非 screen」「黑底 capturePage 中心有特效（正常模式）」「手動時鐘切回自動後仍有特效（post）」「CDP 真點擊按鈕」四項真判定，取代原本的 HUD 藍像素假陽性；`tests/clickfx_curves_test.mjs` **53/53**（加 `renderLoop.resume`、`willChange`、`manageTargetStyle:false`、`pointerCapture=false`、`__setBloom` 移除守衛、修弱斷言）。
+7. **驗證**：overlay probe **9/9 PASS**（pre 24,373 / post 23,675 中心亮像素、落點誤差 0–1px、錄影疊加 26,188、按鈕可點、0 GL error）、`ui26` 13/13、`gcl_row_probes` 99/99、`npm run lint` PASS、`vite build` 成功（`?url` 的 4 張 FX_TEX 正確 emit／inline、`unity-scene.json` 進 bundle；驗完已還原 `dist`／`index.prod.html` 不改變使用者產物）。
+
+### 2026-12-25 追加修 4：匯出影片期間鎖定互動
+
+- 需求（使用者）：「匯出影片時鎖定互動」。
+- 實作（`renderer/app.js`，`exporting` 宣告旁）：匯出期間在 window **capture** 階段攔截 `pointerdown/move/up/cancel、mousedown/up、click/dblclick/auxclick、contextmenu、wheel、touchstart/move/end、dragstart/dragover/drop、keydown/keypress/keyup` → `stopImmediatePropagation()`＋`preventDefault()`；事件不會到 document／目標元素，window 上的 bubble listener（大廳 `onGesture`、Touch-Effect input-controller）也收不到。唯一放行：`#recBadge` 內的停止鈕（`e.target.closest('#recBadge')`）。`exporting=false` 時 listener 直接 return，零常駐成本。
+- `index.html`：`body.recording` 隱藏清單補 `#rankPanel、#volPanel、#skipConfirm、#appConfirm、#toast、#rotateHint、#titleNotice`（原本只隱藏 HUD／側欄／面板／對話框）。
+- 探針：`tests/export_lock_probe_main.js`（真 `require('../main.js')`＋真 preload／IPC／ffmpeg，`EXPORT_DIR` 自動存檔）**7/7 PASS**：匯出中 dispatch keydown → window bubble listener 收不到；匯出中 CDP 點 `#btnStudents` 原座標 → document pointerdown 收不到、側欄不開；CDP 點 `#recStop` 放行並中止匯出；中止後解鎖（keydown 恢復、側欄可開）；完整 Idle 匯出跑完寫出 `Hanako_home_idle_3s_1600x900.mp4`（1.9MB）；匯出後解鎖。**突變**：把鎖攔截改成直接 return → 「匯出中鍵盤被鎖」「匯出中點擊被鎖」兩項立刻 FAIL（其餘 5 項 PASS），還原後 7/7。
+
+### 2026-12-25 追加修 5：人氣排行頭貼／UI 不露資源 key／懸停維持 BA 游標
+
+- 需求（使用者）：①「人氣排行要顯示頭貼」②「應用程式盡量別出現 CH0070、Yuuka_home 等等的編號，一般使用者不需要知道。但是有些角色會有重複的大廳，要如何區隔？」③「懸停時不要有小手圖標，維持 BA 游標」。
+- **人氣排行頭貼**：`renderRankList` 每列加 `.rank-face`（`lobbyIconFile(r.lobby)` → `assets/students/<icon>`，32px 圓角方框；無頭貼者（C04 九廳等）灰底 `.rank-face-ph` 佔位）；`.sg-rank` grid 加 40px 頭貼欄（`32px 40px minmax(100px,1.5fr) auto auto auto`），移除原本的 raw key 欄。
+- **不露資源 key（統一 helper）**：
+  - `lobbyDisplayLabel(key)`：學生名（`students_data`，多語言）→ 官方廳名短名（`lobby_display_names` 剝「的紀念大廳」）→ 通用名「紀念大廳 N」（C04 九廳 CH0252 等全表無名者，N 取 key 內數字；不再顯示 `CH0252`）。
+  - `lobbyVariantTag(key, display)`：撞名區隔標籤＝variant（多人／泳裝／新年…）→ 官方廳名短名（與顯示名不同時，例「白子＊TERROR」「明日奈(制服)」「澪紗(魔法少女)」）→ 呼叫端 fallback「原版」。
+  - `lobbyIconFile(key)`：頭貼查找鏈（costumeIconKey → core → 剝後綴），側欄／資訊面板／排行共用。
+  - `lobbyFileBase(key)`：匯出檔名用顯示名（sanitize），`浦和花子_idle_3s_1600x900.mp4`。
+  - 套用位置：側欄撞名 tag（原 `c.key.replace(...)` 改 `lobbyVariantTag || 原版`；只對「無 variant 標籤的光桿組」撞名才加 tag，`_bareDup`）、排行（去 raw key）、儲存空間（待下載列不再顯示 key、已安裝 row title 改顯示名、pack 名稱 fallback）、角色名 `#charName`、角色介紹 `infoName`、載入文字、匯出面板 `#expChar`、分享 toast、桌布大廳列表 keyhint、匯出檔名。
+  - i18n：`lobby.unnamed`（紀念大廳／纪念大厅／メモリアルロビー／Memorial Lobby／메모리얼 로비）、`variant.original`（原版／原版／オリジナル／Original／오리지널）5 語言。
+  - 撞名實例（資料實測）：白子 → `Shiroko_home`「原版」vs `CH0263_home`「白子＊TERROR」vs `LobbyShiroko_multi`「多人」；澪紗 → `CH0326_home`「澪紗(魔法少女)」vs `CH0167_home`「澪紗」；明日奈 → `Asuna_home`「原版」vs `CH0281_home`「明日奈(制服)」；`Hoshino_home` 無 tag（`LobbyHoshino_multi` 已有「多人」）。
+- **懸停維持 BA 游標**：`index.html` 30 處 `cursor: pointer` 全部改成 `cursor: var(--cur-img) var(--cur-hx) var(--cur-hy), pointer`（BA 游標啟用時吃 `--cur-img`；`html.ba-cursor-off * { cursor: auto !important }` 仍覆蓋）。現有 `cursor: default/wait`（disabled）不動。
+- **探針**：`tests/lobby_labels_probe_main.js`（Electron，自起 vite 5198）**11/11 PASS**——`#charName`＝浦和花子；側欄 284 卡 0 個含 `CH####／*_home／*_multi`、275 張頭貼、撞名 tag 如上；computed cursor 4 個取樣皆含 `url(--cur-img)`；排行（注入假 stats cache）8 列全有頭貼（7 img＋1 placeholder）、0 個 raw key、CH0070→百合園聖亞／Yuuka→早瀬優香／CH0252→紀念大廳 252、撞名 tag 正確；角色介紹顯示學生名＋頭貼；靜態守衛（index.html 無 `cursor: pointer`、app.js 不再輸出 raw key）。截圖：`~/.cache/ba-probe/lobby-labels/{sidebar,rank}.png`。
+- 既有回歸：`ui26` 13/13、`export_lock_probe` 7/7（檔名改為 `浦和花子_idle_3s_1600x900.mp4`）、`clickfx_curves_test` 53/53、`gcl_row_probes` 99/99（app.js 行號漂移已重錨，三條手動修正 uLens2→9060／flip→7214／psrEnabled→14694）、`tween_blur_post_test` PASS、`npm run lint` PASS、`ui_polish_static_test` 135/16（16 條既有 meta fail 不變）。
+
+### 2026-12-25 追加修 6：Now Loading Tip 改「載入／下載」文字提示（不再顯示遊戲原圖）
+
+- 需求（使用者）：「Tip 提示的內容我想要改成載入、下載，而不是遊戲原圖，雖然這會比較不像遊戲。」
+- `renderer/app.js`：`NL_TIPS` 改用 7 條 `nlTip.*` 輪替；`showNowLoading()` 不再呼叫 `setNlTipImage()`（並移除 `.nl-tipimg`）；`applyDocLang()` 不再 `preloadNlTips()`；刪除 `NL_TIP_IMGS`／`nlTipLangKey`／`nlTipPickId`／`setNlTipImage`／`preloadNlTips`／`_nlTipImgKey` 等原圖路徑；`ba_debug.ui.nlTipFixed/nlTipInfo` 改 no-op／`{ key: null }`。
+- Tip 卡改走原本 CSS 卡框（19.48vw／21.06vh／61.04vw×57.31vh）＋`Tip!` 標籤＋置中藍字（1.7vw）：`#nlTipImg` 永不設 src／不顯示；`loading_tip_*.webp` 不再被引用（core pack 仍含舊圖，未下載）。
+- i18n `nlTip.*`（5 語言）：
+  - 載入：`load1` 第一次進大廳自動下載所需資源、之後可離線；`load2` 切換大廳只載入該廳骨架與場景、已下載從本機讀取；`load3` 網路較慢時載入變長；`load4` 畫面長時間沒反應可重整或重啟。
+  - 下載：`dl1` 在「設定 → 管理空間」一次預先下載所有大廳；`dl2` 下載中可在「設定 → 管理空間」看進度、停止或刪除；`dl3` 只下載常用大廳可省空間。
+- 探針：新 `tests/loading_tip_text_probe_main.js`（Electron，自起 vite 5199）**7/7 PASS**——無 `.nl-tipimg`、`#nlTipImg` 無 src/`display:none`、`Tip!` 與文字可見、文字為 nlTip 且非 about 操作提示、卡片幾何 `[374,227,1172,619]`（19.48vw／21.06vh／61.04vw×57.31vh）、頁面內連續 14 次 `fadeIn` 同步與 30ms 後皆非空且覆蓋 7 條、靜態無 `setNlTipImage`/`preloadNlTips`/`NL_TIP_IMGS`、5 語言各 7 條。截圖 `~/.cache/ba-probe/loading-tip/tip.png`。
+- 同步更新既有探針：`tests/ui20_probe_main.js` 的 `ui25n-nowloading` 改文字版斷言（CSS 卡框幾何＋Tip!＋nlTip 文字；移除 2.5r 真圖斷言與測試時重新加回 `.nl-tipimg`）→ PASS（ui20 整體 0 FAIL，`ui25-pixel` SKIP 因 1920×1080 非 1040）；`tests/prod_package_smoke.mjs` 的 B2/F3 改看 `#nlTipText`（不再等 `#nlTipImg` 載入）。
+- 回歸：`gcl_row_probes` 重錨 99/99 直接命中、`clickfx_curves_test` 53/53、`ui_polish_static_test` 135/16（16 條既有）、`tween_blur_post_test` PASS、`npm run lint` PASS。
+
+### 2026-12-25 追加修 7：Now Loading Tip 卡顯示「正在忙的項目＋進度」
+
+- 需求（使用者）：「Tip 頁面除顯示遊玩教學以外，也顯示正在忙的項目（如下載大廳、載入大廳）以及進度。」
+- UI（`index.html`）：`#nlCard` 底部加 `#nlBusy`（`#nlBusyTitle`／`#nlBusyPct`／`#nlBusyBar[role=progressbar]`＋`#nlBusyFill`／`#nlBusyDetail`），絕對定位 `left/right 5vw`、`bottom 3.4vh`，不擠動置中的 Tip 文字；無進行中工作時 `hidden`（`display:none`）；`#nlBusy.indet` 支援不確定進度滑動動畫（`prefers-reduced-motion` 停用）；`.nl-tipimg` 模式隱藏。
+- 狀態機（`renderer/app.js`）：`nlBusySet(title, pct, detail)`／`nlBusyClear()`／`nlBusyDlProgress(displayName, p)`；`_nlBusyLog`（上限 200 筆，`window.__nlBusyLog`）供探針讀精確序列。`showNowLoading()` 先清忙碌列；`fadeOut()` 450ms 後清（期間若再次 `#fade.on` 則不清）。
+- 載入大廳各階段（`loadLobby`）：0 檢查大廳資源 → 5 → 10 讀取角色資料（ensureLobbyAssets 後）→ 25（`Assets.load`＋`ensureLiveAtlas` 後）→ 40 準備光影（`Spine.from`＋`fixAdditiveSlots` 後）→ 55 建立大廳（`prepareHdrLights` 後）→ 70 載入場景（`loadScene` 前）→ 85（`loadScene` 後）→ 95 完成載入（`setAnimationWithClipMix` 後）→ 100（`fadeOut` 前）；early return／catch 清忙碌列。
+- 下載大廳（`ensureLobbyAssets` 的 `onDownloadProgress`；`quiet` 管理空間路徑不動）：標題「下載大廳：{name}」，細節用既有 `dl.downloading`／`dl.extracting`／`dl.packDone`（`packLabel`），跨包總進度 `((index + 包內百分比)/total)*100`；`extracting` 事件 percent 固定 0 → 以 1 計不倒退；下載完切回「載入大廳」繼續。
+- i18n：`nlBusy.loadLobby`／`nlBusy.dlLobby`（含 `{name}`）＋`nlBusy.check`／`spine`／`hdr`／`build`／`scene`／`finish`，5 語言各 8 條。
+- 探針：新 `tests/loading_busy_probe_main.js`（Electron，自起 vite 5199，`mute-audio`＋`setAudioMuted(true)`；session 擋掉 assets worker 避免開機真下載，頁內 override `checkAssets`/`ensureLobby` 走確定性 cached／download-progress 腳本）**15/15 PASS**——無工作時 `#nlBusy` hidden；切廳載入序列 `[0,5,10,25,40,55,70,85,95,100]` 單調、六階段細節齊、完成後 `#fade` 收；下載序列 `[0,20,50,50,80]` 單調（40% of 1/2→20%、extracting/done→50%、60% of 2/2→80%）、細節含下載／解壓縮、下載後切回載入；`fill`/`aria-valuenow` 與 20% 同步、忙碌列在卡框內（`[473,720,1447,807]` ⊂ `[374,227,1546,846]`）；`showNowLoading` 清忙碌列；靜態守衛＋i18n 5×8。截圖 `~/.cache/ba-probe/loading-tip/busy.png`。**突變**：拿掉 `nlBusyDlProgress` 接線 → 6 項 FAIL，還原 15/15。
+- 回歸：`loading_tip_text_probe_main.js` 7/7、`gcl_row_probes` 99/99（app.js 行號 +87 重錨）、`ui_polish_static_test` 135/16（16 條既有）、`npm run lint` PASS。
+
+### 2026-12-25 追加修 8：值日生選擇彈窗「已選擇優先」核取方塊
+
+- 需求（使用者）：「選擇值日生的排序功能要多一個選項：已選擇的值日生排在前面。」後續更正：「已選擇優先應該是核取方塊才對。」
+- UI（`index.html`）：`#spFilterPop` 排序分頁維持兩個排序單選（`#spSortName` 名字／`#spSortTop` 人氣排行），另加一個獨立核取方塊 `#spSelFirst`（`type="checkbox"`、`data-i18n="picker.sortSelected"`＝已選擇優先／已选择优先／選択済み優先／Selected first／선택 우선）——可與任一種排序並用。
+- 狀態（`renderer/app.js`）：`_sbSort` 維持 `'name' | 'top'`；新增 `_sbSelFirst`（localStorage `ba_sbSelFirst='1'`）；`syncSpFilterUI`／`spFilterConfirm`／`openSpFilter`／全部重置（reset 回 `selFirst:false`）／事件接線同步；排序鈕標籤 `#spSortLabel` 只顯示名字／人氣排行。
+- 排序語意（`renderSidebar`）：
+  - 先照 `_sbSort`（名字／人氣排行）＋`_sbDir`（asc/desc）排好群組；`_sbSelFirst` 開啟時再把「有已勾選值日生」的群組（同組取最小角標號碼）依號碼 1,2,… 移到前面，其餘維持上面的排序；釘選／其他兩段各自套用。
+  - 同組多變體：組內已選取的變體排到最前（依號碼），其餘維持主變體在前。
+  - 方向鈕（遞減）只作用在未選取部分（已選取永遠在前、維持號碼序）。
+  - `spToggleCard`：`_sbSelFirst` 時勾選／取消後呼叫 `renderSidebar()`（保留捲動位置）即時重排＋重編號；其他情況仍只 `syncCardSelection()`。
+- 探針：`tests/picker_sort_selected_probe_main.js`（Electron，自起 vite 5197，`mute-audio`＋`setAudioMuted(true)`、獨立 userData、session 擋 assets worker）**18/18 PASS**——checkbox 型別與標籤、確認後標籤不變＋localStorage、無選取＝名字序、勾第一張置頂號碼 1、勾第二張 1,2 且其餘名字序、同組變體（LobbyHoshino_multi 排到 Hoshino_home 前）、取消回原位＋重編號、遞減只反轉未選取、與人氣排行並用（兩者同時勾選、取消勾選回純排序）、重新載入後持續生效、靜態守衛＋i18n 5 語言。**突變**：`spToggleCard` 不重排 → 5 項 FAIL，還原 18/18。
+- 回歸：`lobby_labels_probe_main.js` 11/11、`gcl_row_probes` 99/99（app.js 行號重錨）、`npm run lint` PASS。
+
+### 2026-12-26 追加修 9：彩奈的大廳（Arona workpage）＋啟動預設大廳
+
+- 需求（使用者）：「我希望能多一個彩奈的大廳。但不要旁邊的按鈕，放 Spine 就好。啟動時預設都選它。」
+- 素材：遊戲「任務」畫面的 Arona workpage spine（`assets-_mx-spinebackground-arona_workpage_daytime_02-*` 2026-03-24 版；骨架＝教室背景＋彩奈，本身不含任務按鈕 UI）。`scripts/install_arona_lobby.py` 從 `~/JP_Bundles_Unzipped` 抽 `arona_workpage_daytime_2.skel/.atlas`＋2 張 2048×2048 圖集頁 → `assets/spine/Arona_home/`，並把 `Arona_home` 條目寫進兩份 `lobby_index.json`（285→286 廳）。重跑可重現、`--dry-run` 只檢查。
+- 顯示名／頭貼：`lobby_display_names.json` 加 `Arona_home`（tw 彩奈／jp アロナ／en Arona／kr 아로나；src 標記為 manual，非 LocalizeEtc）；頭貼 `assets/students/Arona.webp`（120×120，由 `uis-00_images-_mxload-textures-2025-07-02_assets_all_56311866.bundle` 的 `Image_Char_Arona2`（304×321，就是 `Icon_Arona` prefab 用的那張）中心裁切）＋`icon_index.json` 加 `arona → Arona.webp`。
+- 渲染（`renderer/app.js`，`WORKPAGE_LOBBIES` 表）：
+  - 遊戲 prefab（`ui-uiwork-_mxload-prefabs-2026-03-24_assets_all_1378109466.bundle`）Actor 狀態：背景 `Idle_background_00`（TrackIndex 0）；彩奈 `Idle_02` Sit 6.667~13.333s、`Idle_00` Sleep 10~20s、`Idle_01` Watch 10~20s、`Idle_03` Pot 6.667~13.333s。
+  - `loadIdleClip(entry, name)`／`resolveIdleClip()`：workpage 廳預設姿勢＝`Idle_02`；`startWorkpageCycle()`：track 0 依 min~max 秒輪換姿勢（`after()` 進 `state.timers`，換廳／clearTimers／匯出會自動取消），track 4 常駐 `Idle_background_00`（不動 1/2/5 互動軌與 track 0 主 idle）；`playStart()`（含桌布分支／timeline 分支／無開場分支）與 `memoryLobbySkip()` 都接上。
+  - 取景：workpage 骨架的 `All_Layer` 在 y=-500（不是大廳相機線 962；內容仍以 y≈962 為螢幕中線）→ `fitScene()` 對 workpage 廳用 `cameraY: 962`；其餘維持原 `Camera_Pos/Camera_Root/All_Layer` → 962 fallback。`charScale = vw/3000 × aspectScale`（1920×1040 → 0.6769）與遊戲截圖（S06/081_067_stage_back.png 等）窗框／海平線位置對齊（背景區 mean abs diff 約 10–30，主要來自背景動畫相位）。
+- 啟動預設：`DEFAULT_START_LOBBY = 'Arona_home'`；開機順序＝URL `#lobby=`（明確 deep-link 仍優先）→ `Arona_home`（若在 LOBBY_INDEX）→ 舊的 `ba_lastLobby`／`ORDER[0]` fallback。`ba_lastLobby` 仍照常寫入（桌布「跟隨播放器記憶」沿用）。
+- 探針：新 `tests/arona_lobby_probe_main.js`（Electron，自起 vite 5195，`mute-audio`＋`setAudioMuted(true)`，獨立 userData，block worker）**16/16 PASS**——啟動預設 Arona_home（無 hash、經標題畫面 TAP；ba_lastLobby=Hanako_home 時仍 Arona_home）、明確 `#lobby=Hanako_home` 優先、charName 彩奈、cameraTargetY=962＋charScale 0.6769、初始軌 track0 Idle_02／track4 Idle_background_00、截圖非空白（mean 198.2、非暗 99.8%）、≤16s 姿勢輪換到 Idle_00/01/03（track4 時間前進）、點畫面中央不報錯、值日生彈窗卡片＝彩奈＋Arona.webp＋可勾選、切 Hanako 無殘留 track4、切回 Arona 恢復、靜態守衛。**突變**：拿掉 workpage cameraY → 2 項 FAIL（cameraTargetY＋截圖全黑），還原 16/16。截圖：`~/.cache/ba-probe/arona-lobby/arona_idle02.png`、`arona_pose_next.png`。
+- 既有測試更新：`lobby_index_integrity_test` 285→286（另把 msg.noSpine 守衛字串同步成含 `nlBusyClear();` 的現行碼）；`lobby_display_names_test` 176/169→177/170，三處呼叫點斷言改認 `lobbyDisplayLabel`（2026-12-25 改接後就過時）；`gcl_row_probes` 重錨 99/99。
+- 回歸：`lobby_labels_probe_main.js` 11/11、`picker_sort_selected_probe_main.js` 18/18、`layer_bone_name_test` 16、`spine_page_family_test` 17、`page_material_blend_test` 13、`hdr_colorspace_test` 8、`spine_spec_conformance_test` 19、`npm run lint` PASS、`ui_polish_static_test` 135/16（既有 16 條）。
+- 未做（如實）：Assets repo（core pack 來源）尚未加入 `Arona_home`／`Arona.webp`／`lobby_index` → 打包版／正式版要等下次 Assets core 重建才會有大廳（dev／source 已生效）；大廳無 BGM 對應（靜音）、無語音／角色介紹語料（資訊面板顯示彩奈＋頭貼＋無台詞）；`lobby_aspect_scale` 無資料 → 用預設 1.15/1.0（已與遊戲截圖對過）。
+
+### 2026-12-26 追加修 10：彩奈的大廳（workpage）互動／語音／BGM —— 從遊戲資料堆挖出
+
+- 需求（使用者）：「她比較不一樣，不是角色，所以那也不是大廳。請把他在這場合的互動、語音、BGM 從遊戲資料堆挖出來。」
+- 資料來源（全部唯讀、可重跑 `scripts/install_arona_workpage.py`）：
+  - **互動／狀態機**：`ui-uiwork-_mxload-prefabs-2026-03-24_assets_all_1378109466.bundle` 的 `UIWorkAronaScene_02_Day` prefab（7 個 `SpineSceneActor`：Stand/Sleep/Watch/Sit/AronaSleepSit/AronaSleepPeek/Watering（PotActor 的 stateName 也叫 Sit，以 go 區分））＋ il2cpp 反組譯（`SpineSceneActor` / `SpineScenePlayer` / `UIWorkAronaScene` / `ChatDialog`）。
+    - `OnEnable`：全部 actor 關 → 隨機挑一個 `isIdle` 的 actor `SetAnimation`（等機率）。
+    - `SetAnimation(actor)`：舊 actor 軌 `SetEmptyAnimation(track,0)` → 套 `idleTracks`（mix＝`MixDuration` 0 → `SkeletonData.defaultMix` 0.2）→ `PlayDialog(Enter=1)`。
+    - `PlayDialog(cond)`：`ChatDialog.Init(category, characterId, costumeId, cond)` → `StartDialog(true)`；`cond==Enter` 另起 `CoPlayIdleDialog`：每 `random(min,max)` 秒 `StartDialog(false)`（Idle 群組；對話中＝跳過，等下一輪）。
+    - 點擊（BoxCollider；Stand 的 collider 停用）→ `SpineScenePlayer.Interact(actor)`：套 `interactionTracks`（每軌一次、非 loop）→ `actor.Interact(duration)`（`PlayDialog(Exit=2)`）→ 等 `duration=max(MixDuration+clip.duration)` → `SetAnimation(stateAfterInteraction='Stand')`。
+    - Stand 的 idleTracks 是 `Dummy` → idle 計時 min=max=0 → 連續播類別 12（UIWork）Idle 群組。
+  - **對話／語音**：`~/c04_dl/decrypted/ExcelDB.sqlite.db` 的 `CharacterDialogDBSchema`（DialogCategory 12/18/19/20/51/54/78 ＋夜間 48/49/50/52/53/79；DialogType 0=Talk 1=Think 2=UITalk；DialogCondition 0=Idle 1=Enter 2=Exit；GroupId/DisplayOrder；ApplyPosition＋PosX/PosY；LocalizeKR/JP；VoiceId[]）＋ `VoiceDBSchema`（Id hash → `Audio/VOC_JP/<folder>/<clip>`）。
+    - 語音檔（media）＝`~/BA-MemorialLobby-Assets/assets/voice/{JP,KR}_{Arona,NP0035}/`；腳本只複製本表引用到的 clip（84 個 clip）。
+      2026-12-27 更新（Landing-SPEC §2）：watchpot 4 檔已由國際服 KR 語音包（`KR_Arona.zip`／`KR_NP0035.zip`）補齊，KR 缺檔只剩 watering 4 檔 → 播放時退回 JP；類別 79（PlanaPotActor）的語音走 `wpPlayClip` 的 KR 換軌，不再必經 JP fallback。
+    - 說話者＝VoiceDB 路徑資料夾（`JP_Arona`→彩奈、`JP_NP0035`→普拉娜；共存場景每句各自有位置）。
+    - 時長：有語音＝等音檔長度（每句最後一個 clip +0.5s，`ChatDialog.<CoDialog>` 語意）；無語音＝表上 `Duration`（ms）或預設 2.2s。
+  - **BGM**：`BGMUIDBSchema` 的 `UIPrefab`＝`xxhash32("UIWork")`＝2883408052 → `BGMId 22` → `BGMDBSchema` `Audio/BGM/Theme_22`（volume 1.0、transition 0.2s、loopStart/End 0＝整首 loop）；音檔 `~/BA-MemorialLobby-Assets/assets/bgm/Theme_22.ogg(.m4a)` → `assets/bgm/`。
+- 產物：
+  - `assets/data/arona_workpage.json`（states[]：idleTracks/interactionTracks/min~max/after/actor pos/BoxCollider/ChatDialog 三框 sprite+pos+offset+字級錨點；dialogs{}：idle 群組／enter／exit，每句 speaker/type/jp/kr/duration/applyPosition/pos/voices；bgm；speakers）。
+  - `assets/voice/{JP,KR}_Arona`、`assets/voice/{JP,KR}_NP0035`（84 clip × ogg/m4a，只複製引用到的）、`assets/bgm/Theme_22.ogg+.m4a`。
+- 程式（`renderer/app.js`）：
+  - `WP_DATA`（`loadBootData` 載入 `arona_workpage.json`）；`WORKPAGE_LOBBIES.Arona_home`＝`bgAnim Idle_background_00`／`bgm Theme_22.ogg`／`cameraY 962`；`bgmForLobby` workpage 回 `WP_DATA.bgm.file`；`loadIdleClip`/`resolveIdleClip` workpage 回 `bgAnim`（track 0）。
+  - `startWorkpageScene()`（取代舊 `startWorkpageCycle` 姿勢輪換；舊版是猜的、非遊戲行為）：track 0 常駐背景；非匯出時隨機 isIdle state → `wpSetState`（清 track1..6、套 idleTracks、`wpPlayDialog(1)`＋`wpArmIdle`）。
+  - `wpPlayDialog(cond)`：Idle 隨機一組（群組內照 DisplayOrder）；Enter/Exit 隨機一句；`wpDialogSeq` 打斷舊對話（`wpStopAudio`＋`wpWakeAll`）；`wpRunLine` 播泡泡＋語音；`wpArmIdle` 依 state min~max（Stand 16ms 輪詢）。
+  - `wpShowBubble(line)`：泡泡框位置＝actor pos×100＋（ApplyPosition ? 表上 pos : 框 pos）＋ sprite 左上角 offset（UI px，相對 spine 骨架原點）；`positionWorkpageChat()` 以 `ax=vw/2, ay=vh/2+sceneBiasY`、`x=ax+X*cs, y=ay−Y*cs` 換算（與遊戲截圖 Sit Enter 泡泡中心對齊 ±~20px）；`positionChat()` workpage 分支。
+  - `wpInteract()`：互動軌各一次（mix 0.2）→ `wpPlayDialog(2)` → `duration` 後 `wpSetState(Stand)`；`wpTapAt(px,py)` 用目前 state 的 BoxCollider（actor 本地 ×100＝UI px）hit-test；`onPointerDown` workpage 直接 return（不跑 EyeIK／按住手勢）；`onPointerUp` quick tap 走 `wpTapAt`；`restTracks()` workpage 不碰（track1..6 由狀態機擁有）；`loadLobby` 開頭 `wpReset()`。
+  - `index.html`：新增 `#chatDialog[data-dtype="UITalk"]` 樣式（`Common_Balloon_Type2.png` 9-slice 48/60/60/60、padding 65/132/13/125、字級 62、行高 84、色 #294157——prefab ChatDialog Type 2）；`applyUiThemeTextures` 加 `uitalk`。
+  - `ba_debug.wpProbe()`／`wpInteract()`／`wpTapAt(x,y)`；`window.__wpLog` 記錄 state/dialog/bubble/voice/interact。
+- 探針：`tests/arona_lobby_probe_main.js` 改寫成 **27 項**（Electron，自起 vite 5195，`mute-audio`＋`setAudioMuted(true)`，獨立 userData，block worker）**27/27 PASS**——預設啟動／deep-link、取景、初始 track0 背景＋隨機 isIdle state idleTracks、初始 Enter 對話（cond=1）＋語音＋泡泡文字 ∈ 表、Idle 計時（≤max+3s 出現 cond=0 群組 ∈ 表）、BoxCollider 點擊→interactionTracks 全數＋Exit 對話（cond=2）、互動期間 track 播放非 loop、約 1.37s 後轉 Stand（類別 12、track1/2＝Dummy）、Stand 後類別 12 Idle 連續播、Stand 再點不觸發、BGM＝Theme_22.ogg 播放中、切 Hanako 無殘留＋BGM 換掉、切回 Arona 恢復、值日生卡片、靜態守衛（json 7 states/7 白天類別、語音 JP 全在/KR 只缺 watering+watchpot、BGM 檔、scripts）。截圖 `~/.cache/ba-probe/arona-lobby/{arona_state_initial,arona_interact}.png`。**突變**：拿掉 `wpPlayDialog(2, tok)` → 1 項 FAIL（Exit 對話），還原 27/27。
+- 回歸：`gcl_row_probes` 重錨 99/99（app.js +~335 行漂移）、`lobby_index_integrity_test` 38/0、`lobby_display_names_test` 20、`lobby_audio_probe` 25、`clickfx_curves_test` 53/0、`spine_value_golden_test` 10/0、`post_gaps_probe` 274、`npm run lint` PASS；`ui_polish_static_test` 135/16（既有 16 條）、`spine_noise_l3_test` CH0326_home 1e-6 差（既有、非本輪）。
+- 如實限制：TW/EN 台詞文字不在本機 ExcelDB（1.74 JP 表只有 KR/JP 欄）→ 非 KR 語音語言時泡泡顯示 JP；夜間（Plana）場景 spine 尚未安裝，但 48/49/50/52/53/79 對話資料已一併收進 JSON；對話泡泡沒有做 prefab 的 TweenAlpha 曲線（沿用既有氣泡淡入淡出）；表情 FX／退場 FX（EmoticonParent/FxExit）未做；`duration` 只在無語音句使用。
+
+### 2026-12-27 追加修 11：挖掘成果落地班（Landing-SPEC §1–§6）＋首頁導覽列
+
+依 `arona-invest/ux/LANDING-SPEC.md` §9 更新本文件。機制級的「已驗／未驗／不符／不適用」逐項帳本
+（含 probe 與反組譯證據編號）在 `arona-invest/ux/mechanism-ledger.md`（工作頁機制帳本），本節只記
+使用者看得到的 UI／文件面變更。行號以本輪結束時的 `renderer/app.js`（19,678 行）為準；後續改碼漂移
+以 `tests/gcl_row_probes_test.mjs` 的重錨機制追蹤。
+
+#### 1. 首頁底部導覽列（`#navBar`）＋面板靠右＋互斥＋值日生面板不模糊
+
+- **首頁導覽列**：`index.html` 新增 `#navBar`（值日生／人氣排行／桌布／匯出影片四項；值日生與
+  人氣排行沿既有按鈕 id），`app.js` 走 `navAction`（app.js:13887-13893）——工作頁（首頁）觸發
+  `wpNavSay(key)`：切 Stand → 站姿 UITalk 泡泡顯示導覽台詞（`assets/data/arona_nav_lines.json`，
+  5 語自寫文案，無語音）→ 約 350ms 後開目標面板；一般廳照既有入口（`wpActive()` 為 false 直接
+  toggle）。`exporting`／`animActive`／載入畫面期間不反應。
+- **面板互斥**（app.js:4736-4776）：`wpNavOpenKey()` 辨識目前開著的面板（duty↔`#sidePanel`、
+  rank↔`#rankPanel`、export↔`#exportPanel`、settings／wallpaper↔`#settingsPanel` 依桌布分頁）；
+  `wpNavCloseAll()` 先全部關掉。點的正是開著的那一項 → 直接關閉、不重播台詞（toggle 直覺）；
+  點別項 → 先全關再開目標。導覽列上永遠只有一個面板開著。
+- **面板靠右**（index.html:3939-3949）：`body.home` 下 `#sidePanel/#rankPanel/#exportPanel.open` 改
+  `flex-direction: row; justify-content: flex-end`＋`--home-panel-right` 內距——容器維持 `inset:0`，
+  面板貼右、不壓立繪（舊 column 方向會讓 `flex-end` 變貼底、`center` 變置中，實測面板落在視窗外）。
+- **值日生面板不模糊**（index.html:3928-3932）：`#sidePanel` 原帶 `backdrop-filter: blur(10px)`＋
+  全螢幕容器，在首頁把整個畫面糊掉、且 `inset:0` 容器會攔截面板以外的點擊。修法＝`body.home
+  #sidePanel.open` 設 `backdrop-filter: none`＋`pointer-events: none`、只有 `.sp-frame` 收事件
+  （`pointer-events: auto`）——不是治標隱藏，一般廳的值日生面板維持原樣（blur＋全螢幕遮罩）。
+- **介紹文字不動**：`index.html` 只換鈕圖示（`btnInfo` SVG→sprite），「學生介紹」面板標題
+  （index.html:4097）與既有 about 文字未動。
+
+#### 2. 日夜三段開關（白天｜夜晚｜自動）
+
+- `index.html:4052-4060`：`#wpTimeToggle` 三段〔白天｜夜晚｜自動〕；「自動」＝本機時鐘
+  07:00–19:00 白天。**「套用到工作頁屬推論」**：遊戲量到的只有大廳常數
+  `LobbyDayTimeFrom=7`／`LobbyNightTimeFrom=19`（主線親手解 FlatBuffer＋反組譯兩個 getter），
+  工作頁的上層橋接 `set_TargetSpineId` 無呼叫端、靜態分析定不了——這條推論標註同時寫在
+  程式註解（app.js:3837-3840）、開關 title（app.js:762）與 index.html 註解，三處齊備。
+- 實作（app.js:3841-3863）：`WP_DAY_HOUR_FROM=7`／`WP_NIGHT_HOUR_FROM=19`、
+  `wpAutoVariant()`＝`7 ≤ h < 19 → day 否則 night`（本機時鐘近似伺服器時間）、
+  `#wpTime=day|night|auto` 深鏈、`localStorage.ba_wpTime` 持久化（存的是**模式**不是解析結果）、
+  無值預設手動 `day`（不改變既有行為）。邊界 06:59→night／07:00→day／18:59→day／19:00→night
+  由 `tests/arona_landing_probe_main.js` 6a-6d 斷言鎖住。
+
+#### 3. 繁中台詞（Landing-SPEC §1）與國際服解密 DB 路徑
+
+- **來源**：國際服 `ExcelDB` 的 `CharacterDialogExcel`（表 `CharacterDialogDBSchema`）欄位
+  `LocalizeTW`（vtable+40；國際服 slot 18）。工作頁 13 個 category、characterId
+  9009000（彩奈）／9009005（普拉娜）共 102 列，與日服 102 列全數 join 成功。
+- **解密 DB 路徑**：`~/gl_dl/decrypted/ExcelDB.sqlite.db`（360 MB，2026-12-27 09:39 自工作區搬入；
+  工作區的原始加密副本已刪）。`scripts/install_arona_workpage.py` 的 `--gl-db` 參數
+  （script:594-601）預設就用這條路徑（存在即用）；`read_tw()` 在 script:318-346。
+- **runtime**：`wpLineLang()`（app.js:3948-3953）——UI 語言 tw／cn 且該列有 `tw` 欄 → 顯示繁中；
+  語音仍走既有 `voiceLang`（jp／kr），文字語言與語音語言是兩個獨立開關。`[USERNAME]` 佔位符在
+  `wpLineText()`（app.js:3959）置換／移除。**實測**：`python3` 直讀 `assets/data/arona_workpage.json`
+  dialogs＋dialogsNight 全表＝total 102、withTw 102、missing 0。
+- **驗收**：`tests/arona_landing_probe_main.js` 1a（102 列都有 tw）與 1b（UI 切繁中後泡泡文字＝tw，
+  截圖 `arona-invest/verify/landing/02_day_stand_tw.png`「今天想讓哪些孩子值班呢？彩奈來幫老師安排！」
+  BA NotoSansTC 渲染）。
+
+#### 4. KR watchpot 語音（Landing-SPEC §2）
+
+- 來源：國際服 `KR_Arona.zip`／`KR_NP0035.zip` 內 watchpot 4 個 `.ogg`（無 m4a），走既有語音安裝
+  流程進 `assets/voice/KR_{Arona,NP0035}/`。**實測**（python 全表掃 dialogs＋dialogsNight 的
+  voices[].folder/name 對檔案系統）：KR 缺檔只剩 `KR_Arona` 的 watering 4 檔，watchpot 0 缺。
+- runtime：`wpPlayClip()`（app.js:3995-3998）在 `voiceLang==='kr'` 時把 `JP_` 前綴資料夾換成 `KR_`；
+  缺檔才退回 JP（audio onerror 的 jpFallback 分支）。探針 `tests/arona_lobby_probe_main.js`
+  :744-747 斷言「KR 缺的只剩 watering、不含 watchpot」。
+
+#### 5. 說話口型（Landing-SPEC §3）——四題答案（反組譯為準）
+
+① **何時開始**＝語音開播的同一刻：`wpPlayClip` 在 audio `'playing'` 事件掛 `wpLipStart`
+（app.js:4017-4020；另有 canplay+60ms 保險，muted/headless 管線 playing 不觸發時用）。
+② **時間來源**＝音訊時鐘 `audio.currentTime`（app.js:4125-4134），`AnimJson` 的 begin/end 以
+0.01s 除（:4133，對應反組譯 `0x3115D54 fmul 0.01`）。
+③ **`AnimJsonKr` 全 null → 一律用 `AnimJson`**：`install_arona_lipsync.py:23-25` 寫明 blob 實測
+vtable vsize 全部＝8（AnimJsonKr 欄位整張表不存在）；runtime 無 Kr 分支。
+④ **attachment 實名**（`arona_lipsync.json` mouthAttachments 實錄）：彩奈 `arona_spr`＝
+`Mouse_01..Mouse_13`（美術拼字 Mouse）、普拉娜 `np0035_spr`＝`Mouth_01..Mouth_12`；
+`wpLipStart` 以 `characterId===9009000` 分流（app.js:4108-4110）、`wpLipFindSlot` 優先
+「目前 attachment 名」再退 slot 名（app.js:4087-4098）。無資料句不動嘴（`wpPlayClip` 只在
+`WP_LIPSYNC.voices[name]` 存在才掛、`wpLipStart` 對空 items return）；結束／被打斷由
+`fin()→wpLipStop`（app.js:4012、4154-4170）還原待機 attachment，`wpReset` 也叫它（app.js:5056）。
+**驗收**：landing probe 3a（彩奈 Mouse_01／arona_default_tts）與 3c（普拉娜 Mouth_01／
+np0035_work_in_4→np0035_work_in_1_1）量到進行中 attachment；截圖 03／05 的 mouth 欄位
+（`verify/landing/measurements.json`）。
+
+#### 6. 工作頁 6 張貼圖補齊（Landing-SPEC §4）＋ BGFX ancInactive 過濾修正
+
+- **補齊**：`assets/particles/common/` 新增 6 張（ls 驗證在檔）——`FX_TEX_Flare_01b`、
+  `FX_TEX_Gra_W_Line_03`、`FX_TEX_Noise_33`、`FX_TEX_SCN_Ball_3`（SPEC §4 點名的 4 張）＋
+  `FX_TEX_Flare_10`（夜間 `SUN_Flare_00` 的主貼圖，缺它退回 Texture.WHITE 畫出 6899×86 白橫條）＋
+  `FX_TEX_Triangle_02_1`（Ring (3)）。權威值登錄在 `TEX_GAME_TRUTH`（app.js:15554-15579，
+  2026-12-27 落地班 6 筆＝sRGB＋wrap 由真實依賴 bundle typetree 逐張讀出）：
+  `Flare_01b=[h(1),h(1),h(1)]`、`Gra_W_Line_03=[h(1),h(0),h(0)]`、`Noise_33=[h(1),h(0),h(0)]`、
+  `SCN_Ball_3=[h(1),h(0),h(0)]`、`Flare_10`／`Triangle_02_1` 同 Flare_01b。與 HEAD 的 157 筆
+  比對＝只新增 6 筆、0 改 0 刪。
+- **BGFX ancInactive 過濾**（app.js:16873-16879 `bgfxAllowed`）：舊版不查 `goActive`/`ancInactive`，
+  把停用的 `FX_UIWorkAronaScene_01_Day_BGFX_1` 子樹（8 顆全 ancInactive=True，含日間 Floor
+  Shadow／Floor 01）也放進場＝白天炸出 2 層 5200×5200 白十字光＋左側 Floor Shadow 大矩形；
+  夜間也多放 6 顆 ancInactive 舊副本。修正後只對 `group==='BGFX'` 套用（FxEnter／FxExit／表情
+  群組是 runtime 動態開關，不吃這條過濾，app.js:16880-16882）。**資料規則重算實測**
+  （python 複算 `bgfxAllowed` 五條件）：日 4／進場 68、夜 8／進場 64（`tests/arona_night_probe_main.js`
+  check 0 同數）；夜 8 顆＝Floor 01／Floor 01_2／Floor 01_3／SUN_Flare_00..02／Floor Shadow_1／
+  Floor Shadow（`verify/landing/measurements.json` dataExpectation）。
+- **Floor Shadow 調查與處置**（夜間唯一 ancInactive=False 的 Floor Shadow，path_id
+  3584264356325461738）：vAxes=[[536.69,−38.16],[449.77,78.57],[21.38,−695.09]]，XY 兩軸非正交
+  （|sin|≈0.242）且 z 軸有實長（zLen≈695 > 0.1×scaleDiv）→ 判「本地 XY 平面傾進 3D」＝地面投影，
+  **不是 bug**。處置＝容器套無因次投影矩陣 `vAxes/(fullNet×pxu×kz)`（app.js:16955-16985），
+  驗算：5 單位 quad 頂點 × 536.69px/單位的一半＝±1342px 與註解一致；探針實測 bounds
+  2612×343＝4932×583（dump px）× 站台縮放，與矩陣模型自洽。停用的另一顆同名 Floor Shadow
+  （ancInactive=True）不畫——不是治標隱藏。
+
+#### 7. FX_MAT_Blk_Arona_08 假衝突結案（Landing-SPEC §4 材質色）
+
+- `arona-invest/SPEC.md:140` 寫 `(0.193,0.615,1.0)` 與特效班量到的 `matColor=[5.992157×3]` 「不符」
+  ——**實為抄錯欄位**：資料裡 `matColor=[5.992157,5.992157,5.992157]`（tex=FX_MAT_Blk_Arona_08
+  的 18 顆系統全同，python 逐顆驗證）；`(0.193,0.615,1.0)` 是**同一顆系統的 `startColor`**
+  （`arona_workpage.json` 該系統 `startColor.rgba=[0.193,0.614,1.0,1.0]`）。材質色定案＝
+  matColor 5.992157（HDR 白）正確、SPEC §3.1 的數字是 startColor 誤植。
+- **已補（2026-12-28 追加修 12）**：SPEC §4 要求的「runtime 實際著色值＝定案值」探針已進
+  `tests/arona_landing_probe_main.js`（4a-2 資料面 18 顆全一致＋4c-3 runtime 夜間 6 顆
+  經 `__particleSystemsRef()` 讀 `matColor`／`startColor` 比對定案值；`app.js:16593` 的
+  系統地圖新增 `matColor`／`startColor` 兩欄）。
+
+#### 8. 內建 Quad 10210 已入 mesh_geom.json（Landing-SPEC §5）
+
+- `dig/quad_mesh.json` 的 `10210`（4 頂點 ±0.5、uv、indices `[0,3,1,3,0,2]`、bounds）已寫進
+  `assets/data/mesh_geom.json`（python 比對＝逐值相同、總鍵數 65；`scripts/install_builtin_quad_geom.py
+  --check` 實跑 exit 0「已存在且逐值相同」）。與 `BA-MemorialLobby-Assets/data/mesh_geom.json`
+  （64 鍵）比對＝0 缺、0 值差、只多 `10210` 一鍵——原本 64 筆未被破壞。
+- 引用面：9 顆 #10210 系統（日 7＋夜 PotActorFxExit 的 MeshTri／MeshTri_2，python 逐顆列出）
+  的 `wpMeshKeys` 斷言由 landing probe 5b 鎖住（n>0、withGeo≥1、sample.meshGeo={vertices:4,
+  indices:6}、9 鍵全在 MESH_GEOM）。
+
+#### 9. 不落地與時序複核（Landing-SPEC §7／§8）
+
+- **不落地**：工作選單進場動畫／背景底圖（`UIAni_Work_Open_M94` 等 11 顆關卡按鈕的三層動畫、
+  `Panel/WorkBgTexture`）——以首頁導覽列取代該選單（使用者定案），曲線已存在
+  `dig/windowanim_clips_raw.json` 可日後取用；`*_Close` 動畫——日服／國際服目錄全 0 命中，
+  判定這版遊戲沒有；粒子 78／72 顆——被排除的 21／13 顆全是 `PSRenderer.m_Enabled=False`
+  且無材質，遊戲本來就不畫。
+- **時序複核**：`CoPlayFxExit` 等候語意（delay>0 才等）與 `fxExitTimeOffset`（ctor −0.5、
+  prefab −0.4、Stand 0.0）與實作一致；**公式被 native 推翻一條**——`NewTrackEntry` 寫入
+  `TrackEntry.delay` 恒 0，遊戲 duration＝max(0＋clip.duration)、**MixDuration 不計入**，
+  原 `app.js:5020-5023` 的 `d = anim.duration + mix` 照舊 SPEC 實作 → FxExit 打點比遊戲晚
+  0.2s。**已修（2026-12-28 追加修 12）**：`app.js:5025` 改 `const d = anim ? anim.duration : 0;`
+  （只改這一行、行數不變），FxExit 打點回歸遊戲時序（詳見
+  `arona-invest/ux/mechanism-ledger.md`）。摘要逐條記錄於文件。
+
+#### 10. 本輪已知邊界（如實）
+
+- **未來保護缺口（非本輪回歸）**：`makePlaceholderTex`（app.js:15431-15458）載入失敗後會進
+  cache 並被 `particleTex()` 視為 truthy，wpGroup 分支的「貼圖就緒才重播」（app.js:17399-17401）
+  擋不住 placeholder——若未來再有缺檔，仍會以 placeholder 過 gate。目前 6 張全在檔、無實害。
+- **截圖目視看到的未修問題**：日間 `01_day_idle_bgfx.png` 中央仍有一條貫穿上下的銳利垂直白光柱
+  （約 x=1100–1140）＋水平白帶（約 y=640–680）——Landing-SPEC §4 要求「補齊後重拍再判斷」，
+  補齊後仍在，屬如實回報的未定案項目（形狀與亮度未判定，不宣稱對錯）。
+- **既有靜態測試紅燈（非本輪造成，需主線裁決）**：本輪 app.js 17,655→19,678 行，
+  `tests/gcl_row_probes_test.mjs` 54 條帳本中 44 條漂移 ≈985..1,274 行（超出 ±64 窗）→
+  **已重錨（2026-12-28 追加修 12）**：99/99 PASS（98 條 ±3 直接命中／1 條有界重新定位／
+  0 條資料鍵）；`ui_polish_static_test` 149/2（set.postfx 五語缺 key＋hud.restore
+  文案，12-27 13:44 非 WIP 落地班引入）；`game_parity_flags_test` ReferenceError
+  `_fxUrlIgnored`（commit-pair 隔離樹重跑同紅＝既有測試 bug）；`check_i18n.py` 懸空 12 個
+  ＝既有清單逐字相同。
+- **工作頁機制帳本**：已驗／未驗／不符／不適用逐項＋證據來源在
+  `arona-invest/ux/mechanism-ledger.md`。
+
+### 2026-12-28 追加修 12：收尾補正（FxExit 時序、MAT08 runtime 探針、gcl 重錨、夜間 Stand 粉白閃光結案）
+
+1. **FxExit duration 拿掉 MixDuration（app.js:5025）**：`libil2cpp.so` 反組譯
+   （`Player.Interact` 0x31419CC 寫 mixDuration 到 [x0,#0xB0]、0x31419D4 讀
+   [x0,#0x90]＝`TrackEntry.delay`；`NewTrackEntry` 0x216011C 把 delay 寫成 0.0）證實
+   遊戲 duration＝max(TrackEntry.delay(恒 0) + clip.duration)，MixDuration 不計入。
+   改 `const d = anim ? anim.duration : 0;`（同函式註解改「max(TrackEntry.delay(0) +
+   clip.duration)，MixDuration 不計（il2cpp Actor.Interact 複核）」）——只改這一行、
+   `app.js` 總行數不變（19,678→19,679 係同輪另加系統地圖兩欄所致，見第 2 點）。
+   效果：每條 interaction track 不再多 0.2s，FxExit 打點回歸遊戲時序。
+   `tests/arona_night_probe_main.js`（:345-358）與 `tests/arona_lobby_probe_main.js`
+   （:662-667）用 `fx.delay`（app.js 同份計算）＋事件時差容差 250ms，期望式隨之對齊。
+2. **MAT08 runtime 著色值探針（Landing-SPEC §4）**：`window.__particleSystemsRef` 的系統
+   地圖（app.js:16593）新增 `matColor`／`startColor` 兩欄（`def` 即 `arona_workpage.json`
+   的 sys 物件原引用，無換算；＋1 行，gcl 錨點 17587/17588 仍落在 ±3 內）。landing probe
+   新增：**4a-2**（資料面 18 顆 `Particle D (3)_1`／`FX_MAT_Blk_Arona_08` 的
+   `matColor=[5.992157×3]`、`startColor.rgba=[0.193,0.615,1,1]` 全一致）與 **4c-3**
+   （runtime 夜間 6 顆經 `__particleSystemsRef()` 讀值比對、wpGroup=
+   `FX_Blk_Arona_UIWork_Emotion`）——兩者相乘（fragment 乘法鏈）非衝突，帳本 §8 notDone 消帳。
+3. **gcl_row_probes_test 44 條重錨**：主線已重錨，本輪實跑
+   `node tests/gcl_row_probes_test.mjs` → 99 條 row 級 PASS（98 條 ±3 直接命中／
+   1 條有界重新定位／0 條資料鍵）。
+4. **05_night_stand_tw 粉色白影＝登場剪影閃光（非 bug）**：資料證實來源＝夜間
+   `StandActorFxEnter/FX__Blk_Arona_UIWork_Stand/POS/MeshTri`（group FxEnter，renderMode=4）：
+   mesh `FX_MESH_BLK_A_Stand_01`（`mesh_geom.json` 鍵 -3251807618135228523，14 頂點）＋
+   材質 `FX_MAT_Blk_Arona_01`（matSlots._Texture=`FX_TEX_Blk_A_Shape_01`），
+   `bursts[0] count=2`、`startLifetime=0.5s`、`startColor.rgba=[1,0.353774,0.642994,1]`
+   （粉）×(HDR matColor 2.462289)→粉白閃光——是 Stand 登場 0.5s 剪影閃光，**不是 bug**。
+5. **本輪未開 Electron**：全部 runtime 斷言（4a-2 靜態可算、4c-3 需 Electron）由工作流程
+   代跑 `tests/arona_landing_probe_main.js`＋extraProbes（arona_night／homepage_nav／
+   arona_lobby）確認。
+6. **把關第一輪失敗的兩項修正（2026-12-28 第二輪）**：
+   - **boot timeout（landing／night probe，exit=2）**：Chromium 在 Wayland 視窗被遮蔽時
+     會停 rAF → `app.js` 的 `waitFit`（3×rAF）永遠不跑 → `playStart()`／
+     `startWorkpageScene()` 不呼叫 → `wpProbe().state` 恆 null（失敗 log 缺 `[layout]` 行
+     可證）。修法：`app.js` 的 `waitFit` 改 `runFit`＋`setTimeout(runFit, 1200)` 停擺保險
+     （`fitDone` 保證只跑一次；正常路徑行為不變、app.js 行數維持 19,679）；
+     `tests/arona_landing_probe_main.js`／`tests/arona_night_probe_main.js` 開頭加
+     `disable-renderer-backgrounding`＋`disable-backgrounding-occluded-windows` switches。
+   - **loading_tip_text_probe 2 FAIL**：`assets/ui/ui_i18n.json` 缺 `nlTip.load1..4`／
+     `nlTip.dl1..3`（`NL_TIPS` 引用的 8 個 key；表內無 → 畫面顯示原 key）。已自
+     `~/.cache/ba-probe/arona-home/ui_i18n.new.json`（2026-12-27 合併版）補回 8 key × 5 語
+     （5 語 key 數 300→307；`check_i18n.py` 懸空引用清單不變＝仍只有既有 12 個、未動其他
+     既有缺 key）。

@@ -49,9 +49,11 @@ if (process.platform === 'darwin') {
   Menu.setApplicationMenu(null);
 }
 
-// Linux Wayland session：Electron 預設仍走 X11(XWayland)，明確 pin 住——
-// type:'desktop' 桌布視窗（_NET_WM_WINDOW_TYPE_DESKTOP）只有在 X11 下有正規路線
-// （wallpaper-mode 計畫：GNOME Wayland 原生不支援 → XWayland 備援）。
+// Linux Wayland session：X11 時代 pin 過 ozone-platform-hint=x11（type:'desktop' 桌布視窗
+// _NET_WM_WINDOW_TYPE_DESKTOP 只有 X11 有正規路線）。2026-12-25 實測 Electron 45 在 KDE Wayland
+// 仍走原生 Wayland（子進程 --ozone-platform=wayland，hint 無效；強制 --ozone-platform=x11 會讓 GPU
+// process segfault exit 139）→ 保留 switch（X11 session 無害），Wayland 桌布改由 wallpaper.js 的
+// KWin scripting（keepBelow/skipTaskbar…）壓到最底層。
 if (process.platform === 'linux' && !process.env.ELECTRON_OZONE_PLATFORM_HINT && !process.env.OZONE_PLATFORM) {
   app.commandLine.appendSwitch('ozone-platform-hint', 'x11');
 }

@@ -100,7 +100,7 @@ app.whenReady().then(async () => {
       hudLeft: q('#hudLeft'),
       hudBottom: q('#hudBottom'),
       hudNavGone: !q('#hudNav'),
-      navItems: document.querySelectorAll('#hud .ctl-btn, #hudBottom .ctl-btn').length,
+      navItems: document.querySelectorAll('#navBar .ctl-btn').length,
       titleCap: q('#titleBlock #titleCap'),
       titleHidden: cs('#titleBlock', 'display') === 'none',
       settingsHead: q('#settingsPanel .sp-title'),   // UI 2.5g：u20-head → 遊戲彈窗標題帶 .sp-title
@@ -111,7 +111,7 @@ app.whenReady().then(async () => {
     };
   })()`);
   console.log('[ui20] 結構=' + JSON.stringify(checks));
-  const structOk = checks.hudCapsule && checks.hudLeft && checks.hudBottom && checks.hudNavGone && checks.navItems === 8
+  const structOk = checks.hudCapsule && checks.hudLeft && checks.hudBottom && checks.hudNavGone && checks.navItems === 5
     && checks.titleCap && checks.titleHidden && checks.settingsHead && checks.setCloseX && checks.spTitle;
   console.log('[ui20] 結構斷言=' + (structOk ? 'PASS' : 'FAIL'));
 
@@ -721,15 +721,30 @@ app.whenReady().then(async () => {
   const polish = await js(`(() => {
     const cs = (sel, prop) => { const el = document.querySelector(sel); return el ? getComputedStyle(el)[prop] : ''; };
     const hasSvg = (sel) => !!document.querySelector(sel + ' svg');
-    const svgIds = ['#icoInfo','#icoSkip','#icoStudents','#btnCtlBgm .ico','#btnCtlFull .ico','#btnCtlFocus .ico',
-      '#btnCtlExport .ico','#btnCtlSettings .ico','#btnCtlRank .ico','#btnCtlPost .ico',
-      '#sbClose','#infoClose','#setCloseX','#sbSort','#recStop'];
+    // UI 2.12（2026-12-23）：左欄兩顆改用遊戲原版 sprite（不再 inline SVG）
+    const sideImg = (sel) => { const el = document.querySelector(sel); if (!el) return ''; const c = getComputedStyle(el); return (c.backgroundImage || '') + ' ' + (c.webkitMaskImage || c.maskImage || ''); };
+    const sideSprites = sideImg('#btnStudents .side-student').includes('icon_student') && sideImg('#btnCtlRank .side-rank').includes('icon_rank');
+    // 其餘 UI 2.13 改回遊戲原版 sprite 的圖示：mask／background URL 必須指向對應 icon_*.png
+    const iconImg = (sel) => { const el = document.querySelector(sel); if (!el) return ''; const c = getComputedStyle(el); return (c.backgroundImage || '') + ' ' + (c.webkitMaskImage || c.maskImage || ''); };
+    const gameIcons = [
+      ['#btnCtlBgm .cap-sound-on', 'icon_full'], ['#btnCtlSettings .cap-gear', 'icon_option'],
+      ['#icoInfo', 'icon_info'], ['#icoSkip', 'icon_skip'], ['#btnCtlExport .task-ico', 'icon_video'],
+      ['#infoClose .sp-xico', 'icon_close'], ['#btnHudHide .hud-hide-ico', 'icon_hide'], ['#hudRestore .hud-restore-ico', 'icon_restore'],
+      ['#lobbyPrev .la-ico', 'icon_chevron'], ['#spHelpNext .sp-nav-ico', 'icon_chevron'],
+      ['#spSearchBtn .sp-ico-search', 'icon_search'], ['#sbSort .sp-funnel-ico', 'icon_filter'],
+      ['#spOrder .sp-ico-order', 'icon_order'], ['#spReset .sp-reset-ico', 'icon_change'],
+      ['#spFJpOnly + .sp-ckbox .sp-ckcheck', 'icon_check'],
+    ];
+    const gameIconsOk = gameIcons.every(([sel, tok]) => iconImg(sel).includes(tok));
+    // 剩下只有無遊戲原版對應者維持 inline SVG（btnCtlFull 全螢幕、recStop 錄影停止）
+    const svgIds = ['#btnCtlFull .ico', '#recStop'];
+    const svgLeft = document.querySelectorAll('svg').length;
     const noGlyph = ['infoClose','sbClose','setCloseX','recStop'].every((id) => {
       const el = document.getElementById(id); return el && el.textContent.trim() === '';
     });
     return {
-      svgs: svgIds.every(hasSvg), noGlyph,
-      navFont: parseFloat(cs('#hudLeft .side-btn .tt', 'fontSize')) || 0,
+      svgs: svgIds.every(hasSvg), sideSprites, gameIconsOk, svgLeft, noGlyph,
+      navFont: parseFloat(cs('#navBar .side-btn .tt', 'fontSize')) || 0,
       titleHidden: cs('#titleBlock', 'display') === 'none',
       titleCap: parseFloat(cs('#titleCap', 'fontSize')) || 0,
       // UI 2.5 起卡名字級照遊戲（36 單位，5 字以上逐級縮）：取前 40 張的最大字級當「一般名字」的字級
@@ -744,7 +759,7 @@ app.whenReady().then(async () => {
     };
   })()`);
   const desk = W >= 1000;
-  const polishOk = polish.svgs && polish.noGlyph && polish.titleHidden
+  const polishOk = polish.svgs && polish.sideSprites && polish.gameIconsOk && polish.noGlyph && polish.titleHidden
     && polish.navFont >= (desk ? 16 : 11)
     && polish.sbItem >= (desk ? 17 : 11)      // 卡名字級照遊戲單位縮放：1920 寬 23px、1600 寬 19px、窄窗下限 11px
     && polish.setHead >= (desk ? 22 : 12) && polish.infoLine >= (desk ? 22 : 12) && polish.expLbl >= (desk ? 22 : 12) && polish.dlgTitle >= (desk ? 22 : 16)
@@ -752,46 +767,69 @@ app.whenReady().then(async () => {
     && /^url\(/.test(polish.selBg || '');
   console.log('[ui20] ui21-polish=' + JSON.stringify(polish) + ' → ' + (polishOk ? 'PASS' : 'FAIL'));
 
-  // UI 2.7（2026-12-22 使用者裁決）：HUD 分散化——底列不再是主體，控制項分散到多處（像遊戲 HUD）
-  // 右上膠囊 3 顆（音樂/全螢幕/設定）＋右上第二列 3 顆（資訊/跳過/專注）＋左側直欄 3 顆（學生/排行/濾鏡）
-  // ＋右下匯出大鈕 1 顆；圖示仍是彩色插畫 SVG（多色 fill/stroke）。
+  // UI 2.8（2026-12-23 使用者裁決）：HUD 對齊遊戲原圖（S03 002_tap.png 實測，1920×1040）
+  //   · 右上膠囊：斜切白膠囊（skewX(-10deg)）＋斜分隔線＋3 顆單色深藍 #466398 圖示；bbox 右 1.67vw／上 2.5vh／高 5.58vh／寬 16.98vw
+  //   · 第二列：與 ⤡ 同款斜切白灰鈕（skewX(-8deg)、#e6e8e7、墨 #466398）；intro 結束後 btnSkip display:none
+  //   · 左側 2 欄格：3 顆彩色貼紙圖示＋深藍標籤（停在中線前，不與左緣箭頭重疊）
+  //   · 右下匯出鈕：遊戲「任務」鈕幾何（左 11.5° 斜切＋亮藍斜楔、貼螢幕右緣）；z-index 10 不被白閃/氣泡蓋
   const fog = await js(`(() => {
     const r = (s) => { const el = document.querySelector(s); if (!el) return null; const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, right: b.right, bottom: b.bottom }; };
-    const colors = new Set(); let multi = 0;
-    const allSvgs = [...document.querySelectorAll('#hud .ctl-btn .ico svg, #hudBottom .ctl-btn .ico svg, #icoInfo svg, #icoSkip svg')];
-    for (const svg of allSvgs) {
-      const cs2 = new Set();
-      svg.querySelectorAll('[fill],[stroke]').forEach((n) => {
-        for (const a of ['fill', 'stroke']) {
-          const v = n.getAttribute(a);
-          if (v && v !== 'none' && v !== 'currentColor' && v !== 'transparent' && v !== '#ffffff') cs2.add(v);
-        }
-      });
-      if (cs2.size >= 3) multi++;
-      cs2.forEach((v) => colors.add(v));
-    }
+    // UI 2.12：左欄 2 顆＝遊戲原版 sprite（學生 Common_Icon_Student／排行 PermanentRaid_Icon_PersonalRank）
+    const sideImg2 = (sel) => { const el = document.querySelector(sel); if (!el) return ''; const c = getComputedStyle(el); return (c.backgroundImage || '') + ' ' + (c.webkitMaskImage || c.maskImage || ''); };
+    const sideStudentBg = sideImg2('#btnStudents .side-student'), sideRankMask = sideImg2('#btnCtlRank .side-rank');
+    const sideSprites2 = sideStudentBg.includes('icon_student') && sideRankMask.includes('icon_rank');
+    const leftSvgCount = document.querySelectorAll('#navBar .side-btn .ico svg').length;
+    const monoIds = ['btnCtlBgm','btnCtlFull','btnCtlSettings','btnInfo','btnHudHide'];
+    const mono = monoIds.map((id) => { const el = document.getElementById(id); if (!el) return { id, color: null, bad: 1 };
+      const c = getComputedStyle(el).color; const svg = el.querySelector('svg');
+      const iconEl = el.querySelector('.cap-ico, .cap-gear, .ico-mask, .hud-hide-ico, .hud-restore-ico');
+      const badSvg = svg ? [...svg.querySelectorAll('[fill],[stroke]')].filter((n) => { for (const a of ['fill','stroke']) { const v = n.getAttribute(a); if (v && v !== 'none' && v !== 'currentColor') return true; } return false; }).length : (iconEl ? 0 : 1);
+      return { id, color: c, bad: badSvg }; });
+    const fullIn = getComputedStyle(document.querySelector('#btnCtlFull svg.fs-in')).display;
+    const fullOut = getComputedStyle(document.querySelector('#btnCtlFull svg.fs-out')).display;
     const cap = r('#hudCapsule'), left = r('#hudLeft'), exp = r('#btnCtlExport');
-    const expBg = getComputedStyle(document.getElementById('btnCtlExport')).backgroundImage || '';
+    const expBefore = getComputedStyle(document.getElementById('btnCtlExport'), '::before');
+    const expSvgFilter = getComputedStyle(document.querySelector('#btnCtlExport .task-ico')).filter;
+    const capCs = getComputedStyle(document.getElementById('hudCapsule'));
     const voiceInSettings = !!document.querySelector('#settingsPanel #ctlVoiceSegs') && !document.querySelector('#hud #ctlVoiceSegs');
+    const prev = r('#lobbyPrev'), next = r('#lobbyNext');
+    const hit = (p, q) => p && q && p.w > 1 && q.w > 1 && p.x < q.right && q.x < p.right && p.y < q.bottom && q.y < p.bottom;
+    const arrowHit = [...document.querySelectorAll('#navBar .side-btn')].filter((b) => hit(b.getBoundingClientRect(), prev) || hit(b.getBoundingClientRect(), next)).length;
     return {
       hudNavGone: !document.getElementById('hudNav'),
       capBtns: document.querySelectorAll('#hudCapsule .cap-btn').length,
-      sideBtns: document.querySelectorAll('#hudLeft .side-btn').length,
+      sideBtns: document.querySelectorAll('#navBar .side-btn').length,
       topBtns: document.querySelectorAll('#hudTopBtns > *').length,
-      bottomBtns: document.querySelectorAll('#hudBottom button').length,
-      cap: cap ? { rightVw: (innerWidth - cap.right) / innerWidth * 100, topVh: cap.y / innerHeight * 100, hVh: cap.h / innerHeight * 100 } : null,
-      left: left ? { leftVw: left.x / innerWidth * 100, topVh: left.y / innerHeight * 100 } : null,
-      exp: exp ? { rightVw: (innerWidth - exp.right) / innerWidth * 100, bottomVh: (innerHeight - exp.bottom) / innerHeight * 100, wVw: exp.w / innerWidth * 100, hVh: exp.h / innerHeight * 100, bgGrad: /gradient/.test(expBg) } : null,
-      multi, total: allSvgs.length, colorCount: colors.size, voiceInSettings,
+      bottomBtns: document.querySelectorAll('#navBar button').length,
+      cap: cap ? { rightVw: (innerWidth - cap.right) / innerWidth * 100, topVh: cap.y / innerHeight * 100, hVh: cap.h / innerHeight * 100, wVw: cap.w / innerWidth * 100, skew: capCs.transform } : null,
+      left: left ? { leftVw: left.x / innerWidth * 100, topVh: left.y / innerHeight * 100, bottom: left.bottom } : null,
+      exp: exp ? { rightVw: (innerWidth - exp.right) / innerWidth * 100, bottomVh: (innerHeight - exp.bottom) / innerHeight * 100, wVw: exp.w / innerWidth * 100, hVh: exp.h / innerHeight * 100,
+        wedge: /gradient/.test(expBefore.backgroundImage || ''), skew: expBefore.transform, svgGlowCount: (expSvgFilter.match(/drop-shadow/g) || []).length } : null,
+      sideSprites2, leftSvgCount, sideStudentBg: sideStudentBg.slice(0, 70), sideRankMask: sideRankMask.slice(0, 70), voiceInSettings, mono, fullIn, fullOut, arrowHit,
+      zBottom: getComputedStyle(document.getElementById('hudBottom')).zIndex,
+      zChat: getComputedStyle(document.getElementById('chatDialog')).zIndex, zFlash: getComputedStyle(document.getElementById('whiteflash')).zIndex,
     };
   })()`);
   const nearHud = (a, b, tol) => Math.abs(a - b) <= tol;
-  const fogOk = fog.hudNavGone && fog.capBtns === 3 && fog.sideBtns === 3 && fog.topBtns === 3 && fog.bottomBtns === 1
-    && fog.voiceInSettings && fog.multi >= 9 && fog.colorCount >= 20
-    && fog.cap && nearHud(fog.cap.rightVw, 1.7, 0.35) && nearHud(fog.cap.topVh, 0, 0.3)
-    && fog.left && nearHud(fog.left.leftVw, 2.0, 0.35) && nearHud(fog.left.topVh, 17, 0.8)
-    && fog.exp && nearHud(fog.exp.rightVw, 0, 0.5) && nearHud(fog.exp.wVw, 10.4, 0.8) && fog.exp.bgGrad;
-  console.log('[ui20] ui27-hud-scatter=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const capCssW = clamp(W * 0.1635, 232, 360), capCssH = clamp(H * 0.0538, 42, 64) + 2;   // +2px 邊框
+  const expCapW = (capCssW + capCssH * Math.tan(10 * Math.PI / 180)) / W * 100;
+  const expCapR = (W * 0.0193 - capCssH / 2 * Math.tan(10 * Math.PI / 180)) / W * 100;
+  const expCapH = capCssH / H * 100;
+  const expExpW = clamp(W * 0.112, 160, 240) / W * 100;
+  const expExpH = clamp(H * 0.0577, 50, 70) / H * 100;
+  const fogOk = fog.hudNavGone && fog.capBtns === 3 && fog.sideBtns === 2 && fog.topBtns === 2 && fog.bottomBtns === 3
+    && fog.voiceInSettings && fog.sideSprites2 && fog.leftSvgCount === 0
+    && fog.mono.every((m) => m.color === 'rgb(70, 99, 152)' && m.bad === 0)
+    && fog.fullIn === 'block' && fog.fullOut === 'none'
+    && fog.cap && nearHud(fog.cap.rightVw, expCapR, 0.45) && nearHud(fog.cap.topVh, 2.5, 0.4) && nearHud(fog.cap.hVh, expCapH, 0.4)
+    && nearHud(fog.cap.wVw, expCapW, 0.8) && /matrix\(1, 0, -0\.1763/.test(fog.cap.skew)
+    && fog.left && fog.left.w === 0 && fog.left.h === 0
+    && fog.arrowHit === 0
+    && fog.exp && nearHud(fog.exp.rightVw, 2.5, 0.8) && nearHud(fog.exp.wVw, 43.75, 0.8) && nearHud(fog.exp.hVh, 7.31, 0.5) && nearHud(fog.exp.bottomVh, 1.4, 0.5)
+    && fog.exp.svgGlowCount === 1
+    && Number(fog.zBottom) === 10 && Number(fog.zBottom) > Number(fog.zChat) && Number(fog.zBottom) > Number(fog.zFlash);
+  console.log('[ui20] ui28-hud=' + JSON.stringify(fog) + ' → ' + (fogOk ? 'PASS' : 'FAIL'));
 
   // UI 2.5j（P16）：旋轉提示＝遊戲「通知」框縮小版（1066×520u＋陰影 23；標題「通知」＋✕＋本文＋單顆「確認」）
   await js(`document.getElementById('rotateHint')?.classList.add('open')`);
@@ -916,33 +954,39 @@ app.whenReady().then(async () => {
   await js(`document.getElementById('volCloseX')?.click()`);
   await sleep(200);
 
-  // UI 2.7（2026-12-22 使用者裁決）：濾鏡全部套遊戲值，只留點擊按鈕開關（不再開彈窗／滑桿倍率）
+  // UI 2.10（2026-12-23 使用者裁決）：濾鏡效果移入「設定→視覺效果」勾選項（#setPostCk）；全部套遊戲值，不開彈窗／滑桿倍率
   const post = await js(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const out = {};
     try { localStorage.removeItem('ba_post_user'); localStorage.setItem('ba_post', '1'); } catch {}
-    const btn = document.getElementById('btnCtlPost');
+    out.btnGone = !document.getElementById('btnCtlPost');
+    out.panelGone = !document.getElementById('postPanel');
     const onState = () => !!window.ba_debug.post.status.on;
     const probe = () => { try { return window.ba_debug.post.test([120, 130, 140]); } catch (e) { return null; } };
-    if (!btn.classList.contains('on')) { btn.click(); await sleep(150); }   // 正規化：前次執行可能停在 off
-    out.panelGone = !document.getElementById('postPanel');
-    out.on0 = btn?.classList.contains('on'); out.off0 = btn?.classList.contains('off'); out.active0 = onState();
+    document.getElementById('btnCtlSettings').click(); await sleep(500);
+    document.getElementById('setTabBtnMain')?.click(); await sleep(150);
+    const ck = document.getElementById('setPostCk');
+    out.ckExists = !!ck;
+    out.syncedToState = ck ? (ck.checked === onState()) : false;
+    if (ck && !ck.checked) { ck.click(); await sleep(150); }   // 正規化：前次執行可能停在 off
+    out.on0 = ck?.checked; out.active0 = onState();
     out.base = probe();
-    btn.click(); await sleep(220);
-    out.afterOff = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: onState() };
-    btn.click(); await sleep(220);
-    out.afterOn = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: onState(), cfg: probe() };
+    ck.click(); await sleep(220);
+    out.afterOff = { checked: ck.checked, stored: localStorage.getItem('ba_post'), active: onState() };
+    ck.click(); await sleep(220);
+    out.afterOn = { checked: ck.checked, stored: localStorage.getItem('ba_post'), active: onState(), cfg: probe() };
     out.userStored = localStorage.getItem('ba_post_user');
+    document.getElementById('setCloseX')?.click(); await sleep(250);
     return out;
   })()`);
   const jpost = (x) => x ? JSON.stringify(x.cfg ? { ch: x.cfg.ch, e: x.cfg.e, s: x.cfg.s, p: x.cfg.p } : null) : '';
-  const postOk = post.panelGone && post.on0 === true && post.off0 === false && post.active0 === true
-    && post.afterOff.on === false && post.afterOff.off === false && post.afterOff.stored === '0' && post.afterOff.active === false
-    && post.afterOn.on === true && post.afterOn.off === false && post.afterOn.stored === '1' && post.afterOn.active === true
+  const postOk = post.btnGone && post.panelGone && post.ckExists && post.syncedToState === true && post.on0 === true && post.active0 === true
+    && post.afterOff.checked === false && post.afterOff.stored === '0' && post.afterOff.active === false
+    && post.afterOn.checked === true && post.afterOn.stored === '1' && post.afterOn.active === true
     && jpost(post.afterOn.cfg) === jpost(post.base) && post.userStored === null;
-  console.log('[ui20] ui27-post-toggle=' + JSON.stringify(post) + ' → ' + (postOk ? 'PASS' : 'FAIL'));
+  console.log('[ui20] ui210-post-setting=' + JSON.stringify(post) + ' → ' + (postOk ? 'PASS' : 'FAIL'));
   await shot('10_post_toggle_off');
-  await js(`document.getElementById('btnCtlPost')?.click()`);
+  await js(`(() => { const ck = document.getElementById('setPostCk'); if (ck && !ck.checked) ck.click(); })()`);
   await sleep(150);
 
   // UI 2.5n（P13）：換頁黑場＝Now Loading（2026-12-19 像素重測：卡亮框 (374,219,1172,596)、框 3px #b2ddec、漸層 #bfe5f4→#eae7ed、
@@ -999,30 +1043,23 @@ app.whenReady().then(async () => {
     await sleep(500);
     window.ba_debug.ui.fadeOut();
     out.fadeOnAfter = document.body.classList.contains('fade-on');
-    // 2.5r fallback 版：拿掉 .nl-tipimg → CSS 卡框（19.48vw／21.06vh／61.04vw×57.31vh）＋Tip!＋文字仍在
+    // 2026-12-25：Tip 改文字提示後不再有 .nl-tipimg（原 2.5r 真圖模式停用）
     cardEl.classList.remove('nl-tipimg'); await sleep(40);
     const fb = cardEl.getBoundingClientRect();
     out.fallbackCard = { x: Math.round(fb.left), y: Math.round(fb.top), w: Math.round(fb.width), h: Math.round(fb.height) };
     out.fallbackTipDisplay = getComputedStyle(document.getElementById('nlTipLabel')).display;
-    cardEl.classList.add('nl-tipimg');
     return out;
   })()`);
   const nearN = (a, b, tol) => Math.abs(a - b) <= tol;
-  // 幾何期望＝遊戲 1920×1040 實測的視口比例，窄視窗等比縮放：
-  //  · Tip 卡真圖（2.5r）：貼圖固定畫在 5:3 矩形，left 16.198vw／top 12.5vh／67.552vw×75.0vh
-  //  · fallback CSS 卡框（2.5n）：19.48vw／21.06vh／61.04vw×57.31vh
-  const nlExp = { x: Math.round(W * 0.16198), y: Math.round(H * 0.125), w: Math.round(W * 0.67552), h: Math.round(H * 0.75) };
+  // 幾何期望（2026-12-25 起 Tip 改文字提示，走 CSS 卡框 19.48vw／21.06vh／61.04vw×57.31vh，不再顯示 loading_tip 原圖）
   const nlFbExp = { x: Math.round(W * 0.1948), y: Math.round(H * 0.2106), w: Math.round(W * 0.6104), h: Math.round(H * 0.5731) };
-  const nlOk = !!nl.card && nearN(nl.card.x, nlExp.x, 2) && nearN(nl.card.y, nlExp.y, 2) && nearN(nl.card.w, nlExp.w, 2) && nearN(nl.card.h, nlExp.h, 2)
-    && nl.tipImg && nl.tipImgInfo && nl.tipImgInfo.w === 1024 && nl.tipImgInfo.h === 512 && nl.tipImgInfo.disp === 'block' && nl.tipImgInfo.fit === 'fill'
-    && nl.tipImgInfo.src.endsWith('/loading_tip_tw_12.webp') && nl.tipInfo.key === 'tw_12'
-    && nl.border === '0px rgb(0, 0, 0)' && nl.radius === '0px' && nl.cardBg === 'none' && nl.cardShadow === 'none'
-    && nl.tip.display === 'none' && nl.tipTextDisplay === 'none'
-    && nl.fallbackCard && nearN(nl.fallbackCard.x, nlFbExp.x, 2) && nearN(nl.fallbackCard.y, nlFbExp.y, 2) && nearN(nl.fallbackCard.w, nlFbExp.w, 2) && nearN(nl.fallbackCard.h, nlFbExp.h, 2)
-    && nl.fallbackTipDisplay !== 'none'
+  const nlOk = !!nl.card && nearN(nl.card.x, nlFbExp.x, 2) && nearN(nl.card.y, nlFbExp.y, 2) && nearN(nl.card.w, nlFbExp.w, 2) && nearN(nl.card.h, nlFbExp.h, 2)
+    && nl.tipImg === false && nl.tipInfo && nl.tipInfo.key == null
+    && nl.tip.display !== 'none' && nl.tipTextDisplay !== 'none' && nl.tipLabel === 'Tip!'
+    && !!nl.tipText && /(下載|載入)/.test(nl.tipText) && !/^(點角色身體|按住頭髮|拖曳眼睛)/.test(nl.tipText)
     && nl.now.imgs === 16 && nl.now.label === 'Now Loading...' && nl.now.fallback === false
     && nl.bg === 'rgb(0, 0, 0)' && nl.transOn === '0.05s' && nl.transOff === '0.4s'
-    && nl.nowText === 'Now Loading...' && nl.tipLabel === 'Tip!' && !!nl.tipText
+    && nl.nowText === 'Now Loading...'
     && nl.fadeOn && nl.loadingHidden && nl.fadeOnAfter === false;
   // UI 2.5r：Now Loading 事件音＝UIAudioPlay → UI_Loading（0.2029s、playbackRate 0.7、gain 0.3×-2dB）
   const nlSfx = await js(`(() => {
@@ -1103,26 +1140,40 @@ app.whenReady().then(async () => {
   const p14Ok = p14.n === 0;
   console.log('[ui20] ui25i-press=' + JSON.stringify(p14) + ' → ' + (p14Ok ? 'PASS' : 'FAIL'));
 
-  // UI 2.7：HUD 頂部幾何（右上膠囊＋右上第二列 3 顆白圓鈕；手動隱藏鈕維持遊戲位置）
+  // UI 2.8：HUD 右上幾何＝遊戲原圖（S03 002_tap.png 實測）
+  //   膠囊：bbox 右 1.67vw／上 2.5vh／高 5.58vh／寬 16.98vw／skewX(-10deg)
+  //   第二列：與 ⤡ 同款（skewX(-8deg)、4.47vw×5.58vh、#e6e8e7、墨 #466398）；intro 結束後 btnSkip display:none
   const hudTop = await js(`(() => {
     const r = (s) => { const el = document.querySelector(s); const b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, right: b.right, bottom: b.bottom }; };
-    const b = r('#btnInfo'), s = r('#btnSkip'), f = r('#btnCtlFocus');
+    const b = r('#btnInfo');
     const cs = getComputedStyle(document.getElementById('hudTopBtns'));
     const cap = r('#hudCapsule');
     const hide = r('#btnHudHide');
-    return { d: b.w, d2: b.h, d3: s.w, d4: f.w, gap: parseFloat(cs.columnGap || cs.gap || cs.gapSize || 0),
-      right: (innerWidth - Math.max(b.right, s.right, f.right)) / innerWidth * 100, top: Math.min(b.y, s.y, f.y) / innerHeight * 100,
-      radius: getComputedStyle(document.getElementById('btnInfo')).borderRadius,
+    const capCs = getComputedStyle(document.getElementById('hudCapsule'));
+    const btnCs = getComputedStyle(document.getElementById('btnInfo'));
+    const skipEl = document.getElementById('btnSkip');
+    return { d: b.w, d2: b.h, gap: parseFloat(cs.columnGap || cs.gap || cs.gapSize || 0),
+      right: (innerWidth - b.right) / innerWidth * 100, top: b.y / innerHeight * 100,
+      radius: btnCs.borderRadius, bg: btnCs.backgroundColor, color: btnCs.color, transform: btnCs.transform,
+      skipDisplay: skipEl ? getComputedStyle(skipEl).display : null, skipOff: skipEl ? skipEl.classList.contains('off') : null,
       capRight: (innerWidth - cap.right) / innerWidth * 100, capTop: cap.y / innerHeight * 100, capH: cap.h / innerHeight * 100,
+      capW: cap.w / innerWidth * 100, capTransform: capCs.transform,
       hideLeft: (innerWidth - hide.right) / innerWidth * 100, hideTop: hide.y / innerHeight * 100 };
   })()`);
-  const expD = Math.min(56, Math.max(42, W * 0.026)), expGap = Math.min(14, Math.max(8, W * 0.006));
-  const hudTopOk = Math.abs(hudTop.d - expD) <= 1 && Math.abs(hudTop.d2 - expD) <= 1 && Math.abs(hudTop.d3 - expD) <= 1 && Math.abs(hudTop.d4 - expD) <= 1
-    && Math.abs(hudTop.gap - expGap) <= 0.6 && Math.abs(hudTop.right - 7.25) <= 0.5 && Math.abs(hudTop.top - 10.96) <= 0.4
-    && hudTop.radius === '50%'
-    && Math.abs(hudTop.capRight - 1.7) <= 0.35 && Math.abs(hudTop.capTop) <= 0.3 && Math.abs(hudTop.capH - 7.4) <= 0.6
-    && Math.abs(hudTop.hideLeft - 1.78) <= 0.35 && Math.abs(hudTop.hideTop - 10.96) <= 0.4;
-  console.log('[ui20] ui27-hudtop=' + JSON.stringify(hudTop) + ' expD=' + expD.toFixed(1) + ' expGap=' + expGap.toFixed(1) + ' → ' + (hudTopOk ? 'PASS' : 'FAIL'));
+  const expW = Math.min(86, Math.max(44, W * 0.0447)), expDH = Math.min(64, Math.max(40, H * 0.0558)), expGap = Math.min(32, Math.max(10, W * 0.015));
+  const expD = expW + expDH * Math.tan(8 * Math.PI / 180);
+  const expRad = Math.min(9, Math.max(5, W * 0.005)).toFixed(0) + 'px';
+  const expHideR = (W * 0.0178 - (H * 0.0558) / 2 * Math.tan(8 * Math.PI / 180)) / W * 100;
+  const expTopR = (W * (0.0178 + 0.0447 + 0.0185) - expDH / 2 * Math.tan(8 * Math.PI / 180)) / W * 100;
+  const hudTopOk = Math.abs(hudTop.d - expD) <= 1.2 && Math.abs(hudTop.d2 - expDH) <= 1.2
+    && Math.abs(hudTop.gap - expGap) <= 0.8 && Math.abs(hudTop.right - expTopR) <= 0.6 && Math.abs(hudTop.top - 10.96) <= 0.4
+    && hudTop.radius === expRad && hudTop.bg === 'rgb(230, 232, 231)' && hudTop.color === 'rgb(70, 99, 152)'
+    && /matrix\(1, 0, -0\.1405/.test(hudTop.transform)
+    && hudTop.skipDisplay === 'none' && hudTop.skipOff === true
+    && Math.abs(hudTop.capRight - expCapR) <= 0.45 && Math.abs(hudTop.capTop - 2.5) <= 0.4 && Math.abs(hudTop.capH - expCapH) <= 0.4
+    && Math.abs(hudTop.capW - expCapW) <= 0.8 && /matrix\(1, 0, -0\.1763/.test(hudTop.capTransform)
+    && Math.abs(hudTop.hideLeft - expHideR) <= 0.35 && Math.abs(hudTop.hideTop - 10.96) <= 0.4;
+  console.log('[ui20] ui28-hudtop=' + JSON.stringify(hudTop) + ' expD=' + expD.toFixed(1) + ' expGap=' + expGap.toFixed(1) + ' → ' + (hudTopOk ? 'PASS' : 'FAIL'));
 
   // UI 2.5e（P15）：HUD 兩態隱藏（GAME_UI_SPEC §2.7／§2.8／§10.5）
   // ① 閒置自動態：>70s（實測下界）→ 75s；#hud.idle 全 HUD 淡出 0.6s，單點畫面即回。
@@ -1163,10 +1214,8 @@ app.whenReady().then(async () => {
     window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 960, clientY: 560, pointerType: 'mouse' }));
     await sleep(500);
     out.manualClickScreen = hud.classList.contains('hud-manual-hidden') && op(bot) < 0.1;
-    rb?.click(); await sleep(500);
-    out.singleClickHidden = hud.classList.contains('hud-manual-hidden') && op(bot) < 0.1;
-    rb?.click(); await sleep(120); rb?.click(); await sleep(900);
-    out.dblRestored = !hud.classList.contains('hud-manual-hidden') && op(bot) > 0.9 && op(top) > 0.9;
+    rb?.click(); await sleep(700);   // 2026-12-23：單擊即還原（不再需要連點兩下）
+    out.singleClickRestored = !hud.classList.contains('hud-manual-hidden') && op(bot) > 0.9 && op(top) > 0.9;
     return out;
   })()`);
   Object.assign(p15, p15b);
@@ -1176,7 +1225,7 @@ app.whenReady().then(async () => {
     && !!p15.hideBtn && nearP(p15.hideBtn.w, 4.47, 0.3) && nearP(p15.hideBtn.h, 5.58, 0.4) && nearP(p15.hideBtn.right, 1.78, 0.3) && nearP(p15.hideBtn.top, 10.96, 0.5)
     && p15.restoreDisp0 === 'none' && p15.manualTop < 0.05 && p15.manualBot < 0.05 && p15.restoreDisp1 === 'flex'
     && !!p15.restoreBtn && nearP(p15.restoreBtn.w, 4.80, 0.3) && nearP(p15.restoreBtn.h, 5.4, 0.4) && nearP(p15.restoreBtn.right, 1.77, 0.3) && nearP(p15.restoreBtn.top, 2.5, 0.5)
-    && p15.manualClickScreen && p15.singleClickHidden && p15.dblRestored;
+    && p15.manualClickScreen && p15.singleClickRestored;
   console.log('[ui20] ui25e-hudhide=' + JSON.stringify(p15) + ' → ' + (p15Ok ? 'PASS' : 'FAIL'));
   // 像素層回歸（tests/ui25_pixel_check.py）：墨框、黃線、陰影帶顏色、幾何裝飾方向。期望值是遊戲在 1920×1040 的實測，
   // 只有這個尺寸才跑；沒有 Pillow 時印 SKIP、不計入閘門（有跑就必須全過）。

@@ -317,29 +317,31 @@ app.whenReady().then(async () => {
     && expOut.talk.voiceDisabled === false && expOut.talk.voiceChecked === true && expOut.talk.dialogVisible === true;
   check('ui26-export-fps-idle-talk', expOk, expOut);
 
-  // ── 7b) 濾鏡（2026-12-22 使用者裁決）：全部套遊戲值、只留點擊按鈕開關（不再有彈窗／滑桿倍率）──
+  // ── 7b) 濾鏡（2026-12-23 使用者裁決）：移入設定→視覺效果勾選項（#setPostCk），全部套遊戲值（無彈窗／無倍率／無左側按鈕）──
   const postOut = await js(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const probePost = () => { try { return window.ba_debug.post.test([120, 130, 140]); } catch (e) { return null; } };
     const out = {};
     try { localStorage.removeItem('ba_post_user'); localStorage.setItem('ba_post', '1'); } catch {}
     out.panelGone = !document.getElementById('postPanel');
-    const btn = document.getElementById('btnCtlPost');
+    out.btnGone = !document.getElementById('btnCtlPost');
+    const ck = document.getElementById('setPostCk');
+    out.ckExists = !!ck;
     const onState = () => !!window.ba_debug.post.status.on;
-    if (!btn.classList.contains('on')) { btn.click(); await sleep(150); }   // 正規化：前次執行可能停在 off
-    out.on0 = btn?.classList.contains('on'); out.off0 = btn?.classList.contains('off'); out.active0 = onState();
+    if (ck && !ck.checked) { ck.click(); await sleep(150); }   // 正規化：前次執行可能停在 off
+    out.on0 = ck?.checked; out.active0 = onState();
     out.base = probePost();
-    btn.click(); await sleep(200);
-    out.afterOff = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: onState() };
-    btn.click(); await sleep(200);
-    out.afterOn = { on: btn.classList.contains('on'), off: btn.classList.contains('off'), stored: localStorage.getItem('ba_post'), active: onState(), cfg: probePost() };
+    ck.click(); await sleep(200);
+    out.afterOff = { checked: ck.checked, stored: localStorage.getItem('ba_post'), active: onState() };
+    ck.click(); await sleep(200);
+    out.afterOn = { checked: ck.checked, stored: localStorage.getItem('ba_post'), active: onState(), cfg: probePost() };
     out.userStored = localStorage.getItem('ba_post_user');
     return out;
   })()`);
   const jpost = (x) => x ? JSON.stringify(x.cfg ? { ch: x.cfg.ch, e: x.cfg.e, s: x.cfg.s, p: x.cfg.p } : null) : '';
-  const postOk = postOut.panelGone && postOut.on0 === true && postOut.off0 === false && postOut.active0 === true
-    && postOut.afterOff.on === false && postOut.afterOff.off === false && postOut.afterOff.stored === '0' && postOut.afterOff.active === false
-    && postOut.afterOn.on === true && postOut.afterOn.off === false && postOut.afterOn.stored === '1' && postOut.afterOn.active === true
+  const postOk = postOut.panelGone && postOut.btnGone && postOut.ckExists && postOut.on0 === true && postOut.active0 === true
+    && postOut.afterOff.checked === false && postOut.afterOff.stored === '0' && postOut.afterOff.active === false
+    && postOut.afterOn.checked === true && postOut.afterOn.stored === '1' && postOut.afterOn.active === true
     && jpost(postOut.afterOn.cfg) === jpost(postOut.base) && postOut.userStored === null;
   check('ui26-post-toggle-game-values', postOk, postOut);
 
@@ -373,22 +375,22 @@ app.whenReady().then(async () => {
     && fxOut.reopen.checked === false && fxOut.reopen.ls === '0' && fxOut.restored.checked === true && fxOut.restored.ls === '1';
   check('ui26-fx-toggle', fxOk, fxOut);
 
-  // ── 9) S02-F3：hudRestore 首擊提示（data-hint＋title 含連點）──
+  // ── 9) 2026-12-23：hudRestore 單擊即還原（不再需要連點兩下／首擊提示）──
   const hudOut = await js(`(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const out = {};
     document.getElementById('btnHudHide')?.click(); await sleep(300);
     const rb = document.getElementById('hudRestore');
     out.title = rb?.title || '';
-    rb?.click(); await sleep(100);
-    out.hint = rb?.dataset?.hint || ''; out.flash = rb?.classList.contains('flash');
-    out.stillHidden = document.getElementById('hud')?.classList.contains('hud-manual-hidden');
+    out.hidden0 = document.getElementById('hud')?.classList.contains('hud-manual-hidden');
     rb?.click(); await sleep(500);
     out.restored = !document.getElementById('hud')?.classList.contains('hud-manual-hidden');
+    out.hintGone = !rb?.dataset?.hint && !rb?.classList.contains('flash');
     return out;
   })()`);
-  const hudOk = /連點/.test(hudOut.title || '') && !!hudOut.hint && hudOut.flash === true && hudOut.stillHidden === true && hudOut.restored === true;
-  check('ui26-hud-restore-hint', hudOk, hudOut);
+  const hudOk = hudOut.hidden0 === true && hudOut.restored === true && hudOut.hintGone === true
+    && hudOut.title === '顯示介面' && !/連點/.test(hudOut.title);
+  check('ui26-hud-restore-single-click', hudOk, hudOut);
 
   // ── 10) console：ensurePostWrap warning 應消失；無 error ──
   const ppWarn = warns.filter((w) => /ensurePostWrap/.test(w));

@@ -1,7 +1,7 @@
 # BA Memorial Lobby Player
 
-《蔚藍檔案》(Blue Archive) 記憶大廳（Memorial Lobby）**播放器** —— Electron + PixiJS + Spine。
-重現遊戲內的大廳體驗：角色在房間裡待機、對你的動作有反應、開口說話（即時嘴型）、多語言字幕氣泡，並支援影片匯出。
+《蔚藍檔案》(Blue Archive) 紀念大廳（Memorial Lobby）**播放器** —— Electron + PixiJS + Spine。
+重現遊戲內 280+ 間紀念大廳：待機演出、開場動畫、眼神跟隨、觸碰互動、日文與韓文語音及即時嘴型、五種語言的對話字幕；桌面版可匯出影片。
 
 > 線上版（GitHub Pages）：<https://augus1217.github.io/BA-MemorialLobby-Player/>
 > 資源建置管線請見姊妹倉庫 [BA-MemorialLobby-Assets](https://github.com/Augus1217/BA-MemorialLobby-Assets)。
@@ -188,7 +188,7 @@ sudo dnf install alsa-lib nss gtk3 libXScrnSaver mesa-libgbm
 # BA Memorial Lobby Player (English)
 
 A Blue Archive Memorial Lobby **player** — Electron + PixiJS + Spine.
-Recreates the in-game lobby experience: idle characters that react to you, talking with real-time lip-sync, multilingual subtitle bubbles, and video export.
+Recreates 280+ in-game memorial lobbies: idle performance, opening animation, eyes that follow your cursor, touch interaction, Japanese and Korean voices with real-time lip-sync, and dialogue subtitles in five languages; video export on the desktop app.
 
 > Live web build: <https://augus1217.github.io/BA-MemorialLobby-Player/>
 > Asset pipeline: sister repo [BA-MemorialLobby-Assets](https://github.com/Augus1217/BA-MemorialLobby-Assets).

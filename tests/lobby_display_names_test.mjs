@@ -4,7 +4,7 @@
 // 其餘（活動/限定廳）以前只顯示 `CH0344_home` 這種代號。T3 從遊戲表格
 // （MemoryLobbyDBSchema.LocalizeEtcId → ExcelDB LocalizeEtcExcel.Key）解出
 // 官方名稱，這支測試釘住三件事：
-//   1. 資料契約（176 筆、jp 全滿、tw 169——GL 表落後 7 廳）
+//   1. 資料契約（177 筆＝176 官方＋Arona_home 手動；jp 全滿、tw 170）
 //   2. 每個鍵都能對到 lobby_index 的廳（鍵形不一致＝靜默不生效）
 //   3. app.js 的解析順序（學生檔 > 官方廳名 > 代號）與短名剝除沒被改壞
 import fs from 'node:fs';
@@ -22,11 +22,11 @@ const ok = (cond, msg) => { assert(cond, msg); pass++; };
 // ---- 1. 資料契約 ----
 {
   const n = Object.keys(NAMES).length;
-  ok(n === 176, `應有 176 廳，實際 ${n}`);
+  ok(n === 177, `應有 177 廳，實際 ${n}`);
   const jp = Object.values(NAMES).filter(v => v.jp).length;
-  ok(jp === 176, `jp 應全滿（176），實際 ${jp}`);
+  ok(jp === 177, `jp 應全滿（177），實際 ${jp}`);
   const tw = Object.values(NAMES).filter(v => v.tw).length;
-  ok(tw === 169, `tw 應為 169（GL 表落後 7 廳），實際 ${tw}`);
+  ok(tw === 170, `tw 應為 170（169 官方＋Arona_home），實際 ${tw}`);
   // 每筆都要有出處，否則無法回溯
   const noSrc = Object.entries(NAMES).filter(([, v]) => !v.src?.jp).map(([k]) => k);
   ok(noSrc.length === 0, `缺出處：${noSrc.slice(0, 3).join(',')}`);
@@ -74,16 +74,18 @@ function grab(name, endMark) {
 
 // ---- 4. 呼叫端：三處都要有官方廳名這層（漏一處＝那個清單還是顯示代號） ----
 {
+  // 2026-12-25 起三處改走 lobbyDisplayLabel()（內部第一層就是 lobbyDisplayName(key, true)）；
+  // 只認 lobbyDisplayLabel／lobbyDisplayName 兩者之一（皆代表已接官方廳名）。
   const sites = [
     ['charNameEl.textContent = label ||', 'HUD 標題'],
-    ['const disp = studentDisplay(rec) ||', '設定→管理空間清單'],
-    ['g.display = studentDisplay(rec) ||', '側欄群組名'],
+    ['const disp = lobbyDisplayLabel(', '設定→管理空間清單'],
+    ['g.display = lobbyDisplayLabel(', '側欄群組名'],
   ];
   for (const [marker, label] of sites) {
     const i = src.indexOf(marker);
     ok(i > 0, `找不到 ${label} 的賦值`);
     const line = src.slice(i, src.indexOf('\n', i));
-    ok(line.includes('lobbyDisplayName'), `${label} 沒接上官方廳名（會退回代號）`);
+    ok(line.includes('lobbyDisplayLabel') || line.includes('lobbyDisplayName'), `${label} 沒接上官方廳名（會退回代號）`);
   }
 }
 
