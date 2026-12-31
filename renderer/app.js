@@ -17124,10 +17124,11 @@ function initLobbyParticles(lobbyKey) {
       let bx0, by0, kz = 1;
       if (w3) {
         // P4（notes_native_p2 §4.4）：工作頁透視 kz＝wpZc/(wpZc + z_ui_local)（z 越大越遠→縮小）；
-        // wpZc＝UI Root z 11.43 world ÷ S＝11.43×wpLc UI-local 單位（1/S＝wpLc＝801.5 @1920×1040）。
+        // wpZc＝UI Root z 11.43 world ÷ S＝11.43×wpLc UI-local 單位（1/S＝wpLc＝801.5 @1920×1040；
+        // 常數＝WP_UI_ROOT_Z，見 WP_PERSP_GRID 旁註解）。
         // 支點＝攝影機軸＝UI Root local (0,0)＝骨架 (0,962)（Arona_workpage_daytime GO local pos (0,−962)）。
         // z=0 → kz=1、by0=−w3[1] 逐位不變；只影響 z≠0 的 7 顆（日 1／夜 6）。
-        const wpZc = 11.43 * wpLc;
+        const wpZc = WP_UI_ROOT_Z * wpLc;
         kz = wpZc / (wpZc + (w3[2] || 0));
         bx0 = w3[0] * kz;
         by0 = -(962 + (w3[1] - 962) * kz);
@@ -17172,7 +17173,7 @@ function initLobbyParticles(lobbyKey) {
             if (Array.isArray(s0.axes3d) && s0.axes3d.length === 3) {
               sys._wpPersp3d = true;
               sys._wpAxes3d = s0.axes3d;
-              sys._wpZc = 11.43 * wpLc;
+              sys._wpZc = WP_UI_ROOT_Z * wpLc;
               sys._wpPivot = (sys.renderer && sys.renderer.pivot) || [0, 0, 0];
             } else {
               // 相容退路（舊資料無 axes3d）：維持 P1 的無因次 2D 仿射矩陣（det = cross/scaleDiv² > 0）。
@@ -18313,7 +18314,7 @@ function particleAxes3(d, sys) {
 // 相機位置（與 world3d 同框）：工作頁＝(0, 962, −wpZc)（wpZc=11.43×wpLc；notes_native_p2 §4.4）；
 // 277 廳＝kz=8720/(8720−z) ⇒ 相機在 z=+8720（initLobbyParticles）。
 function particleCamPos(sys) {
-  if (sys && sys.wpGroup) return [0, 962, -(11.43 * (sys.wpLocalScale || 801.5))];
+  if (sys && sys.wpGroup) return [0, 962, -(WP_UI_ROOT_Z * (sys.wpLocalScale || 801.5))];
   return [0, 0, 8720];
 }
 // 粒子中心（world3d 框）：emitter world3d + sScale·Σ q_i·axis_i（q＝GO 空間座標）。
@@ -18808,13 +18809,14 @@ function spawnParticle(sys, opts) {
     return { sp: m, tex: t0, ug: m.__dsfx.ug, dsfx: m };
   }
   // 機制 B（2026-12-29）：工作頁 tilted 3D 系統（夜 Floor Shadow 等：d._wpPersp3d＝sys.def._wpPersp3d）的細分透視網格層。
-  // 幾何每顆粒子獨立（createSubdividedQuadGeometry：81 頂點/128 三角形；不共用 _quadGeomCache 的
-  // 4 頂點方形）；頂點位置由 tickLobbyParticles 的 persp 分支（updateWpPersp3dLayer）寫入。
+  // 幾何每顆粒子獨立（createSubdividedQuadGeometry：81 網格頂點＋256 交點槽位/128 三角形；不共用
+  // _quadGeomCache 的 4 頂點方形）；網格頂點位置由 tickLobbyParticles 的 persp 分支
+  // （updateWpPersp3dLayer）寫入，額外交點槽位由其 Sutherland–Hodgman 近平面裁切填（2027-01-01）。
   // 銷毀：destroyParts 看到 L.perspGeo 會自行 geo.destroy()（Mesh.destroy 不銷毀幾何）。
   function makeLayerDsfxPersp(t0) {
     const txP = Math.max(1, ((d.uvTiles && d.uvTiles[0]) || 1) | 0);
     const tyP = Math.max(1, ((d.uvTiles && d.uvTiles[1]) || 1) | 0);
-    const geo = createSubdividedQuadGeometry(WP_PERSP_GRID, txP, tyP);
+    const geo = createSubdividedQuadGeometry(WP_PERSP_GRID, txP, tyP, WP_PERSP_GRID * WP_PERSP_GRID * 4);
     const m = createDsfxMesh({
       geometry: geo,
       textures: dsfxTex || { _Tex_Main: t0, _Texture: t0 },
@@ -19652,8 +19654,31 @@ function wpBgfxCompensate() {
 //   透視 kzi = wpZc / max(100, wpZc + Z)，容器座標 sx = X·kzi − bx0、sy = −(962 + (Y−962)·kzi) − by0。
 // axes3d[i]＝R_node·e_i×fullNet×pxu（＝vAxes[i] 加 Z 分量）⇒ ux=axes3d[0]/sc3、uy=axes3d[1]/sc3 為單位軸；
 // 故 X = w3[0] + rx·ux[0] + ry·uy[0]（不再乘 sc3——多乘一次會大 700 倍）。
-// 幾何＝createSubdividedQuadGeometry(8)（81 頂點/128 三角形）；只在 Wu/Hu/theta 變動時重寫＋buffer.update()。
+// 幾何＝createSubdividedQuadGeometry(8, tx, ty, 256)（81 網格頂點＋256 交點槽位/128 三角形；只在
+// Wu/Hu/theta 變動時重寫＋buffer.update()）。近平面裁切（2027-01-01）：Unity 相機 Camera#145
+// near=9（notes_arona_near_plane.md §1）在 GPU clip space 以「視空間深度 wz ≥ 9」裁三角形；Player
+// 側等價＝逐三角形以 Z 對 Zmin 做 Sutherland–Hodgman 多邊形裁切（wz＝11.43+Z/wpLc 對 Z 單調，
+// 條件等價；w＝1/wz 沿邊線性 ⇒ 交點屬性線性內插後重投影與 GPU 完全一致）：
+//   第一階段照原式算 81 網格頂點寫進 positions 槽位 0..80（槽位不變——既有探針讀四角），
+//   (X,Y,Z) 留在 L.perspXYZ 暫存（容量 side²+256，不重配）；同時把 geo.uvs 讀進 L.perspUV
+//   （交點 UV 內插的來源）。
+//   第二階段逐三角形（索引序同 createSubdividedQuadGeometry：i00,i10,i11／i00,i11,i01）：
+//   3 頂點全 ≥ Zmin → 原樣輸出；全 < Zmin → 不輸出；否則裁成 3 或 4 頂點多邊形（扇形三角化，
+//   維持原繞向）。交點頂點 t=(Zmin−Z_A)/(Z_B−Z_A)，X/Y/Z 沿邊線性內插後用同一 kzi 投影式算
+//   螢幕位置（絕不可線性內插兩端螢幕座標——透視非線性，面積會錯 ~0.23%）；UV＝兩端網格 UV
+//   以同一 t 內插（直接讀 geo.uvs 對應槽位）；每個交點寫入未用過的額外槽位（≥ side²，不共用）。
+//   索引尾端未用到處填 0（退化三角形）；全網格無頂點 < Zmin 時索引與 createSubdividedQuadGeometry
+//   預設排法逐位相同。perspKey 快取鍵不變（裁切結果只依賴同樣的 Wu/Hu/theta）。
 const WP_PERSP_GRID = 8;
+// Unity 真值常數（2027-01-01 機制 B 近平面裁切；notes_arona_near_plane.md §1、notes_fs_edge_sort_cull.md:185,326）：
+//   WP_UI_ROOT_Z＝UI Root 的 Transform#76 local z＝11.43（level1 _level1.bin）；Player 的 UI 單位→視空間
+//   深度 wz = 11.43 + Z/wpLc ⇒ 視空間深度 w 沿三角形邊「線性」（透視正確屬性：clip space 交點內插
+//   等價於沿邊線性內插 world X/Y/Z 後重投影）。WP_CAM_NEAR＝Camera#145 的 near clip plane＝9、
+//   far＝100：Unity 相機近平面裁切 100% 發生在 GPU clip space（條件＝視空間深度 wz ≥ 9），
+//   builder 0xac1f3c 與 vertex shader 都不做裁切。Zmin＝(WP_CAM_NEAR−WP_UI_ROOT_Z)·wpLc＝
+//   (9−11.43)×801.5＝−1947.645 UI-px（@1920×1040）。裁切一律啟用（遊戲一律裁），不做開關。
+const WP_UI_ROOT_Z = 11.43;
+const WP_CAM_NEAR = 9;
 function updateWpPersp3dLayer(sys, L, p, rotOL, bx, by) {
   const d = sys.def;
   const geo = L && L.perspGeo;
@@ -19677,9 +19702,31 @@ function updateWpPersp3dLayer(sys, L, p, rotOL, bx, by) {
   const bx0 = sys.container.position.x, by0 = sys.container.position.y;
   const pos = geo.positions;
   const count = pos.length >> 1;
-  const side = Math.round(Math.sqrt(count));
-  if (!(side >= 2) || side * side !== count) return;
-  const N = side - 1;
+  const idx = geo.indices;
+  // 幾何佈局偵測（createSubdividedQuadGeometry 兩種排法）：
+  //   extraVerts=0 → count＝side²（舊 81 頂點網格：沒有交點槽位＝無法表達裁切結果，
+  //     維持舊行為——只寫網格頂點、不動索引＝索引維持建立時的預設排法）；
+  //   extraVerts>0 → count＝side²+N²·4、idx.length＝N²·12（槽位 side².. 是交點暫存），
+  //     第二階段做近平面裁切。runtime 只由 makeLayerDsfxPersp 建立（恆帶 256 槽位）。
+  const sq = Math.round(Math.sqrt(count));
+  let side, N, gridCount, doClip;
+  if (sq >= 2 && sq * sq === count) {
+    side = sq; N = side - 1; gridCount = count; doClip = false;
+  } else {
+    const n2 = idx.length / 12;
+    const nS = Number.isInteger(n2) ? Math.round(Math.sqrt(n2)) : -1;
+    if (!(nS >= 2) || nS * nS !== n2) return;
+    side = nS + 1;
+    if (side * side + n2 * 4 !== count) return;
+    N = nS; gridCount = side * side; doClip = true;
+  }
+  const maxVerts = count;   // 頂點容量＝positions 長度（網格 side²＋交點 N²·4）
+  // per-layer 暫存（容量固定，不逐幀重配）：perspXYZ＝每頂點 (X,Y,Z)、perspUV＝每頂點 (u,v)。
+  if (!(L.perspXYZ && L.perspXYZ.length >= maxVerts * 3)) L.perspXYZ = new Float64Array(maxVerts * 3);
+  if (!(L.perspUV && L.perspUV.length >= maxVerts * 2)) L.perspUV = new Float64Array(maxVerts * 2);
+  const XYZ = L.perspXYZ, UV = L.perspUV;
+  const uvs = geo.uvs;
+  // 第一階段：81 個網格頂點（槽位不變）
   for (let iv = 0; iv <= N; iv++) {
     const ly0 = (iv / N - 0.5 + (piv[1] || 0)) * Hu;
     for (let iu = 0; iu <= N; iu++) {
@@ -19694,9 +19741,61 @@ function updateWpPersp3dLayer(sys, L, p, rotOL, bx, by) {
       const i = (iv * side + iu) * 2;
       pos[i] = X * kzi - bx0;
       pos[i + 1] = -(962 + (Y - 962) * kzi) - by0;
+      const vi = iv * side + iu;
+      XYZ[vi * 3] = X; XYZ[vi * 3 + 1] = Y; XYZ[vi * 3 + 2] = Z;
+      UV[vi * 2] = uvs[i]; UV[vi * 2 + 1] = uvs[i + 1];
     }
   }
+  // 第二階段：逐三角形 Sutherland–Hodgman 對 Zmin 裁切（GPU clip space 等價；一律啟用）
+  const Zmin = (WP_CAM_NEAR - WP_UI_ROOT_Z) * (wpZc / WP_UI_ROOT_Z);
+  let k = 0, nextExtra = gridCount, extraTouched = false;
+  if (!doClip) {   // 舊 81 頂點幾何（無交點槽位）：索引維持建立時預設排法，只 update 位置
+    try { geo.getBuffer('aPosition').update(); } catch {}
+    return;
+  }
+  for (let iv = 0; iv < N; iv++) {
+    for (let iu = 0; iu < N; iu++) {
+      const i00 = iv * side + iu, i10 = i00 + 1, i11 = i00 + side + 1, i01 = i00 + side;
+      for (const [ia, ib, ic] of [[i00, i10, i11], [i00, i11, i01]]) {
+        const Za = XYZ[ia * 3 + 2], Zb = XYZ[ib * 3 + 2], Zc = XYZ[ic * 3 + 2];
+        const inA = Za >= Zmin, inB = Zb >= Zmin, inC = Zc >= Zmin;
+        const nIn = (inA ? 1 : 0) + (inB ? 1 : 0) + (inC ? 1 : 0);
+        if (nIn === 3) { idx[k++] = ia; idx[k++] = ib; idx[k++] = ic; continue; }
+        if (nIn === 0) continue;   // 整三角形在近平面前 → 不畫
+        // 跨 Zmin → 裁成 3 或 4 頂點多邊形（維持 ia→ib→ic 繞向）→ 扇形三角化
+        const poly = [];
+        const walk = (iA, iB, aIn, bIn) => {
+          if (aIn) poly.push(iA);
+          if (aIn !== bIn) {
+            const A3 = iA * 3, B3 = iB * 3;
+            const t = (Zmin - XYZ[A3 + 2]) / (XYZ[B3 + 2] - XYZ[A3 + 2]);
+            const X = XYZ[A3] + t * (XYZ[B3] - XYZ[A3]);
+            const Y = XYZ[A3 + 1] + t * (XYZ[B3 + 1] - XYZ[A3 + 1]);
+            const Z = Zmin;
+            const kzi = wpZc / Math.max(100, wpZc + Z);
+            const v = nextExtra++;
+            XYZ[v * 3] = X; XYZ[v * 3 + 1] = Y; XYZ[v * 3 + 2] = Z;
+            pos[v * 2] = X * kzi - bx0;
+            pos[v * 2 + 1] = -(962 + (Y - 962) * kzi) - by0;
+            // UV＝兩端網格 UV 沿同一 t 內插（屬性沿邊線性；直接讀 UV 暫存＝geo.uvs 對應槽位）
+            const A2 = iA * 2, B2 = iB * 2;
+            UV[v * 2] = UV[A2] + t * (UV[B2] - UV[A2]);
+            UV[v * 2 + 1] = UV[A2 + 1] + t * (UV[B2 + 1] - UV[A2 + 1]);
+            uvs[v * 2] = UV[v * 2]; uvs[v * 2 + 1] = UV[v * 2 + 1];
+            poly.push(v);
+          }
+        };
+        walk(ia, ib, inA, inB); walk(ib, ic, inB, inC); walk(ic, ia, inC, inA);
+        for (let q = 1; q < poly.length - 1; q++) { idx[k++] = poly[0]; idx[k++] = poly[q]; idx[k++] = poly[q + 1]; }
+        if (nextExtra > gridCount) extraTouched = true;
+      }
+    }
+  }
+  // 尾端未用到處填 0（退化三角形：3 個索引都指槽位 0 → GPU 面積 0）
+  for (; k < idx.length; k++) idx[k] = 0;
   try { geo.getBuffer('aPosition').update(); } catch {}
+  try { if (extraTouched) geo.getBuffer('aUV').update(); } catch {}
+  try { geo.indexBuffer.update(); } catch {}
 }
 
 function wo31Compensate() {

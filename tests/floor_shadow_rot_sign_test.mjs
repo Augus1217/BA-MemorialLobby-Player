@@ -24,7 +24,8 @@ const toUnityScreen = ([px, py]) => [960 + kU * px, 520 + kU * (py + 962)];
 // ── 1. updateWpPersp3dLayer：FS 四角 = libunity S+（0xac1f3c e2e emu）──
 const pSrc = src.match(/function updateWpPersp3dLayer\(sys, L, p, rotOL, bx, by\) \{[\s\S]*?\n\}/);
 assert.ok(pSrc, '找不到 updateWpPersp3dLayer');
-const updatePersp = new Function(`${pSrc[0]}; return updateWpPersp3dLayer;`)();
+// 擷取的函式引用模組級常數 WP_UI_ROOT_Z/WP_CAM_NEAR（2027-01-01 近平面裁切）→ harness 補同值宣告
+const updatePersp = new Function(`const WP_UI_ROOT_Z = 11.43; const WP_CAM_NEAR = 9;\n${pSrc[0]}; return updateWpPersp3dLayer;`)();
 const fsP = WP.fx.night.systems.find((s) => s.name === 'Floor Shadow' && (s.group || 'BGFX') === 'BGFX'
   && s.goActive !== false && s.ancInactive !== true);
 assert.ok(fsP, '找不到夜間 Floor Shadow 資料');
@@ -63,7 +64,7 @@ const oldSrc = pSrc[0]
   .replace('const rx = lx * cT + ly0 * sT;', 'const rx = lx * cT - ly0 * sT;')
   .replace('const ry = -lx * sT + ly0 * cT;', 'const ry = lx * sT + ly0 * cT;');
 ok(oldSrc !== pSrc[0], '突變替換必須命中（源碼仍是 R(−θ) 公式）');
-const updateOld = new Function(`${oldSrc}; return updateWpPersp3dLayer;`)();
+const updateOld = new Function(`const WP_UI_ROOT_Z = 11.43; const WP_CAM_NEAR = 9;\n${oldSrc}; return updateWpPersp3dLayer;`)();
 const gotOld = runPersp(updateOld);
 let diffOld = 0;
 for (const k of Object.keys(truthSPlus)) {
@@ -85,7 +86,7 @@ ok(/const ex = -\(\(p && p\.rotX0 \|\| 0\) \+ sepRotX\);/.test(src)
 // ── 4. 背面剔除：同一條鏈下 277 廳 33 顆 Local billboard 全正面可見（含 BLK Dust L/C/R）──
 const at = src.indexOf('function unityGammaToLinear(');
 const end = src.indexOf('function spawnParticle(');
-const cull = new Function(`${src.slice(at, end)}; return { particleCullMode, particleCullBack, particleAxes3, particleCamPos, particleCenter3d, particleBackfaceCulled };`)();
+const cull = new Function(`const WP_UI_ROOT_Z = 11.43;\n${src.slice(at, end)}; return { particleCullMode, particleCullBack, particleAxes3, particleCamPos, particleCenter3d, particleBackfaceCulled };`)();
 const cullModeOf = (s) => {
   if (s.matFloats && typeof s.matFloats._Cull_Mode === 'number') return s.matFloats._Cull_Mode;
   const pf = s.matParams && s.matParams.floats;

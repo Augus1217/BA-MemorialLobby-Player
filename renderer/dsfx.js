@@ -117,12 +117,18 @@ function quadGeometry(tx, ty) {
 // 版面：side=(n+1) 頂點/邊 → side² 頂點、n²×2 三角形；索引繞序 (i00,i10,i11),(i00,i11,i01)
 // 與 quadGeometry 的 [0,1,2,0,2,3]（(u,v)=(0,0),(1,0),(1,1),(0,1)）完全一致。
 // UV：aUV = (u/tx, (1-v)/ty)（tx=ty=1 時＝(u,1-v)，與既有 quad 方向一致；P8 的 uCD[1] 補償無縫沿用）。
-export function createSubdividedQuadGeometry(n = 8, tx = 1, ty = 1) {
+// extraVerts（2027-01-01，機制 B 近平面裁切）：預留的**額外頂點槽位**數（預設 0），給 app.js 的
+// updateWpPersp3dLayer 存 Sutherland–Hodgman 交點頂點用（每輸入三角形最多 2 個交點 → 呼叫端傳
+// N*N*4）。extraVerts>0 時 positions/uvs 長度 = (side²+extraVerts)×2、indices 容量 = N²×12（每輸入
+// 三角形最多輸出 2 個三角形＝裁切後 3 或 4 頂點扇形），多出槽位與索引尾端由呼叫端填。
+// extraVerts=0（含未傳）時三個陣列與舊版逐位相同 → 既有呼叫者零影響。
+export function createSubdividedQuadGeometry(n = 8, tx = 1, ty = 1, extraVerts = 0) {
   const N = Math.max(1, n | 0);
   const side = N + 1;
-  const positions = new Float32Array(side * side * 2);   // 先填 0；由 app.js persp 分支寫入
-  const uvs = new Float32Array(side * side * 2);
-  const indices = new Uint32Array(N * N * 6);
+  const ev = Math.max(0, extraVerts | 0);
+  const positions = new Float32Array((side * side + ev) * 2);   // 先填 0；由 app.js persp 分支寫入
+  const uvs = new Float32Array((side * side + ev) * 2);
+  const indices = new Uint32Array(N * N * (ev > 0 ? 12 : 6));
   for (let iv = 0; iv < side; iv++) {
     for (let iu = 0; iu < side; iu++) {
       const i = iv * side + iu;

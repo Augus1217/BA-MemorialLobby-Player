@@ -143,12 +143,13 @@ console.log('[P3] scalingMode=1 用 UIRoot 執行期 1/S（wpLc=activeHeight/2�
 console.log('[P4] 工作頁透視 kz＝wpZc/(wpZc+z)、支點 962');
 {
   // 工作頁迴圈（for (const s0 of wpFxDef.systems)）內的真實 kz 段
+  //（2027-01-01：11.43 字面改用模組常數 WP_UI_ROOT_Z＝UI Root Transform#76 local z，值同 11.43）
   const wpLoopAt = src.indexOf('for (const s0 of wpFxDef.systems)');
   assert.ok(wpLoopAt > 0, '找不到 workpage 系統迴圈');
   const seg = src.slice(wpLoopAt, wpLoopAt + 6000);
-  const km = seg.match(/const wpZc = 11\.43 \* wpLc;\s*\n\s*kz = wpZc \/ \(wpZc \+ \(w3\[2\] \|\| 0\)\);\s*\n\s*bx0 = w3\[0\] \* kz;\s*\n\s*by0 = -\(962 \+ \(w3\[1\] - 962\) \* kz\);/);
-  assert.ok(km, '找不到工作頁 kz 公式（wpZc=11.43*wpLc；支點 962）');
-  const kzFn = new Function('wpLc', 'w3', `let kz, bx0, by0;\n${km[0]}\nreturn { kz, bx0, by0 };`);
+  const km = seg.match(/const wpZc = WP_UI_ROOT_Z \* wpLc;\s*\n\s*kz = wpZc \/ \(wpZc \+ \(w3\[2\] \|\| 0\)\);\s*\n\s*bx0 = w3\[0\] \* kz;\s*\n\s*by0 = -\(962 \+ \(w3\[1\] - 962\) \* kz\);/);
+  assert.ok(km, '找不到工作頁 kz 公式（wpZc=WP_UI_ROOT_Z*wpLc；支點 962）');
+  const kzFn = new Function('wpLc', 'w3', `const WP_UI_ROOT_Z = 11.43;\nlet kz, bx0, by0;\n${km[0]}\nreturn { kz, bx0, by0 };`);
   const f = kzFn(801.5, floorShadow.world3d);   // [-761.609, 1044.066, 340.272]
   ok(f.kz < 1 && near(f.kz, 0.964187, 1e-5), `P4a z=340.272 → kz=${f.kz.toFixed(6)} < 1（≈0.9642）`);
   const expBx = floorShadow.world3d[0] * f.kz;
@@ -538,7 +539,8 @@ console.log('[P10] 工作頁 3D 逐頂點透視 8×8 網格（機制 B；夜 Flo
     'P10b 索引繞序 (i00,i10,i11),(i00,i11,i01) 與 aUV=(u,1−v) 同 quadGeometry 方向（(u0,v0)→uv(0,1)、(u1,v0)→uv(1/8,1)）');
   const pSrc = src.match(/function updateWpPersp3dLayer\(sys, L, p, rotOL, bx, by\) \{[\s\S]*?\n\}/);
   assert.ok(pSrc, '找不到 updateWpPersp3dLayer');
-  const updatePersp = new Function(`${pSrc[0]}; return updateWpPersp3dLayer;`)();
+  // 擷取的函式引用模組級常數 WP_UI_ROOT_Z/WP_CAM_NEAR（2027-01-01 近平面裁切）→ harness 補同值宣告
+  const updatePersp = new Function(`const WP_UI_ROOT_Z = 11.43; const WP_CAM_NEAR = 9;\n${pSrc[0]}; return updateWpPersp3dLayer;`)();
   const fsP = floorShadow;
   ok(Array.isArray(fsP.axes3d) && fsP.axes3d.length === 3
     && fsP.axes3d.every((r, i) => Math.abs(r[0] - fsP.vAxes[i][0]) < 1e-3 && Math.abs(r[1] - fsP.vAxes[i][1]) < 1e-3)
@@ -630,7 +632,7 @@ console.log('[P10] 工作頁 3D 逐頂點透視 8×8 網格（機制 B；夜 Flo
   ok(/function makeLayerDsfxPersp\(t0\) \{/.test(src) && /if \(d\._wpPersp3d\) return makeLayerDsfxPersp\(t0\);/.test(src),
     'P10n spawnParticle：d._wpPersp3d（＝sys.def）→ makeLayerDsfxPersp（createDsfxMesh + createSubdividedQuadGeometry）');
   const dsfxSrcP10 = fs.readFileSync(path.join(root, 'renderer/dsfx.js'), 'utf8');
-  ok(/export function createSubdividedQuadGeometry\(n = 8, tx = 1, ty = 1\)/.test(dsfxSrcP10)
+  ok(/export function createSubdividedQuadGeometry\(n = 8, tx = 1, ty = 1(, extraVerts = 0)?\)/.test(dsfxSrcP10)
     && /const _quadGeomCache = new Map\(\);\s*\nfunction quadGeometry\(tx, ty\) \{\s*\n\s*const k = `\$\{tx\}x\$\{ty\}`;/.test(dsfxSrcP10)
     && !/createSubdividedQuadGeometry[\s\S]{0,400}_quadGeomCache/.test(dsfxSrcP10.split('export function createSubdividedQuadGeometry')[1] || ''),
     'P10o dsfx.js：新建 createSubdividedQuadGeometry；_quadGeomCache 共用的 4 頂點 quadGeometry 未動');
@@ -647,7 +649,7 @@ console.log('[P11] 粒子背面剔除（renderMode=0 + _Cull_Mode=2；local −Z
   const at = src.indexOf('function unityGammaToLinear(');
   const end = src.indexOf('function spawnParticle(');
   assert.ok(at > 0 && end > at, '找不到粒子 helper 區（unityGammaToLinear..spawnParticle）');
-  const cull = new Function(`${src.slice(at, end)}; return { unityGammaToLinear, particleCullMode, particleCullBack, particleAxes3, particleCamPos, particleCenter3d, particleBackfaceCulled };`)();
+  const cull = new Function(`const WP_UI_ROOT_Z = 11.43;\n${src.slice(at, end)}; return { unityGammaToLinear, particleCullMode, particleCullBack, particleAxes3, particleCamPos, particleCenter3d, particleBackfaceCulled };`)();
 
   // (1) 規則閘門：只認 renderMode=0 且 _Cull_Mode 明確 === 2（缺鍵不剔除）
   ok(cull.particleCullBack({ renderMode: 0, matFloats: { _Cull_Mode: 2 } }) === true,
