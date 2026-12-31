@@ -11,12 +11,22 @@ let _activeCacheName = null;
 // 終止/重啟（記憶體狀態歸零）。ba-web 的清理邏輯保證同時只有一個
 // ba-assets-v* 快取，故重啟後可從 Cache Storage 自行找回，避免
 // 「active cache 不知道 → 全部 network → Pages 上 assets/ 404」的風暴。
+function compareCacheVer(a, b) {
+  const pa = a.slice(CACHE_PREFIX.length).split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = b.slice(CACHE_PREFIX.length).split('.').map((x) => parseInt(x, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return a.localeCompare(b);
+}
 async function activeName() {
   if (_activeCacheName) return _activeCacheName;
   try {
     const names = await caches.keys();
     const mine = names.filter((n) => n.startsWith(CACHE_PREFIX));
-    if (mine.length) _activeCacheName = mine.sort().pop();
+    if (mine.length) _activeCacheName = mine.sort(compareCacheVer).pop();
   } catch {}
   return _activeCacheName;
 }

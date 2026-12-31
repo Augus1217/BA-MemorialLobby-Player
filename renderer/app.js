@@ -3874,12 +3874,12 @@ function syncWpTimeToggle() {
 }
 // 骨架選取：同一座 Arona_home 的兩個變體共用 lobby_index 以外的骨架檔（Arona_home_night
 // 只是骨架資源鍵，不是一座廳，絕不進值日生／排行／桌布清單／匯出選擇器）。
-function wpSpineEntry(lobbyName = currentLobby) {
+function wpSpineEntry(lobbyName = currentLobby, variant = wpVariant) {
   if (!workpageFor(lobbyName) || !LOBBY_INDEX) return null;
-  if (wpVariant === 'night') return LOBBY_INDEX.Arona_home_night || LOBBY_INDEX.Arona_home;
+  if (variant === 'night') return LOBBY_INDEX.Arona_home_night || LOBBY_INDEX.Arona_home;
   return LOBBY_INDEX.Arona_home;
 }
-function wpSpineKey() { return wpVariant === 'night' ? 'Arona_home_night' : 'Arona_home'; }
+function wpSpineKey(variant = wpVariant) { return variant === 'night' ? 'Arona_home_night' : 'Arona_home'; }
 let wpActiveBox = null;    // 目前套用的 prefab DialogBox 欄位
 let wpLog = [];            // 探針用事件記錄（上限 300）
 // Stand 站立立繪（SpineChatDialogContainer → CharacterSpine_arona_npc / _NP0035_npc）
@@ -4963,63 +4963,100 @@ async function wpSetVariant(next, { persist = true, force = false } = {}) {
   if (!force && next === wpVariant && currentLobby === 'Arona_home' && spine) return false;
   if (exporting || animActive) return false;
   const prev = wpVariant;
+  // 先驗證目標索引條目，避免缺條目時先毀掉現有骨架或寫壞 localStorage。
+  const wpEntry = (currentLobby === 'Arona_home' && spine) ? wpSpineEntry('Arona_home', next) : null;
+  if (currentLobby === 'Arona_home' && spine && (!wpEntry || !wpEntry.skel || !wpEntry.atlas)) {
+    console.warn('[wp-time] 找不到目標變體骨架條目:', next);
+    syncWpTimeToggle();
+    return false;
+  }
   // 讓正在進行的 loadLobby(wpSetVariant) 重建流程作廢
-  wpSwitchTok++;
-  wpVariant = next;
-  if (persist) { try { localStorage.setItem(WP_TIME_KEY, next); } catch {} }
-  syncWpTimeToggle();
-  // 綁定重建代次，避免 concurrent 切換／換廳時舊流程超車。
   const token = ++wpSwitchTok;
   const alive = () => token === wpSwitchTok && currentLobby === 'Arona_home' && !!spine;
-  if (currentLobby !== 'Arona_home' || !spine) return true;
-  await fadeIn();
-  if (!alive()) return false;
-  wpReset();
-  wpDestroyStandee();
-  teardownLobbyParticles();
-  const wpEntry = wpSpineEntry('Arona_home');
-  const skelUrl = assetUrl(`assets/spine/${wpSpineKey()}/${wpEntry.skel}`);
-  const atlasUrl = assetUrl(`assets/spine/${wpSpineKey()}/${wpEntry.atlas}`);
-  try {
-    await Promise.all([Assets.load(skelUrl), Assets.load(atlasUrl)]);
-    await ensureLiveAtlas(atlasUrl);
-  } catch (e) {
-    console.warn('[wp-time] 骨架載入失敗', e?.message || e);
+  if (currentLobby !== 'Arona_home' || !spine) {
+    wpVariant = next;
+    if (persist) { try { localStorage.setItem(WP_TIME_KEY, next); } catch {} }
+    syncWpTimeToggle();
+    return true;
   }
-  if (!alive()) return false;
+  const prevKey = wpSpineKey(prev);
+  const prevEntry = wpSpineEntry('Arona_home', prev);
+  const nextKey = wpSpineKey(next);
+  const skelUrl = assetUrl(`assets/spine/${nextKey}/${wpEntry.skel}`);
+  const atlasUrl = assetUrl(`assets/spine/${nextKey}/${wpEntry.atlas}`);
+  await fadeIn();
   try {
-    const oldTex = collectTextures(spine);
-    try { spine.removeFromParent(); } catch {}
-    try { spine.destroy(); } catch {}
-    destroyTextures(oldTex);
-  } catch {}
-  spine = Spine.from({ skeleton: skelUrl, atlas: atlasUrl, darkTint: DARK_TINT_MODE });
-  spine.__baLobby = 'Arona_home';
-  spine.__baSpineKey = wpSpineKey();
-  spine.ticker = app.ticker;
-  fixAdditiveSlots(spine);
-  try { await prepareHdrLights(spine, atlasUrl); } catch (e) { log('[wp-time] hdr prepare 失敗: ' + (e?.message || e)); }
-  if (!alive()) return false;
-  const layerRoot = (baPostOn && postWrap && postWrap.parent === app.stage) ? postWrap : app.stage;
-  layerRoot.addChild(spine);
-  loadIdleClip(null, 'Arona_home');
-  idleClip = resolveIdleClip();
-  setAnimationWithClipMix(0, idleClip, true);
-  fitted = false;
-  fitScene();
-  syncBackdropBlurConfig();
-  await wpCreateStandee('Arona_home', wpVariant, alive);
-  if (!alive()) return false;
-  initLobbyParticles('Arona_home');
-  syncHomeBody();
-  log(`[wp-time] ${prev} → ${wpVariant} 骨架=${wpSpineKey()} (${skelUrl}) bgm=${bgmFilename}`);
-  // 由 wpAfterFade 起該變體的 Enter 對話（替換 startWorkpageScene 的隨機挑選，
-  // 讓開關切換後必定進入 wpSetState → wpPlayDialog(1)）。
-  const pool = wpIdleStates();
-  const st = pool[Math.floor(Math.random() * pool.length)] || wpStates()[0];
-  if (st) wpAfterFade(() => { if (alive()) wpSetState(st); });
-  fadeOut();
-  return true;
+    if (!alive()) return false;
+    // 串流／網頁版：切換前先確保 Arona_home 的包（含 lobby/Arona_home_night）到位。
+    if (_assetInfo?.lobbies?.Arona_home) {
+      try { await ensureLobbyAssets('Arona_home', { quiet: true }); } catch (e) {
+        console.warn('[wp-time] 補下載 Arona_home 失敗', e?.message || e);
+      }
+      if (!alive()) return false;
+    }
+    try {
+      await Promise.all([Assets.load(skelUrl), Assets.load(atlasUrl)]);
+      await ensureLiveAtlas(atlasUrl);
+    } catch (e) {
+      console.warn('[wp-time] 骨架載入失敗（保留原變體）', e?.message || e);
+      syncWpTimeToggle();
+      try { showErr(t('msg.loadFail', { name: 'Arona_home' })); } catch {}
+      return false;
+    }
+    if (!alive()) return false;
+    wpVariant = next;
+    if (persist) { try { localStorage.setItem(WP_TIME_KEY, next); } catch {} }
+    syncWpTimeToggle();
+    wpReset();
+    wpDestroyStandee();
+    teardownLobbyParticles();
+    try {
+      const oldTex = collectTextures(spine);
+      try { spine.removeFromParent(); } catch {}
+      try { spine.destroy(); } catch {}
+      destroyTextures(oldTex);
+    } catch {}
+    // 清除舊背景變體的 Spine.from 全域 Cache 與 Assets（切回原變體時避免復用已銷毀貼圖）；
+    // 只清背景骨架本身，不動共用的 arona_spr / np0035_spr。
+    if (prevEntry && prevEntry.skel && prevEntry.atlas && prevKey !== nextKey) {
+      const oldSkelUrl = assetUrl(`assets/spine/${prevKey}/${prevEntry.skel}`);
+      const oldAtlasUrl = assetUrl(`assets/spine/${prevKey}/${prevEntry.atlas}`);
+      const ck = `${oldSkelUrl}-${oldAtlasUrl}-1`;
+      try { if (Cache.has(ck)) Cache.remove(ck); } catch {}
+      try { Assets.unload(oldSkelUrl); } catch {}
+      try { Assets.unload(oldAtlasUrl); } catch {}
+      for (const p of (prevEntry.png || [])) {
+        const dir = prevEntry.atlas.includes('/') ? prevEntry.atlas.slice(0, prevEntry.atlas.lastIndexOf('/') + 1) : '';
+        try { Assets.unload(assetUrl(`assets/spine/${prevKey}/${dir}${p}`)); } catch {}
+      }
+    }
+    spine = Spine.from({ skeleton: skelUrl, atlas: atlasUrl, darkTint: DARK_TINT_MODE });
+    spine.__baLobby = 'Arona_home';
+    spine.__baSpineKey = nextKey;
+    spine.ticker = app.ticker;
+    fixAdditiveSlots(spine);
+    try { await prepareHdrLights(spine, atlasUrl); } catch (e) { log('[wp-time] hdr prepare 失敗: ' + (e?.message || e)); }
+    if (!alive()) return false;
+    const layerRoot = (baPostOn && postWrap && postWrap.parent === app.stage) ? postWrap : app.stage;
+    layerRoot.addChild(spine);
+    loadIdleClip(null, 'Arona_home');
+    idleClip = resolveIdleClip();
+    setAnimationWithClipMix(0, idleClip, true);
+    fitted = false;
+    fitScene();
+    syncBackdropBlurConfig();
+    await wpCreateStandee('Arona_home', wpVariant, alive);
+    if (!alive()) return false;
+    initLobbyParticles('Arona_home');
+    syncHomeBody();
+    log(`[wp-time] ${prev} → ${wpVariant} 骨架=${nextKey} (${skelUrl}) bgm=${bgmFilename}`);
+    const pool = wpIdleStates();
+    const st = pool[Math.floor(Math.random() * pool.length)] || wpStates()[0];
+    if (st) wpAfterFade(() => { if (alive()) wpSetState(st); });
+    return true;
+  } finally {
+    if (token === wpSwitchTok) fadeOut();
+  }
 }
 function wpAfterFade(cb) {
   let el = null;
@@ -7410,6 +7447,8 @@ function confirmOpen() {
 
 // UX-SPEC §3「從首頁匯出」：清單沿用設定→桌布分頁的同一份已安裝大廳（ORDER），
 // 排除夜間骨架 Arona_home_night 與資源複本；預設＝ba_lastLobby 若是一般廳，否則第一座。
+// Arona_home_night 只是彩奈工作頁的夜間變體骨架，不是獨立大廳：排除於值日生／輪播／隨機／匯出／管理空間獨立列。
+function isHiddenLobbyKey(k) { return k === 'Arona_home_night'; }
 let _homeExportTarget = '';
 function homeExportChoices() {
   return (ORDER || []).filter((k) => k !== 'Arona_home_night' && !lobbyGroupInfo(k).isDup);
@@ -7968,7 +8007,7 @@ function spaceMissingLobbies() {
     const installed = new Set((_spaceInfo?.packs || []).map(p => p.key));
     for (const key of (ORDER || [])) {
       try {
-        if (lobbyGroupInfo(key).isDup) continue; // 資源複本不顯示
+        if (isHiddenLobbyKey(key) || lobbyGroupInfo(key).isDup) continue; // 隱藏變體與資源複本不顯示
       } catch { continue; }
       // 只看當前語音語言需要的包（另一語言的 voice 包本來就不會下載，不算缺）
       const wantKr = String(typeof voiceLang !== 'undefined' ? voiceLang : '').toLowerCase() === 'kr';
@@ -8140,17 +8179,18 @@ function renderSpaceList() {
     const missByKey = new Map();
     for (const m of spaceMissingLobbies()) missByKey.set(m.key, m);
     for (const key of (ORDER || [])) {
-      try { if (lobbyGroupInfo(key).isDup) continue; } catch { continue; }
+      try { if (isHiddenLobbyKey(key) || lobbyGroupInfo(key).isDup) continue; } catch { continue; }
       seen.add(key);
       const p = byKey.get('lobby/' + key);
       const m = missByKey.get(key);
       if (p) { if (matchPack(p)) instLob.push(p); }
       else if (m && matchMiss(m)) missLob.push(m);
     }
-    // manifest 沒列但本地有的 lobby 包（資源複本等）也顯示，避免刪不掉
+    // manifest 沒列但本地有的 lobby 包（資源複本等）也顯示，避免刪不掉（Arona_home_night 併入 Arona_home 管理）
     for (const p of packs) {
       if (p.kind !== 'lobby' || !matchPack(p)) continue;
       const lk = p.key.replace(/^lobby\//, '');
+      if (isHiddenLobbyKey(lk)) continue;
       if (!seen.has(lk)) instLob.push(p);
     }
   } catch {}
@@ -8240,7 +8280,11 @@ if (setSpaceList) {
       })) return;
       del.disabled = true;
       try {
-        await window.ba.assetsManageDelete([key]);
+        const delKeys = [key];
+        if (key === 'lobby/Arona_home' && (_spaceInfo?.packs || []).some((p) => p.key === 'lobby/Arona_home_night')) {
+          delKeys.push('lobby/Arona_home_night');
+        }
+        await window.ba.assetsManageDelete(delKeys);
         _spaceBroken = {};
         setSpaceMessage('');
         await refreshSpaceManager();
@@ -9994,6 +10038,7 @@ function studentDisplay(rec) {
 function buildSidebarGroups() {
   const groups = new Map();
   for (const key of ORDER) {
+    if (isHiddenLobbyKey(key)) continue;
     const info = lobbyGroupInfo(key);
     if (info.isDup) continue;                 // resource copies (Airi0_home, *_home_GL)
     if (!groups.has(info.core)) groups.set(info.core, { core: info.core, display: null, rec: null, children: [] });
@@ -10379,7 +10424,7 @@ function spConfirm() {
   toggleSidebar(false);
   syncLobbyArrows();
   if (exporting || !ORDER.length) return;
-  const all = ORDER.filter(k => !lobbyGroupInfo(k).isDup);
+  const all = ORDER.filter(k => !isHiddenLobbyKey(k) && !lobbyGroupInfo(k).isDup);
   let target = null;
   if (random) {
     const pool = all.filter(k => k !== currentLobby);
@@ -11578,36 +11623,8 @@ async function loadLobby(name) {
   // 五廳）→ 以前會把空 charAssets 丟給 Spine.from，炸出「Cannot read properties of undefined (reading 'length')」。
   // 明確說缺什麼，別讓使用者看到內部例外（2026-12-21）。
   if (!entry.skel || !entry.atlas) { nlBusyClear(); showErr(t('msg.noSpine', { name })); return; }
-  // web 模式：等 Service Worker 接管頁面。首次訪問/硬重載後 SW 在 installing，
-  // 未接管的頁面 fetch 不經 SW → Cache Storage 裡剛下載的 spine/voice 全部 404。
-  if (WEB_MODE && navigator.serviceWorker) {
-    try {
-      await Promise.race([
-        (async () => {
-          if (navigator.serviceWorker.controller) return;
-          await navigator.serviceWorker.ready;
-          await new Promise((r) => {
-            const chk = () => (navigator.serviceWorker.controller ? r() : setTimeout(chk, 100));
-            chk();
-          });
-        })(),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('sw ready timeout')), 3000)),
-      ]);
-    } catch (e) {
-      console.warn('[lobby] SW 未及時接管', e.message);
-    }
-    // 強制重新載入（Ctrl+Shift+R）會讓「本次導航」完全繞過 SW：controller 恒 null，
-    // Cache Storage 的 spine/voice 全部讀不到 → 打網路 404。
-    // 對策：此頁面注定拿不到快取 → 存旗標自動一般重載一次（reload 後 SW 接管即恢復；
-    // sessionStorage 防止無限循環——使用者若連按硬重載，最多自動重載一次）。
-    if (!navigator.serviceWorker.controller && !sessionStorage.getItem('ba_forceReloaded')) {
-      try {
-        sessionStorage.setItem('ba_forceReloaded', '1');
-        location.reload();
-        return;   // 不 return 之後的程式碼會在 reload 前繼續跑
-      } catch {}
-    }
-  }
+  // web 模式：等 Service Worker 接管頁面（首次訪問或硬重載後未接管會打網路 404）。
+  if (await waitForSwController()) return;
   // 按需補齊：確保該 lobby 的資源已在本地（隨播隨下）
   if (!_assetInfo && window.ba?.checkAssets) {
     // 首訪/硬重載後 checkAssets 可能尚未完成；deep-link 直接進大廳時在此補跑一次
@@ -11920,7 +11937,7 @@ function nlSpriteSrc(rel) {
 
 function switchLobby(dir) {
   if (exporting || !ORDER.length || loadingEl.classList.contains('show')) return;
-  const all = ORDER.filter(k => !lobbyGroupInfo(k).isDup);   // skip resource copies
+  const all = ORDER.filter(k => !isHiddenLobbyKey(k) && !lobbyGroupInfo(k).isDup);   // skip hidden variants & resource copies
   if (!all.length) return;
   let next = null;
   // UI 2.5：在「確認過的值日生」之間輪播；全部隨機則每次抽一位（籤池＝沒設值日生時的全部大廳）
@@ -12833,7 +12850,10 @@ async function ensureReady() {
   // 開機 gate 只擋 core+meta；intro（5.5MB）改背景補齊——慢網進場少等一截，
   // 開場音樂/影片沒到位前缺席，下次進場就有（開機影片由內建 title_h264.mp4 頂著）
   if (window.ba?.ensureAssets) {
-    try { await window.ba.ensureAssets(['core', 'meta'], showP); } catch (e) {
+    try {
+      const r = await window.ba.ensureAssets(['core', 'meta'], showP);
+      if (r && r.ok === false) console.warn('[lobby] ensureAssets failed:', r.error || r.version);
+    } catch (e) {
       console.warn('[lobby] ensureAssets failed:', e.message);
     }
     window.ba.ensureAssets(['intro'], showP).catch((e) =>
@@ -12924,8 +12944,38 @@ async function ensureReady() {
   }
 }
 
+// web 模式：等 Service Worker 接管頁面（首次訪問或硬重載後未接管的 fetch 不經 SW → Pages 404）。
+// 回傳 true 代表已觸發一次一般重載，呼叫端應立即中止後續流程。
+async function waitForSwController() {
+  if (!WEB_MODE || !navigator.serviceWorker) return false;
+  try {
+    await Promise.race([
+      (async () => {
+        if (navigator.serviceWorker.controller) return;
+        await navigator.serviceWorker.ready;
+        await new Promise((r) => {
+          const chk = () => (navigator.serviceWorker.controller ? r() : setTimeout(chk, 100));
+          chk();
+        });
+      })(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('sw ready timeout')), 3000)),
+    ]);
+  } catch (e) {
+    console.warn('[lobby] SW 未及時接管', e.message);
+  }
+  if (!navigator.serviceWorker.controller && !sessionStorage.getItem('ba_forceReloaded')) {
+    try {
+      sessionStorage.setItem('ba_forceReloaded', '1');
+      location.reload();
+      return true;
+    } catch {}
+  }
+  return false;
+}
+
 // ---- loadBootData：core 就位後，併發載入所有 boot 資料 ----
 async function loadBootData() {
+  if (await waitForSwController()) return false;
   const settle = (p) => p.catch(() => null);
   const json = async (path) => {
     const r = await fetchRetry(path);
@@ -13735,7 +13785,7 @@ async function init() {
   }
 
   // Stage 6：boot data（一次 batch，各自 degrade）
-  await loadBootData();
+  if ((await loadBootData()) === false) return;
 
   // Stage 7：Tap To Start
   await showTapToStart();

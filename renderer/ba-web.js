@@ -13,6 +13,14 @@ const CACHE_PREFIX = 'ba-assets-v';
 let _cache = null;
 let _versionMeta = null;
 const _inflight = new Map();          // "version:name" → Promise (去重)
+// 序列化 __meta 的 read-modify-write：背景 ensureAssets(['intro']) 與 ensureLobby 可能重疊，
+// 無鎖覆寫會抹掉另一邊剛寫入的 sha 與 __files。
+let _metaLock = Promise.resolve();
+function withMetaLock(fn) {
+  const p = _metaLock.then(fn, fn);
+  _metaLock = p.catch(() => {});
+  return p;
+}
 // 下載取消狀態（設定頁暫停鈕用；開機/串流下載不走此旗）
 const _dlCtl = { cancelled: false, current: null };
 
@@ -471,16 +479,19 @@ async function ensureAssets(neededPacks, onProgress) {
     return { ok: false, version: meta.version, error: String(failures[0].reason) };
   }
 
-  // 寫入新的 __meta（併入各包檔案清單，舊包的沿用）
-  const updated = { ...installed };
-  const fileMap = { ...(installed.__files || {}) };
-  results.forEach((r, i) => {
-    const k = toDownload[i];
-    updated[k] = meta.packages[k].sha256;
-    if (r.status === 'fulfilled' && Array.isArray(r.value)) fileMap[k] = r.value;
+  // 寫入新的 __meta（鎖內重讀最新版再合併，避免背景 intro 與 ensureLobby 互相覆寫）
+  await withMetaLock(async () => {
+    const latest = await readMeta(c);
+    const updated = { ...latest };
+    const fileMap = { ...(latest.__files || {}) };
+    results.forEach((r, i) => {
+      const k = toDownload[i];
+      updated[k] = meta.packages[k].sha256;
+      if (r.status === 'fulfilled' && Array.isArray(r.value)) fileMap[k] = r.value;
+    });
+    updated.__files = fileMap;
+    await writeMeta(c, updated);
   });
-  updated.__files = fileMap;
-  await writeMeta(c, updated);
 
   // 安裝完成才讓 SW 切換到新快取；下載窗口期間 SW 繼續用舊快取服務，
   // 避免空快取造成的 404 風暴。失敗時不切換（舊快取仍可用）。
@@ -742,13 +753,20 @@ const ba = {
         results.push({ name, ok: false, error: e.message });
       }
     }
-    // 大廳包也要記入 meta（過去沒寫：每次進大廳都重下）
-    const updated = { ...installed };
-    for (const r of results) {
-      if (r.ok && meta.packages?.[r.name]) updated[r.name] = meta.packages[r.name].sha256;
-    }
-    updated.__files = fileMap;
-    await writeMeta(c, updated);
+    // 大廳包也要記入 meta（過去沒寫：每次進大廳都重下；鎖內重讀避免與背景 intro 覆寫）
+    await withMetaLock(async () => {
+      const latest = await readMeta(c);
+      const updated = { ...latest };
+      const latestFiles = { ...(latest.__files || {}) };
+      for (const r of results) {
+        if (r.ok && meta.packages?.[r.name]) {
+          updated[r.name] = meta.packages[r.name].sha256;
+          if (Array.isArray(fileMap[r.name])) latestFiles[r.name] = fileMap[r.name];
+        }
+      }
+      updated.__files = latestFiles;
+      await writeMeta(c, updated);
+    });
     const failed = results.filter((r) => !r.ok);
     if (!failed.length) await notifySwActive(meta.version);
     return failed.length ? { ok: false, results } : { ok: true, results };
