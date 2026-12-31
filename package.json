@@ -139,6 +139,7 @@
     "@esotericsoftware/spine-pixi-v8": "^4.2.119",
     "fflate": "^0.8.3",
     "koffi": "^3.3.3",
+    "ogl": "1.0.11",
     "pixi.js": "^8.19.0",
     "tar": "^7.5.22"
   }
