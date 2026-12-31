@@ -1428,6 +1428,32 @@ function updateLetterbox() {
   set(bars.lbRight, vw - r, 0, r, vh);
 }
 let lastFitW = -1, lastFitH = -1;   // 上次 fitScene 實際套用的 renderer 尺寸
+
+// ── 工作頁縮放 A/B（2027-01-01；預設關，?wpScale=game 開啟）──
+// 遊戲的工作頁（UIWork Arona 場景）沒有 UIManualScaleByAspect：prefab 210 MB typetree 全掃 0 命中、
+// libil2cpp 全 .text 窮舉（工作頁類別無 AddComponent、不讀 screenSize／ScreenService；level1 UIRoot
+// 元件＝UIManager／UIPanel／UIRoot／CameraFovScaler）——notes_arona_workpage_aspect_verdict.md §0–§5。
+// ⇒ 遊戲工作頁的 spine px/單位＝NGUI 的 vh/activeHeight（UIRoot.get_activeHeight 0x1C4D4DC：
+// aspect<2960/1440 取 round(2960/aspect)，否則 manualHeight=1440；桌面 IndicatorBarRatio=0）；
+// 超寬帶（aspect>2960/1440）InitSpine 補掛的 UIBackgroundExtender（0x3B6BA18）再乘
+// min(2.1667, aspect)/(2960/1440)。1920×1040 → 0.648784（預設公式給 0.676923，大 4.34%）。
+// 尚未轉預設：對話泡／立繪錨點等對舊縮放校準過的位置，需使用者目視裁決（對照遊戲首頁）後再切。
+const WP_SCALE_GAME = /(?:[&?#])wpScale=game/.test(location.search + location.hash);
+const WP_STD_ASPECT = 2960 / 1440;   // ScreenService.StandardAspectRatio（UIRoot manualWidth/manualHeight）
+// UIRoot.get_activeHeight（與 initLobbyParticles 的 wpActiveH 同式）
+function wpActiveHeight(vw, vh) {
+  if (!vh) return 1603;
+  const asp = vw / vh;
+  return Math.round(asp < WP_STD_ASPECT ? 2960 / asp : 1440);
+}
+// 回傳工作頁在「遊戲真值」下的 charScale；非工作頁或未開旗標 → 0（呼叫端 fallback 預設公式）
+function wpKprojScale(lobbyKey, vw, vh) {
+  if (!WP_SCALE_GAME || !workpageFor(lobbyKey)) return 0;
+  const asp = vw / vh;
+  let s = vh / wpActiveHeight(vw, vh);
+  if (asp > WP_STD_ASPECT) s *= Math.min(ASPECT_WIDE, asp) / WP_STD_ASPECT;
+  return s;
+}
 function fitScene() {
   const vw = app.renderer.width, vh = app.renderer.height;
   updateLetterbox();
@@ -1498,7 +1524,10 @@ function fitScene() {
     // 2800 暫時不動（單一 aspect 的錄影量測不足以分離兩個未知數），但新增
     // 遊戲確實有的 UIManualScaleByAspect 層（見 aspectScaleFor）做 A/B。
     charScale = vw / VISIBLE_W_SPINE;
-    const aspScale = aspectScaleFor(currentLobby, vw, vh);
+    // 工作頁 A/B（?wpScale=game，見 wpKprojScale）：遊戲工作頁沒有 aspect 層 → vh/activeHeight，不乘 aspScale。
+    const wpK = wpKprojScale(currentLobby, vw, vh);
+    if (wpK) charScale = wpK;
+    const aspScale = wpK ? 0 : aspectScaleFor(currentLobby, vw, vh);
     if (aspScale) charScale *= aspScale;
     sceneBiasY = cameraTargetY * charScale;               // 相機線置於畫面垂直中央
   }
