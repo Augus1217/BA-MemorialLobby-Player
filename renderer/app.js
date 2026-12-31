@@ -710,8 +710,10 @@ const CTL_I18N = {
   bgm:       { 'zh-TW': '音樂',          'zh-CN': '音乐',      'ja': '音楽',                'en': 'Music',                'ko': '음악' },
   full:      { 'zh-TW': '全螢幕',        'zh-CN': '全屏',      'ja': 'フルスクリーン',      'en': 'Fullscreen',           'ko': '전체 화면' },
   fullExit:  { 'zh-TW': '結束全螢幕',    'zh-CN': '退出全屏',  'ja': 'フルスクリーン解除',  'en': 'Exit fullscreen',      'ko': '전체 화면 종료' },
+  focus:     { 'zh-TW': '專注模式',      'zh-CN': '专注模式',  'ja': 'フォーカスモード',    'en': 'Focus mode',           'ko': '집중 모드' },
   export:    { 'zh-TW': '匯出影片',      'zh-CN': '导出视频',  'ja': '動画を書き出す',      'en': 'Export video',         'ko': '영상 내보내기' },
   settings:  { 'zh-TW': '設定',          'zh-CN': '设置',      'ja': '設定',                'en': 'Settings',             'ko': '설정' },
+  post:      { 'zh-TW': '濾鏡效果',      'zh-CN': '滤镜效果',  'ja': 'フィルター効果',      'en': 'Filter',               'ko': '필터 효과' },
   // 首頁底部導覽列新增兩項＋值日生（UX-SPEC §2）
   home:      { 'zh-TW': '首頁',          'zh-CN': '首页',      'ja': 'ホーム',              'en': 'Home',                 'ko': '홈' },
   duty:      { 'zh-TW': '值日生',        'zh-CN': '值日生',    'ja': '当番',                'en': 'Duty students',        'ko': '당번' },

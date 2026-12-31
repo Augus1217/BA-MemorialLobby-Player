@@ -295,7 +295,17 @@
     "info.playWait": "開場播放中，稍後再試",
     "hud.restoreHint": "再點一下即可顯示介面",
     "hud.switchHint": "到「學生」選擇值日生後，可用畫面左右箭頭切換大廳",
-    "hud.sharedLobby": "已開啟連結的大廳：{name}"
+    "hud.sharedLobby": "已開啟連結的大廳：{name}",
+    "lobby.unnamed": "紀念大廳",
+    "variant.original": "原版",
+    "nlBusy.loadLobby": "載入 {name}",
+    "nlBusy.check": "檢查資源",
+    "nlBusy.spine": "載入角色",
+    "nlBusy.hdr": "準備光效",
+    "nlBusy.build": "建立大廳",
+    "nlBusy.scene": "載入場景",
+    "nlBusy.finish": "完成載入",
+    "nlBusy.dlLobby": "下載 {name}"
   },
   "zh-CN": {
     "boot.checking": "检查更新中……",
@@ -593,7 +603,17 @@
     "info.playWait": "开场播放中，稍后再试",
     "hud.restoreHint": "再点一下即可显示界面",
     "hud.switchHint": "到“学生”选择值日生后，可用画面左右箭头切换大厅",
-    "hud.sharedLobby": "已打开链接的大厅：{name}"
+    "hud.sharedLobby": "已打开链接的大厅：{name}",
+    "lobby.unnamed": "纪念大厅",
+    "variant.original": "原版",
+    "nlBusy.loadLobby": "加载 {name}",
+    "nlBusy.check": "检查资源",
+    "nlBusy.spine": "加载角色",
+    "nlBusy.hdr": "准备光效",
+    "nlBusy.build": "构建大厅",
+    "nlBusy.scene": "加载场景",
+    "nlBusy.finish": "完成加载",
+    "nlBusy.dlLobby": "下载 {name}"
   },
   "ja": {
     "boot.checking": "確認中です……",
@@ -891,7 +911,17 @@
     "info.playWait": "オープニング再生中です。しばらくお待ちください",
     "hud.restoreHint": "もう一度クリックすると表示されます",
     "hud.switchHint": "「生徒」で当番を選ぶと、画面左右の矢印でロビーを切り替えられます",
-    "hud.sharedLobby": "リンクのロビーを開きました：{name}"
+    "hud.sharedLobby": "リンクのロビーを開きました：{name}",
+    "lobby.unnamed": "メモリアルロビー",
+    "variant.original": "オリジナル",
+    "nlBusy.loadLobby": "{name} を読み込み中",
+    "nlBusy.check": "リソースを確認中",
+    "nlBusy.spine": "キャラクターを読み込み中",
+    "nlBusy.hdr": "ライティングを準備中",
+    "nlBusy.build": "ロビーを構築中",
+    "nlBusy.scene": "シーンを読み込み中",
+    "nlBusy.finish": "読み込み完了",
+    "nlBusy.dlLobby": "{name} をダウンロード中"
   },
   "en": {
     "boot.checking": "Checking for updates...",
@@ -1189,7 +1219,17 @@
     "info.playWait": "Playing intro — please try again shortly",
     "hud.restoreHint": "Click again to show the interface",
     "hud.switchHint": "Pick duty students in Students, then use the arrows on the left and right edges to switch lobbies",
-    "hud.sharedLobby": "Opened lobby from link: {name}"
+    "hud.sharedLobby": "Opened lobby from link: {name}",
+    "lobby.unnamed": "Memorial Lobby",
+    "variant.original": "Original",
+    "nlBusy.loadLobby": "Loading {name}",
+    "nlBusy.check": "Checking resources",
+    "nlBusy.spine": "Loading character",
+    "nlBusy.hdr": "Preparing lighting",
+    "nlBusy.build": "Building lobby",
+    "nlBusy.scene": "Loading scene",
+    "nlBusy.finish": "Finishing up",
+    "nlBusy.dlLobby": "Downloading {name}"
   },
   "ko": {
     "boot.checking": "업데이트 확인 중...",
@@ -1487,6 +1527,16 @@
     "info.playWait": "오프닝 재생 중입니다. 잠시 후 다시 시도하세요",
     "hud.restoreHint": "한 번 더 클릭하면 표시됩니다",
     "hud.switchHint": "'학생'에서 담당 학생을 선택하면 화면 좌우 화살표로 로비를 전환할 수 있습니다",
-    "hud.sharedLobby": "링크의 로비를 열었습니다: {name}"
+    "hud.sharedLobby": "링크의 로비를 열었습니다: {name}",
+    "lobby.unnamed": "기념 로비",
+    "variant.original": "오리지널",
+    "nlBusy.loadLobby": "{name} 로딩 중",
+    "nlBusy.check": "리소스 확인 중",
+    "nlBusy.spine": "캐릭터 로딩 중",
+    "nlBusy.hdr": "조명 준비 중",
+    "nlBusy.build": "로비 구성 중",
+    "nlBusy.scene": "씬 로딩 중",
+    "nlBusy.finish": "마무리 중",
+    "nlBusy.dlLobby": "{name} 다운로드 중"
   }
 }
