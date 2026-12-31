@@ -23,6 +23,26 @@ export default defineConfig({
     watch: { ignored: ['**/assets/**', '**/dist/**', '**/build/**', '**/docs/**', '**/scripts/**'] },
   },
   plugins: [{
+    // 2026-12-31 CI 修：vendor/blue-archive-touch-effect/renderer.js 以 `?url` 匯入
+    // assets/clickfx/FX_TEX_*.png（官方素材、.gitignore 不入 repo）。CI checkout 沒有這些檔，
+    // vite build 會 resolve 失敗；且 ?url 會把官方貼圖 emit 進 public dist（違反「官方素材不進
+    // Pages」）。改由 runtime 相對路徑載入：dev 由 serve-assets-dir 提供、Pages 由 core pack
+    // 的 SW cache 提供、桌面版由包內 assets/ 提供。
+    name: 'clickfx-runtime-url',
+    enforce: 'pre',
+    resolveId(source) {
+      const m = /(?:^|\/)assets\/clickfx\/(FX_TEX_[^/]+\.png)\?url$/.exec(source);
+      if (m) return `\0clickfx-runtime-url:${m[1]}`;
+      return null;
+    },
+    load(id) {
+      if (id.startsWith('\0clickfx-runtime-url:')) {
+        const name = id.slice('\0clickfx-runtime-url:'.length);
+        return `export default './assets/clickfx/${name}';`;
+      }
+      return null;
+    },
+  }, {
     name: 'serve-assets-dir',
     configureServer(server) {
       const assetsDir = resolve(__dirname, 'assets');

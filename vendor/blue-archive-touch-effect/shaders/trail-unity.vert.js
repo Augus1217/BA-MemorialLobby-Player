@@ -1,0 +1,2 @@
+// 由上游 trail-unity.vert 轉出（勿手改；重跑 scripts/vendor_touch_effect.mjs）
+export default "precision highp float;\n\nattribute vec2 position;\nattribute vec2 uv;\nattribute vec4 fxColor;\nuniform vec2 uViewport;\nuniform float uOrthoSize;\nvarying vec2 vUv;\nvarying vec4 vColor;\n\nvoid main() {\n  float aspect = max(uViewport.x / max(uViewport.y, 1.0), 0.0001);\n  gl_Position = vec4(position.x / (aspect * uOrthoSize), position.y / uOrthoSize, 0.0, 1.0);\n  vUv = uv;\n  vColor = fxColor;\n}\n";

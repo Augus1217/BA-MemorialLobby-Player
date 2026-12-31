@@ -1,0 +1,2 @@
+// 由上游 bloom-downsample.frag 轉出（勿手改；重跑 scripts/vendor_touch_effect.mjs）
+export default "precision highp float;\nuniform sampler2D uMainTexture;\nuniform vec2 uMainTexel;\nvarying vec2 vUv;\nvoid main() {\n  vec2 d = uMainTexel;\n  gl_FragColor = (texture2D(uMainTexture, vUv + d * vec2(-1.0, -1.0))\n    + texture2D(uMainTexture, vUv + d * vec2(1.0, -1.0))\n    + texture2D(uMainTexture, vUv + d * vec2(-1.0, 1.0))\n    + texture2D(uMainTexture, vUv + d * vec2(1.0, 1.0))) * 0.25;\n}\n";

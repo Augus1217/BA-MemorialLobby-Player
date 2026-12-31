@@ -1,0 +1,13 @@
+{
+  "name": "blue-archive-touch-effect",
+  "version": "2.0.0",
+  "license": "MIT",
+  "upstream": "https://github.com/ZM-Kimu/Blue-Archive-Touch-Effect",
+  "commit": "17c6b56b82a462a83c74de05c21bf97ac6aa1b67",
+  "patches": [
+    "uOrthoSize (game UICamera.orthographicSize=1.0)",
+    "state.ts localToWorld/clientToWorld orthoSize param",
+    "renderer.ts texture imports -> assets/clickfx ?url",
+    "renderer.ts manualMode/manualClockSec/setManualMode/stepManual (export clock; setManualMode(false) uses renderLoop.resume)"
+  ]
+}
