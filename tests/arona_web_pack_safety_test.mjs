@@ -21,7 +21,8 @@ function ok(cond, msg) {
   pass++;
 }
 
-// 1. sw.js compareCacheVer
+// 1. sw.js compareCacheVer（單一共用空間模型：fallback 仍以「有帳本的同前綴最新者」
+//    收編，compareCacheVer 保留；本節鎖排序語義＋activeName 的收編 fallback 形狀）
 const cmpMatch = swSrc.match(/function compareCacheVer[\s\S]*?\n\}/);
 ok(!!cmpMatch, 'sw.js 應含 compareCacheVer');
 const cmpCtx = vm.createContext({ CACHE_PREFIX: 'ba-assets-v' });
@@ -30,7 +31,10 @@ const vers = ['ba-assets-v2026.1231.9', 'ba-assets-v2026.1231.10', 'ba-assets-v2
 const sorted = [...vers].sort(cmpCtx.compareCacheVer);
 ok(sorted[sorted.length - 1] === 'ba-assets-v2026.1231.10', `compareCacheVer 應把 .10 排最後，實得 ${sorted[sorted.length - 1]}`);
 ok(sorted[0] === 'ba-assets-v2026.1224.0', `compareCacheVer 應把 1224.0 排最前，實得 ${sorted[0]}`);
-ok(/mine\.sort\(compareCacheVer\)\.pop\(\)/.test(swSrc), 'activeName 應呼叫 compareCacheVer');
+ok(/pick\.sort\(compareCacheVer\)\[pick\.length - 1\]/.test(swSrc), 'activeName fallback 應以 compareCacheVer 取候選（優先帳本裡有包者）的最新者');
+ok(/SHARED_CACHE_NAME = 'ba-assets-shared'/.test(swSrc), 'sw.js 應含固定名 SHARED_CACHE_NAME');
+ok(!/names\.filter\(\(n\) => n\.startsWith\(CACHE_PREFIX\) && n !== active\)\s*\n?\s*\.map\(\(n\) => caches\.delete\(n\)\)/.test(swSrc),
+  'activate 不得再無條件刪除所有同前綴非作用空間（收編目標必須保留）');
 // 突變：舊的字典序 sort().pop() 會錯挑 .9
 const lexLast = [...vers].sort().pop();
 ok(lexLast === 'ba-assets-v2026.1231.9', '突變基準：字典序會錯挑 .9');

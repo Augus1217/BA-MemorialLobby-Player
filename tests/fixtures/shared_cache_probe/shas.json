@@ -1,0 +1,11 @@
+{
+ "core": {
+  "sha256": "6aaf23af67c77d30ee851542eb636b1a8e67dc8651af69eb9e67b90ac4e9575b"
+ },
+ "lobby/LobbyHome": {
+  "sha256": "1e9a989049e228129793c2075fc99a36d387cce4d3d5fb4f7a1a41afb22f8a51"
+ },
+ "lobby/LobbyNew": {
+  "sha256": "1c6366b2f71be17bfcad9819c6683d675756d5bc31059a883b4c39ada34d2d2c"
+ }
+}

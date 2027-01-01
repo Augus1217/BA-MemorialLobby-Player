@@ -2,6 +2,12 @@
 // 資產狀態全部寫在 Cache Storage 的 __meta 內（不再依賴 localStorage）。
 // ensureAssets(neededPacks, onProgress) 是唯一的啟動 gate：併發下載、去重、
 // 完成後只寫一次 __meta。SW 只看 active cache（O(1) 查找）。
+//
+// 快取空間模型：單一共用空間（不像舊版「每版一空間」）。既有安裝收編最新的
+// ba-assets-v* 空間（Cache API 無法更名，名稱只是識別字；不搬、不複製），
+// 全新安裝用固定名 SHARED_CACHE_NAME（刻意不以 CACHE_PREFIX 開頭，舊版
+// ba-web.js/SW 的同前綴清理邏輯碰不到它）。改版不再開新空間：sha 相同的包
+// 直接沿用（零複製），sha 變更的包原地覆寫（下載→解壓→put→清舊檔→最後寫帳）。
 import { gunzipSync } from 'fflate';
 import { selectPacks, mergeManifests, companionTag, bgmForLobbyDir } from './asset-core.js';
 import { gunzipStreamToBlob, iterateTar, stallGuard } from './tar-stream.js';
@@ -9,9 +15,14 @@ import { gunzipStreamToBlob, iterateTar, stallGuard } from './tar-stream.js';
 const WORKER_BASE = 'https://ba-assets.imlindora.workers.dev';
 const LATEST_VERSION_URL = `${WORKER_BASE}/latest/assets_version.json`;
 const CACHE_PREFIX = 'ba-assets-v';
+// 全新安裝的共用空間固定名：不得以 CACHE_PREFIX 開頭——仍在跑舊版
+// ba-web.js / 舊 SW 的分頁會把「同前綴、非自己作用中」的空間整個 caches.delete，
+// 共用空間若同名前綴會被誤刪。
+const SHARED_CACHE_NAME = 'ba-assets-shared';
 
 let _cache = null;
 let _versionMeta = null;
+let _cacheReady = null;               // 共用空間解析（收編或固定名）的單次 flight
 const _inflight = new Map();          // "version:name" → Promise (去重)
 // 序列化 __meta 的 read-modify-write：背景 ensureAssets(['intro']) 與 ensureLobby 可能重疊，
 // 無鎖覆寫會抹掉另一邊剛寫入的 sha 與 __files。
@@ -29,24 +40,91 @@ async function activeCache() {
   return _cache;
 }
 
-async function openCache(ver) {
-  _cache = await caches.open(CACHE_PREFIX + ver);
-  return _cache;
+// 解析「目前空間」＝單一共用空間：
+//   ① 既有安裝：收編同前綴（ba-assets-v*）中最新的空間——不搬、不複製、不更名
+//     （Cache API 無法更名），直接沿用其名稱與內容；其餘舊空間留給既有清理。
+//     為避免選中「其他分頁剛開、還沒寫入任何資料的空空間」（其 __meta 尚不存在），
+//     候選必須有可讀的 __meta 帳本才算數；且優先收編「帳本裡至少有一個包」的最新者——
+//     舊模型的遷移在無清單可搬時會寫出「有帳但零包」的空帳，收編它等於叫使用者全量重下。
+//   ② 全新安裝：固定名 SHARED_CACHE_NAME（不以舊前綴開頭，見上方註解）。
+// 收編判定與 SW 的 fallback 用同一規則（見 sw.js activeName），兩邊各自實作但語義一致。
+// 帳本裡的包數：-1＝沒帳本（或讀不出來）；0＝有帳但零包；n＝包數（頂層非 __ 開頭的 key）。
+async function ledgerPackCount(name) {
+  try {
+    const m = await (await caches.open(name)).match('__meta');
+    if (!m) return -1;
+    const meta = await m.json();
+    let n = 0;
+    for (const k of Object.keys(meta || {})) if (!k.startsWith('__')) n++;
+    return n;
+  } catch { return -1; }
+}
+async function resolveSharedCacheName() {
+  try {
+    const names = await caches.keys();
+    const ledgered = [], withPacks = [];
+    for (const n of names) {
+      if (!n.startsWith(CACHE_PREFIX)) continue;
+      const cnt = await ledgerPackCount(n);
+      if (cnt < 0) continue;
+      ledgered.push(n);
+      if (cnt > 0) withPacks.push(n);
+    }
+    const pick = withPacks.length ? withPacks : ledgered;   // compareCacheVer 語義與舊 SW 一致
+    if (pick.length) return pick.sort(compareCacheVer)[pick.length - 1];
+    if (names.includes(SHARED_CACHE_NAME)) return SHARED_CACHE_NAME;
+  } catch {}
+  return SHARED_CACHE_NAME;
 }
 
-// 通知 SW 指向新快取（同時兼容舊版 'ba-cache' 類型）。
-// 必須在「安裝完成後」才呼叫：若在下載前就切換，SW 會指到空的快取，
-// 安裝窗口期間所有 /assets/ 請求 miss → network → 404（頭貼/BGM 短暫全 404）。
-async function notifySwActive(ver) {
+async function openCache() {
+  if (_cache) return _cache;
+  if (!_cacheReady) {
+    _cacheReady = (async () => {
+      const name = await resolveSharedCacheName();
+      const c = await caches.open(name);
+      _cache = c;
+      return c;
+    })().finally(() => { _cacheReady = null; });
+  }
+  return _cacheReady;
+}
+
+// 通知 SW「資料就緒」指向共用空間（同時兼容舊版 'ba-cache' 類型；名稱必帶完整
+// 字串，讓升級窗口內的舊 SW 也能收到固定名或收編名）。
+// 舊註解「必須在安裝完成後才呼叫」是每版一空間模型的產物（提前通知會指到空
+// 快取造成 404 風暴）；單一共用空間下空間內容不會因安裝而被清空，提前通知
+// 無害——收編的空間本來就有舊資料、全新空間安裝中 SW miss 也會回退網路。
+// 保留一處「安裝成功後」的通知當資料就緒訊號（見 ensureAssets）。
+async function notifySwActive() {
   try {
+    const c = await openCache();
     navigator.serviceWorker?.controller?.postMessage({
       type: 'ba-active-cache',
-      cache: CACHE_PREFIX + ver,
+      cache: c.name,
     });
   } catch {}
 }
 
+// 版本化空間名比較（ba-assets-v<版本>）；非同前綴名一律排最前（不會被選中，
+// 除非同前綴一個都沒有）。收編與 SW fallback 共用此語義。
+function compareCacheVer(a, b) {
+  const va = a.startsWith(CACHE_PREFIX) ? a.slice(CACHE_PREFIX.length) : '';
+  const vb = b.startsWith(CACHE_PREFIX) ? b.slice(CACHE_PREFIX.length) : '';
+  const pa = va.split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = vb.split('.').map((x) => parseInt(x, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return a.localeCompare(b);
+}
+
 // ---- __meta：寫在 cache 內，替代 localStorage LS_INSTALLED/LS_VERSION ----
+// 帳本頂層 key＝包名→sha；__files＝包名→相對路徑清單；__version＝帳本最後同步
+// 的版本（純資訊）。必須用雙底線前綴：cleanOrphans/管理空間把一切非 __ 開頭的
+// 頂層 key 當包名，裸 version 會被誤判成包、讓孤兒清除永遠 skipped:'no_filelist'。
 async function readMeta(c) {
   if (!c) return {};
   const r = await c.match('__meta');
@@ -59,56 +137,11 @@ async function writeMeta(c, obj) {
   }));
 }
 
-// ---- 跨版遷移：新版空快取 → 從最新舊版快取搬 sha 未變的包 ----
-// 打包是確定性的（同內容同 sha），沒變的包免重下。只搬有 __files 清單的包
-// （太舊的安裝沒有清單，照舊重下；開過一次管理空間即 backfill 全有）。
-// 舊快取不刪（SW 可能還指著它；刪除由下載成功路徑的既有清理負責）。
-async function migrateFromPreviousCache(meta, newCache, onProgress) {
-  const stat = { migrated: 0, files: 0 };
-  if (!newCache || !meta?.packages) return stat;
-  let names = [];
-  try { names = await caches.keys(); } catch { return stat; }
-  const key = CACHE_PREFIX + meta.version;
-  const olds = names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== key).sort();
-  if (!olds.length) return stat;
-  let oldCache = null, oldMeta = {};
-  try {
-    oldCache = await caches.open(olds[olds.length - 1]);
-    oldMeta = await readMeta(oldCache);
-  } catch { return stat; }
-  const oldFiles = oldMeta.__files || {};
-  if (!Object.keys(oldFiles).length) return stat;
-  const cur = await readMeta(newCache);
-  const fileMap = { ...(cur.__files || {}) };
-  const jobs = Object.keys(oldFiles).filter((k) =>
-    !k.startsWith('__') && meta.packages[k]
-    && oldMeta[k] === meta.packages[k].sha256
-    && cur[k] !== meta.packages[k].sha256
-    && Array.isArray(oldFiles[k]));
-  for (let i = 0; i < jobs.length; i++) {
-    const name = jobs[i];
-    let n = 0;
-    for (const rel of oldFiles[name]) {
-      try {
-        const r = await oldCache.match(cacheKey(rel));
-        if (r) { await newCache.put(cacheKey(rel), r); n++; }
-      } catch {}
-    }
-    if (n > 0 || !oldFiles[name].length) {
-      cur[name] = meta.packages[name].sha256;
-      fileMap[name] = oldFiles[name];
-      stat.migrated++;
-      stat.files += n;
-    }
-    try { onProgress?.({ status: 'downloading', package: name, index: i, total: jobs.length, percent: Math.round(((i + 1) / jobs.length) * 100), migrated: true }); } catch {}
-    if (stat.migrated % 25 === 0) {
-      try { cur.__files = fileMap; await writeMeta(newCache, cur); } catch {}
-    }
-  }
-  try { cur.__files = fileMap; await writeMeta(newCache, cur); } catch {}
-  try { onProgress?.({ status: 'done', percent: 100 }); } catch {}
-  return stat;
-}
+// ---- 跨版遷移：已移除 ----
+// 舊模型是「每版一空間＋migrateFromPreviousCache 逐檔複製 sha 未變的包」。
+// 單一共用空間下空間本身就是持久的：sha 相同的包直接沿用（帳與檔都不動，零
+// 複製），sha 變更的包原地覆寫（見 ensureDownloadBatch）——複製遷移整段退役，
+// 連同其 onProgress({migrated:true}) 事件與 app.js 的 dl.reuse 顯示分支。
 
 // ---- version manifest（main＋voice-m4a companion 合併） ----
 async function fetchRemoteVersion() {
@@ -269,6 +302,37 @@ async function installEntries(name, source, onProgress, c) {
   return rels;
 }
 
+// ---- 原地更新的清舊檔（D3）----
+// 該包新清單沒有、且不被「下載前帳本快照＋本批其他包新清單」任何一個已裝包
+// 宣告的路徑才刪。併發批次（Promise.allSettled）下必須含本批其他包的新清單：
+// 逐包只用下載前快照的話，批次內 A 的清舊檔會刪掉 B 剛 put 的共用新路徑
+// （core↔lobby 共用是真實的）。順序契約（見 ensureDownloadBatch）：
+// put 全部新檔 → purge → 最後寫帳；先清舊檔會讓下載失敗時該包報廢。
+async function purgeReplacedFiles(c, key, newRels, prevFiles, batchNewFiles) {
+  if (!c) return 0;
+  const fresh = new Set(newRels);
+  const claimed = new Set();
+  // 下載前帳本快照：其他已裝包的清單
+  for (const [p, rels] of Object.entries(prevFiles)) {
+    if (p === key || !Array.isArray(rels)) continue;
+    for (const r of rels) claimed.add(r);
+  }
+  // 本批其他包已 put 的新清單（批次內併發寫入的保護）
+  for (const [p, rels] of Object.entries(batchNewFiles)) {
+    if (p === key || !Array.isArray(rels)) continue;
+    for (const r of rels) claimed.add(r);
+  }
+  // 該包自己在下載前的舊清單裡、新清單沒有、又沒人認領 → 刪
+  const olds = prevFiles[key];
+  if (!Array.isArray(olds)) return 0;
+  let removed = 0;
+  for (const rel of olds) {
+    if (fresh.has(rel) || claimed.has(rel)) continue;
+    try { if (await c.delete(cacheKey(rel))) removed++; } catch {}
+  }
+  return removed;
+}
+
 // 慢速/斷線處理：完全沒有位元組進來超過 WEB_STALL_MS 就當連線壞掉（重試），
 // 但「慢而活」的連線不砍——使用者可能只有 2G/熱點速度，砍掉只會更糟。
 const WEB_STALL_MS = 30000;
@@ -426,15 +490,88 @@ async function cacheGet(path) {
   return c.match(cacheKey(path));
 }
 
+// ---- 原地下載批次（D3）：共用入口 ensureAssets／downloadAssets／ensureLobby ----
+// wanted＝呼叫端算好的「確定要下載」清單（sha 不符或探測失敗），這裡不再依 sha
+// 重過濾——探測失敗（檔案被清）的包 sha 相同也必須重下。
+// 順序契約（不可顛倒）：
+//   併發下載安裝（put 全部新檔）→ 逐包 purgeReplacedFiles（舊檔清除，帳本快照＋
+//   本批新清單併集保護跨包共用路徑）→ 最後 withMetaLock 一次寫帳（sha＋__files＋
+//   __version）。先清舊檔會讓後續下載失敗時該包報廢（帳還記著、檔已刪）。
+// 失敗的包不記帳、不清舊檔——快取裡可能留已被覆寫的新檔，冪等殘留與桌面版
+// main.js 的「解壓即覆寫」同構，sha 相同的檔下次比對即視為已安裝。
+async function ensureDownloadBatch(meta, toDownload, onProgress, c, opts = {}) {
+  if (!toDownload.length) return { results: [] };
+  const prevMeta = await readMeta(c);
+  const prevFiles = { ...(prevMeta.__files || {}) };
+
+  const batchNewFiles = {};             // name → 新清單（批次內跨包保護併集）
+  const results = await Promise.allSettled(toDownload.map(async (name, idx) => {
+    const dedupKey = `${meta.version}:${name}`;
+    if (_inflight.has(dedupKey)) return _inflight.get(dedupKey);
+
+    // 帶上包序（i/n）：開機畫面才能顯示「下載 core (1/2)」而不是永遠 (1/1)
+    const sendProgress = onProgress
+      ? (p) => onProgress({ package: name, index: idx, total: toDownload.length, ...p })
+      : undefined;
+
+    const p = (async () => {
+      // 設定頁「預先下載全部」可暫停：每包一個 AbortController 掛到 _dlCtl.current
+      // （cancelDownload 會 abort），按暫停才能立刻中斷進行中的那包，而不是等它
+      // （可能數百 MB）下完。開機閘／ensureLobby 不可取消，不掛。
+      const ac = opts.cancellable ? new AbortController() : null;
+      if (ac) _dlCtl.current = ac;
+      let rels;
+      try {
+        rels = await fetchAndInstallPack(meta, name, sendProgress, ac ? ac.signal : undefined);
+      } finally {
+        if (ac && _dlCtl.current === ac) _dlCtl.current = null;
+      }
+      batchNewFiles[name] = rels;
+      await purgeReplacedFiles(c, name, rels, prevFiles, batchNewFiles);
+      return rels;
+    })().finally(() => _inflight.delete(dedupKey));
+    _inflight.set(dedupKey, p);
+    return p;
+  }));
+
+  // 帳本最後寫：鎖內重讀最新版再合併（背景 intro／ensureLobby／設定頁可能同時寫）。
+  // 全部失敗時不寫帳——零變動的寫入只會污染 __version 語義（失敗不記帳）。
+  if (results.every((r) => r.status === 'rejected')) {
+    return {
+      results: results.map((r, i) => ({
+        name: toDownload[i], ok: false, error: String(r.reason?.message || r.reason),
+      })),
+    };
+  }
+  await withMetaLock(async () => {
+    const latest = await readMeta(c);
+    const updated = { ...latest };
+    const fileMap = { ...(latest.__files || {}) };
+    results.forEach((r, i) => {
+      const k = toDownload[i];
+      if (r.status !== 'fulfilled') return;              // 失敗包：帳不動
+      updated[k] = meta.packages[k].sha256;
+      if (Array.isArray(r.value)) fileMap[k] = r.value;
+    });
+    updated.__files = fileMap;
+    updated.__version = meta.version;   // 帳本最後同步的版本（純資訊）
+    await writeMeta(c, updated);
+  });
+  return { results: results.map((r, i) => ({
+    name: toDownload[i],
+    ok: r.status === 'fulfilled',
+    ...(r.status === 'rejected' ? { error: String(r.reason?.message || r.reason) } : {}),
+  })) };
+}
+
 // ---- ensureAssets：唯一的啟動 gate ----
 // neededPacks: ['core'] 或 ['core', 'intro']
 // 回傳 { ok, version } 或 { ok:false, version, error }
 async function ensureAssets(neededPacks, onProgress) {
   const meta = await fetchRemoteVersion();
-  await openCache(meta.version);
+  await openCache();
   const c = await activeCache();
-  // 跨版：先從舊快取搬 sha 未變的包（免重下），再算還缺什麼
-  await migrateFromPreviousCache(meta, c, onProgress);
+  // 單一共用空間：sha 相同的包直接沿用（帳與檔不動），不複製、不遷移
   const installed = await readMeta(c);
 
   const toDownload = [];
@@ -454,119 +591,25 @@ async function ensureAssets(neededPacks, onProgress) {
   if (!toDownload.length) {
     // 所有需要的包都已安裝
     _versionMeta = meta;   // cache reference
-    await notifySwActive(meta.version);
+    await notifySwActive();
     return { ok: true, version: meta.version };
   }
 
-  // 併發下載（同一包不會重複下載）
-  const results = await Promise.allSettled(toDownload.map(async (name, idx) => {
-    const dedupKey = `${meta.version}:${name}`;
-    if (_inflight.has(dedupKey)) return _inflight.get(dedupKey);
-
-    // 帶上包序（i/n）：開機畫面才能顯示「下載 core (1/2)」而不是永遠 (1/1)
-    const sendProgress = onProgress
-      ? (p) => onProgress({ package: name, index: idx, total: toDownload.length, ...p })
-      : undefined;
-
-    const p = fetchAndInstallPack(meta, name, sendProgress)
-      .finally(() => _inflight.delete(dedupKey));
-    _inflight.set(dedupKey, p);
-    return p;
-  }));
-
-  const failures = results.filter((r) => r.status === 'rejected');
+  // 併發下載（同一包不會重複下載）；原地更新：put 新檔→清舊檔→帳本最後寫
+  const batch = await ensureDownloadBatch(meta, toDownload, onProgress, c);
+  const failures = batch.results.filter((r) => !r.ok);
   if (failures.length) {
-    return { ok: false, version: meta.version, error: String(failures[0].reason) };
+    return { ok: false, version: meta.version, error: failures[0].error };
   }
 
-  // 寫入新的 __meta（鎖內重讀最新版再合併，避免背景 intro 與 ensureLobby 互相覆寫）
-  await withMetaLock(async () => {
-    const latest = await readMeta(c);
-    const updated = { ...latest };
-    const fileMap = { ...(latest.__files || {}) };
-    results.forEach((r, i) => {
-      const k = toDownload[i];
-      updated[k] = meta.packages[k].sha256;
-      if (r.status === 'fulfilled' && Array.isArray(r.value)) fileMap[k] = r.value;
-    });
-    updated.__files = fileMap;
-    await writeMeta(c, updated);
-  });
+  // 安裝完成後通知 SW 資料就緒（單一共用空間下名稱不變，純訊號；見 notifySwActive 註解）
+  await notifySwActive();
 
-  // 安裝完成才讓 SW 切換到新快取；下載窗口期間 SW 繼續用舊快取服務，
-  // 避免空快取造成的 404 風暴。失敗時不切換（舊快取仍可用）。
-  await notifySwActive(meta.version);
-
-  // 清理舊版快取
-  const names = await caches.keys();
-  const activeKey = CACHE_PREFIX + meta.version;
-  await Promise.all(
-    names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== activeKey)
-      .map((n) => caches.delete(n))
-  );
+  // 舊模型「下載成功後刪除所有同前綴非作用空間」已移除：目前空間（含被收編的
+  // 舊版名稱空間）任何路徑都不得刪。其餘舊空間（收編沒挑中的 ba-assets-v*）
+  // 留給 SW activate 的一次性升級清掃。
 
   return { ok: true, version: meta.version };
-}
-
-// ---- downloadAssets：設定面板的「完整安裝」模式（legacy，現無調用者保留） ----
-async function downloadAllAssets({ version, voice }, onProgress) {
-  const meta = version && _versionMeta?.version === version
-    ? _versionMeta
-    : await fetchRemoteVersion();
-  await openCache(meta.version);
-  const c = await activeCache();
-  const installed = await readMeta(c);
-
-  const wantKr = voice === 'kr';
-  const toDownload = Object.keys(meta.packages || {}).filter(
-    (k) => installed[k] !== meta.packages[k]?.sha256
-      && (!k.startsWith('voice/')
-        || (wantKr ? k.startsWith('voice/KR_') : k.startsWith('voice/JP_')))
-  );
-  if (!toDownload.length) return { ok: true, version: meta.version };
-
-  _dlCtl.cancelled = false;
-  const results = [];
-  const fileMap = { ...(installed.__files || {}) };
-  for (let i = 0; i < toDownload.length; i++) {
-    const name = toDownload[i];
-    if (_dlCtl.cancelled) break;
-    const sendProgress = (p) => {
-      const full = { package: name, index: i, total: toDownload.length, ...p };
-      try { onProgress?.(full); } catch {}
-      try { ba._emitProgress(full); } catch {}
-    };
-    _dlCtl.current = new AbortController();
-    try {
-      fileMap[name] = await fetchAndInstallPack(meta, name, sendProgress, _dlCtl.current.signal);
-      results.push({ name, ok: true });
-    } catch (e) {
-      if (_dlCtl.cancelled) break;   // 暫停：不記錯誤，直接收尾
-      results.push({ name, ok: false, error: e.message });
-    } finally {
-      _dlCtl.current = null;
-    }
-  }
-
-  // 更新 __meta
-  const updated = { ...installed };
-  for (const r of results) {
-    if (r.ok && meta.packages[r.name]) updated[r.name] = meta.packages[r.name].sha256;
-  }
-  updated.__files = fileMap;
-  await writeMeta(c, updated);
-
-  if (results.some((r) => r.ok)) {
-    await notifySwActive(meta.version);
-    const names = await caches.keys();
-    const activeKey = CACHE_PREFIX + meta.version;
-    await Promise.all(
-      names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== activeKey)
-        .map((n) => caches.delete(n))
-    );
-  }
-
-  return { ok: results.every((r) => r.ok) && !_dlCtl.cancelled, cancelled: _dlCtl.cancelled, version: meta.version, results };
 }
 
 // ---- window.ba shim ----
@@ -621,8 +664,10 @@ const ba = {
   // ---- 設定頁「預先下載全部」＋狀態顯示用（完整缺包清單） ----
   async checkAssets({ voice, audioFmt } = {}) {
     const meta = await fetchRemoteVersion();
-    const c = await caches.open(CACHE_PREFIX + meta.version);
-    await migrateFromPreviousCache(meta, c);
+    // 必須走「目前空間」解析（activeCache）；不得 caches.open(CACHE_PREFIX+version)
+    // 憑空建立以新版本命名的空空間——那會被舊 SW fallback 選中、又在 activate 清掉
+    // 真正有資料的共用空間。
+    const c = await openCache();
     const installed = await readMeta(c);
     const coreOk = installed['core'] === meta.packages?.['core']?.sha256;
     const needsDownloadPacks = selectPacks(
@@ -657,9 +702,7 @@ const ba = {
       try { onProgress?.(p); } catch {}
       ba._emitProgress(p);
     };
-    // 下載 missing 的指定包（其餘邏輯同 downloadAllAssets 的收尾）
-    const c = await activeCache();
-    await migrateFromPreviousCache(meta, c);
+    const c = await openCache();
     const installed = await readMeta(c);
     // 格式選擇：ogg key 有 m4a 對端即改取（只留一邊，不重複下）；同 key 去重
     const dlWanted = selectPacks(wanted, { voice, audioFmt, packages: meta.packages });
@@ -670,38 +713,22 @@ const ba = {
     );
     if (!toDownload.length) return { ok: true, version: meta.version };
     _dlCtl.cancelled = false;
+    // 原地下載（序列；暫停旗標沿用）。put 新檔→清舊檔→帳本最後寫（ensureDownloadBatch）。
     const results = [];
-    const fileMap = { ...(installed.__files || {}) };
     for (let i = 0; i < toDownload.length; i++) {
       const name = toDownload[i];
       if (_dlCtl.cancelled) break;
       try {
-        _dlCtl.current = new AbortController();
-        fileMap[name] = await fetchAndInstallPack(meta, name,
-          (p) => sendProgress({ package: name, index: i, total: toDownload.length, ...p }),
-          _dlCtl.current.signal);
-        results.push({ name, ok: true });
+        const batch = await ensureDownloadBatch(meta, [name], (p) =>
+          sendProgress({ package: name, index: i, total: toDownload.length, ...p }), c, { cancellable: true });
+        if (_dlCtl.cancelled) break;   // 暫停：被中斷的那包不記錯誤，直接收尾（同舊行為）
+        results.push(...batch.results);
       } catch (e) {
-        if (_dlCtl.cancelled) break;   // 暫停：不記錯誤，直接收尾
         results.push({ name, ok: false, error: e.message });
-      } finally {
-        _dlCtl.current = null;
       }
     }
-    const updated = { ...installed };
-    for (const r of results) {
-      if (r.ok && meta.packages[r.name]) updated[r.name] = meta.packages[r.name].sha256;
-    }
-    updated.__files = fileMap;
-    await writeMeta(c, updated);
     if (results.some((r) => r.ok)) {
-      await notifySwActive(meta.version);
-      const names = await caches.keys();
-      const activeKey = CACHE_PREFIX + meta.version;
-      await Promise.all(
-        names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== activeKey)
-          .map((n) => caches.delete(n))
-      );
+      await notifySwActive();
     }
     return { ok: results.every((r) => r.ok) && !_dlCtl.cancelled, cancelled: _dlCtl.cancelled, version: meta.version, results };
   },
@@ -709,9 +736,8 @@ const ba = {
   async ensureLobby({ lobby, version, packages, lobbies, voice, audioFmt }) {
     const meta = version && _versionMeta?.version === version
       ? _versionMeta : await fetchRemoteVersion();
-    await openCache(meta.version);
+    await openCache();
     const c = await activeCache();
-    await migrateFromPreviousCache(meta, c);
     const installed = await readMeta(c);
 
     let packs = [];
@@ -740,36 +766,14 @@ const ba = {
       if (!missing.length) return { ok: true, cached: true };
     }
 
-    const results = [];
-    const fileMap = { ...(installed.__files || {}) };
-    for (let i = 0; i < missing.length; i++) {
-      const name = missing[i];
-      const sendProgress = (p) => this._emitProgress({ package: name, index: i, total: missing.length, ...p });
-      try {
-        fileMap[name] = await fetchAndInstallPack(meta, name, sendProgress);
-        results.push({ name, ok: true });
-      } catch (e) {
-        sendProgress({ status: 'error', error: e.message });
-        results.push({ name, ok: false, error: e.message });
-      }
-    }
-    // 大廳包也要記入 meta（過去沒寫：每次進大廳都重下；鎖內重讀避免與背景 intro 覆寫）
-    await withMetaLock(async () => {
-      const latest = await readMeta(c);
-      const updated = { ...latest };
-      const latestFiles = { ...(latest.__files || {}) };
-      for (const r of results) {
-        if (r.ok && meta.packages?.[r.name]) {
-          updated[r.name] = meta.packages[r.name].sha256;
-          if (Array.isArray(fileMap[r.name])) latestFiles[r.name] = fileMap[r.name];
-        }
-      }
-      updated.__files = latestFiles;
-      await writeMeta(c, updated);
-    });
-    const failed = results.filter((r) => !r.ok);
-    if (!failed.length) await notifySwActive(meta.version);
-    return failed.length ? { ok: false, results } : { ok: true, results };
+    // 原地下載批次：put 新檔→清舊檔→帳本最後寫（ensureDownloadBatch 鎖內寫帳，
+    // 避免與背景 intro 覆寫）；進度經 _emitProgress（呼叫端 onDownloadProgress）。
+    const sendProgress = (name, p) => this._emitProgress({ package: name, ...p });
+    const batch = await ensureDownloadBatch(meta, missing, (p) =>
+      sendProgress(p.package, p), c);
+    const failed = batch.results.filter((r) => !r.ok);
+    if (!failed.length) await notifySwActive();
+    return failed.length ? { ok: false, results: batch.results } : { ok: true, results: batch.results };
   },
 
   // ---- 瀏覽器儲存鎖定＋配額（預先下載全部前調用）----
