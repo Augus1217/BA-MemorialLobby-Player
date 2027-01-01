@@ -200,8 +200,9 @@ const allSys = Object.values(pd).flatMap((h) => h.systems || []);
   const mockGain = { gain: param(1), connect(n) { return n; } };
   const sfxLive = [];
   // sfxBuffer 用同步 thenable 立即 resolve，讓 gain 排程同步可觀測。
+  // 2027-01-01：playSfxClip 自 UI 2.5l（P11）起乘 volGain('sfx')（音效滑桿）→ harness 補 stub（回 1＝不縮放，下方排程期望值不變）。
   const playSync = new Function('SFX_MANIFEST', 'sfxBuffer', 'ensureAudio', 'sfxLive',
-    `with ({SFX_MANIFEST, sfxBuffer, ensureAudio, sfxLive}) {\n${fnSrc}\nreturn playSfxClip;}`)(
+    `with ({SFX_MANIFEST, sfxBuffer, ensureAudio, sfxLive, volGain: () => 1}) {\n${fnSrc}\nreturn playSfxClip;}`)(
     { SE_Test: {} },
     () => ({ then(fn) { fn({ duration: 5 }); return { catch() {} }; } }),
     () => mockCtx, sfxLive);
