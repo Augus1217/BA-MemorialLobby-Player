@@ -4382,7 +4382,7 @@ function wpArmIdle(tok) {
   const ms = Math.max(16, sec * 1000);
   wpIdleTimer = setTimeout(() => {
     if (tok !== wpTok || !spine) return;
-    if (!wpDialogBusy && !wpBusy && !wallpaperPaused) wpPlayDialog(0, tok);
+    if (!wpDialogBusy && !wpBusy && !wallpaperPaused && !preview) wpPlayDialog(0, tok);   // 面板試播中不插播（同 wpStandBodyTouch）
     wpArmIdle(tok);
   }, ms);
 }
@@ -9554,6 +9554,7 @@ function renderStudentName(lobbyKey) {
 // 台詞來源：voice_index（該 lobby 的語音檔清單）逐檔查 lobby_subtitle；
 // 無字幕 = SFX，設計上就不列。
 function lobbyLinesFor(lobbyKey) {
+  if (workpageFor(lobbyKey)) return wpInfoLines(lobbyKey);   // 工作頁（Arona_home）：台詞表＝arona_workpage.json dialogs／dialogsNight（102 句）
   const sch = SCHEDULE?.lobbies?.[lobbyKey] ?? SCHEDULE?.[lobbyKey];
   // voice_index 的 key 是 characterId（如 CH0184）；voiceFolder（JP_CH0184）僅用於 URL
   const files = (sch?.characterId && VOICE_INDEX?.[sch.characterId])
@@ -9661,9 +9662,10 @@ function renderInfoPanel() {
       let cur = null;
       const gkeyOf = (id) => { try { return previewGroupFor(id).key; } catch { return 'solo:' + id; } };
       lines.forEach((ln) => {
-        const gkey = gkeyOf(ln.id);
+        // 工作頁列（ln.variant）每列自成組、不合併：102 句全列（標籤逐列不同）
+        const gkey = ln.variant ? ('wp:' + ln.id) : gkeyOf(ln.id);
         if (cur && cur.gkey === gkey && cur.text === ln.text) cur.ids.push(ln.id);
-        else { cur = { ids: [ln.id], text: ln.text, gkey }; runs.push(cur); }
+        else { cur = { ids: [ln.id], text: ln.text, gkey, ln }; runs.push(cur); }
       });
     }
     const seenGroups = new Set();
@@ -9687,6 +9689,19 @@ function renderInfoPanel() {
       no.className = 'no';
       no.textContent = String(i + 1).padStart(2, '0');
       div.appendChild(no);
+      // 工作頁列：speaker／變體（日・夜）／狀態（進場・閒置・退場）三個小標籤（文字走既有資料或 i18n）
+      const tags = infoWorkpageTags(run.ln);
+      if (tags.length) {
+        const tg = document.createElement('span');
+        tg.className = 'info-tags';
+        for (const s of tags) {
+          const b = document.createElement('span');
+          b.className = 'info-tag';
+          b.textContent = s;
+          tg.appendChild(b);
+        }
+        div.appendChild(tg);
+      }
       const txt = document.createElement('span');
       txt.className = 'txt';
       txt.textContent = run.text;
@@ -9772,6 +9787,8 @@ function previewClipFor(voiceId) {
 }
 // 同組＝同一 canonical clip 的面板台詞（面板順序）；找不到 clip 則自成一組。
 function previewGroupFor(voiceId) {
+  // 工作頁台詞列（Arona_home）：無大廳 clip 排程 ⇒ 每列自成組、clip=null（試播改走 wpPlayClip）
+  if (wpInfoLineFor(currentLobby, voiceId)) return { key: 'wp:' + voiceId, clip: null, lines: [voiceId] };
   const clip = previewClipFor(voiceId);
   if (!clip) return { key: 'solo:' + voiceId, clip: null, lines: [voiceId] };
   const lines = [];
@@ -9817,6 +9834,7 @@ function stopPreview() {
   preview = null;
   if (p.timers) for (const id of p.timers) { try { clearTimeout(id); } catch {} }
   try { p.audio?.pause(); } catch {}
+  if (p.wpLine) { try { wpStopAudio(); } catch {} }   // 工作頁列：中斷 wpPlayClip 的 audio／promise（pause 不會觸發 ended）
   lipActive = false;
   dialogActive = false;
   clearAllLinePlaying();
@@ -9900,8 +9918,18 @@ async function advancePreview() {
 // 世代檢查由呼叫端負責（preview !== p 即停）。
 function previewFireLine(p, vid) {
   markPreviewLineEl(vid);
-  const done = playVoice(vid);
-  const audio = lastVoiceAudio;
+  // 工作頁台詞列（Arona_home）：沒有大廳語音索引／clip 排程 → 走 wpPlayClip（folder/name/speaker 取自該列；
+  // KR 缺檔退 JP 在 wpPlayClip 內）。一般大廳列維持原鏈（playVoice）。
+  const wpLn = wpInfoLineFor(currentLobby, vid);
+  let done, audio = null;
+  if (wpLn) {
+    const before = new Set(wpAudios);
+    done = previewPlayWpLine(p, wpLn);
+    for (const a of wpAudios) if (!before.has(a)) audio = a;   // 進度條／stopPreview 的 pause 對象
+  } else {
+    done = playVoice(vid);
+    audio = lastVoiceAudio;
+  }
   p.audio = audio;
   p.barEl = p.lineEl?.querySelector('.prog i') || null;
   if (audio) {
@@ -9964,8 +9992,12 @@ function talkLineEl(voiceId) {
   try {
     const exact = infoLines.querySelector(`[data-vid="${CSS.escape(String(voiceId).toLowerCase())}"]`);
     if (exact) return exact;
-    // 合併列：segment id 藏在 data-vids（空白分隔），高亮/進度追整列
+    // 工作頁 id 為「folder/name」（folder 大寫 JP_Arona／JP_NP0035）：改以不分大小寫比對 data-vid
     const low = String(voiceId).toLowerCase();
+    for (const el of infoLines.querySelectorAll('.line[data-vid]')) {
+      if (String(el.dataset.vid || '').toLowerCase() === low) return el;
+    }
+    // 合併列：segment id 藏在 data-vids（空白分隔），高亮/進度追整列
     for (const el of infoLines.querySelectorAll('.line[data-vids]')) {
       if ((el.dataset.vids || '').split(' ').includes(low)) return el;
     }
@@ -10052,7 +10084,8 @@ function playPreviewLine(voiceId, lineEl) {
   dialogActive = true;   // 氣泡整組常駐、逐句換字（CoDialog 式），收尾才關
   preview = { groupKey: g.key, lobby: currentLobby, lines: g.lines, idx: -1,
               audio: null, lineEl: null, barEl: null,
-              clip: (g.clip && has(g.clip)) ? g.clip : null, timers: [] };
+              clip: (g.clip && has(g.clip)) ? g.clip : null, timers: [],
+              wpLine: !!wpInfoLineFor(currentLobby, voiceId) };
   enterPreviewStage();
   scheduleGroupVoices();
 }
@@ -20430,3 +20463,99 @@ function wpNavEnd() {
   try { hideChat(); } catch {}
 }
 
+
+// ---- 工作頁台詞列（資訊面板 #infoPanel；2027-01-01）----
+// 資料＝assets/data/arona_workpage.json：dialogs（日）／dialogsNight（夜）。
+// 形狀：dialogs[cat] = { idle: [群組[行…]…], enter: [行…], exit: [行…] }（只有 idle 是群組陣列）。
+// 排序（產品定案）：日→夜 → 類別照 JSON 鍵序（＝states 表順序）→ 每類別 enter→idle→exit → 同組照 JSON 序；
+// 102 句全列（日夜都列 ⇒ 切換日夜不用重繪面板），no 連號 1..102。
+// 每列：{ id, no, text, speaker, variant, cond, cat, folder, name, voices }
+//   · id＝主要語音的「folder/name」（無語音句＝workpage/<variant>/<cat>/<cond>/<序>），供面板 data-vid 與試播查找；
+//     同一 clip 重複出現（同句台詞掛在多個類別；102 句只有 83 個唯一主語音）第 2 次起加 @2、@3… ⇒ 每列 id 唯一
+//   · speaker／variant／cond／cat 供面板三個小標籤；folder／name／voices 供試播走 wpPlayClip
+//   · 主要語音＝實際台詞的 clip（多語音句排除 *_default_tts 提示音；沒有則取第一個）
+function wpInfoLines(lobbyKey) {
+  // 快取（掛在函式物件上，不新增模組變數）：面板逐列 refreshPreviewButtons／previewGroupFor 會重複查同一廳。
+  // 語言（langMode／voiceLang）會影響 wpLineText 的文字，一併入 key。
+  const c = wpInfoLines._cache;
+  if (c && c.key === lobbyKey && c.data === WP_DATA && c.lang === langMode && c.voice === voiceLang) return c.lines;
+  const out = [];
+  if (!WP_DATA || !workpageFor(lobbyKey)) return out;
+  const variants = [['day', 'dialogs'], ['night', 'dialogsNight']];
+  const conds = ['enter', 'idle', 'exit'];
+  let no = 0;
+  const idSeen = new Map();   // 主語音 → 已出現次數
+  for (const [variant, key] of variants) {
+    const tbl = WP_DATA[key];
+    if (!tbl) continue;
+    for (const cat of Object.keys(tbl)) {
+      const d = tbl[cat];
+      if (!d) continue;
+      for (const cond of conds) {
+        const raw = Array.isArray(d[cond]) ? d[cond] : [];
+        const rows = [];
+        if (cond === 'idle') {
+          for (const g of raw) { if (Array.isArray(g)) rows.push(...g); else if (g) rows.push(g); }
+        } else {
+          for (const ln of raw) if (ln) rows.push(ln);
+        }
+        rows.forEach((line, i) => {
+          const voices = (Array.isArray(line.voices) ? line.voices : [])
+            .filter(v => v && v.folder && v.name)
+            .map(v => ({ folder: v.folder, name: v.name }));
+          const main = voices.find(v => !/_default_tts$/.test(String(v.name))) || voices[0] || null;
+          const base = main ? `${main.folder}/${main.name}` : `workpage/${variant}/${cat}/${cond}/${i}`;
+          // 同一句台詞掛在多個類別 ⇒ 主語音相同。面板以 id 當 data-vid，talkLineEl／wpInfoLineFor 都以 id 查列：
+          // id 不唯一時，第 2／3 個出現的列播放時 .playing 高亮會落在第一個同名列（號碼不同）。首次維持裸 clip 路徑。
+          const seen = idSeen.get(base) || 0;
+          idSeen.set(base, seen + 1);
+          const id = seen ? `${base}@${seen + 1}` : base;
+          out.push({
+            id, no: ++no, text: wpLineText(line),
+            speaker: line.speaker || '', variant, cond, cat: String(cat),
+            folder: main ? main.folder : null, name: main ? main.name : null, voices,
+          });
+        });
+      }
+    }
+  }
+  wpInfoLines._cache = { key: lobbyKey, data: WP_DATA, lang: langMode, voice: voiceLang, lines: out };
+  return out;
+}
+function wpInfoLineFor(lobbyKey, id) {
+  if (!workpageFor(lobbyKey) || !id) return null;
+  return wpInfoLines(lobbyKey).find(l => l.id === id) || null;
+}
+// 工作頁列試播：依該列 voices 逐段走 wpPlayClip（KR 缺檔退 JP 在 wpPlayClip 內）；無語音列直接結束。
+function previewPlayWpLine(p, ln) {
+  return (async () => {
+    const vs = (Array.isArray(ln.voices) && ln.voices.length)
+      ? ln.voices
+      : (ln.folder && ln.name ? [{ folder: ln.folder, name: ln.name }] : []);
+    for (const v of vs) {
+      if (preview !== p) return;
+      await wpPlayClip(v.folder, v.name, wpTok, ln.speaker);
+    }
+  })();
+}
+// 面板小標籤文字：speaker 優先取既有資料（arona_workpage.json 的 speakers：jp/tw/en/kr；cn 退 tw），
+// 取不到才用 ui_i18n 的 info.speakerArona／info.speakerPlana。
+function infoSpeakerLabel(sp) {
+  const rec = WP_DATA && WP_DATA.speakers && WP_DATA.speakers[sp];
+  if (rec) {
+    const l = (langMode === 'cn') ? 'tw' : langMode;
+    const nm = rec[l] || rec.tw || rec.jp || rec.en || rec.kr;
+    if (nm) return nm;
+  }
+  if (sp === 'Arona') return t('info.speakerArona');
+  if (sp === 'Plana') return t('info.speakerPlana');
+  return '';
+}
+// 工作頁列的三個小標籤：speaker／變體（日・夜）／狀態（進場・閒置・退場）。非工作頁列回 []。
+function infoWorkpageTags(ln) {
+  if (!ln || !ln.variant) return [];
+  const sp = infoSpeakerLabel(ln.speaker);
+  const va = (ln.variant === 'night') ? t('info.tagNight') : t('info.tagDay');
+  const cd = (ln.cond === 'enter') ? t('info.tagEnter') : ((ln.cond === 'exit') ? t('info.tagExit') : t('info.tagIdle'));
+  return [sp, va, cd].filter(Boolean);
+}

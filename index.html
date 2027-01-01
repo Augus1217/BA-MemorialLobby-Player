@@ -693,6 +693,11 @@
       border: 1px solid rgba(255,255,255,.06); color: #e6eaff;
     }
     .info-lines .line .no { opacity: .4; font-size: 14px; flex: none; }
+    .info-lines .line .info-tags { display: inline-flex; gap: 4px; flex: none; }
+    .info-lines .line .info-tag {
+      font-size: 11px; line-height: 1.5; padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+      background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); opacity: .9;
+    }
     .info-lines .line .txt { flex: 1; min-width: 0; }
     .info-lines .line .play {
       flex: none; width: 26px; height: 26px; padding: 0; margin-left: auto;
@@ -1765,6 +1770,7 @@
       background: #f6fbff; border: 1px solid var(--u20-line); color: var(--u20-ink); border-radius: 10px;
     }
     #infoPanel .info-lines .line .no { opacity: .55; color: var(--u20-muted); }
+    #infoPanel .info-lines .line .info-tag { background: #eaf6ff; border-color: #b9dff2; color: var(--u20-ink2); opacity: 1; }
     #infoPanel .info-lines .line .play { color: #3d93c9; opacity: .8; }
     #infoPanel .info-lines .line.playing { border-color: var(--u20-accent); background: #e3f4ff; }
     #infoPanel .info-lines .line.playing .play { color: var(--u20-deep); }
