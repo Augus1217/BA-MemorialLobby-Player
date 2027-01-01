@@ -4349,7 +4349,9 @@ function wpPickLines(cond) {
   return arr.length ? [arr[Math.floor(Math.random() * arr.length)]] : [];
 }
 async function wpPlayDialog(cond, tok) {
-  if (tok !== wpTok) return;
+  // 面板試播中不插播（同 wpStandBodyTouch 的 preview 守衛）：資訊面板的工作頁試播也走 wpPlayClip／
+  // 共用 wpAudios，這裡開頭的 wpStopAudio 會把試播的音掐掉、兩路語音也會重疊。
+  if (tok !== wpTok || preview) return;
   const lines = wpPickLines(cond);
   wpNote('dialog', { cond, cat: wpState && wpState.category, n: lines.length, lines: lines.map(l => l.jp) });
   if (!lines.length) return;
@@ -4382,7 +4384,7 @@ function wpArmIdle(tok) {
   const ms = Math.max(16, sec * 1000);
   wpIdleTimer = setTimeout(() => {
     if (tok !== wpTok || !spine) return;
-    if (!wpDialogBusy && !wpBusy && !wallpaperPaused && !preview) wpPlayDialog(0, tok);   // 面板試播中不插播（同 wpStandBodyTouch）
+    if (!wpDialogBusy && !wpBusy && !wallpaperPaused) wpPlayDialog(0, tok);
     wpArmIdle(tok);
   }, ms);
 }
@@ -9918,21 +9920,12 @@ async function advancePreview() {
 // 世代檢查由呼叫端負責（preview !== p 即停）。
 function previewFireLine(p, vid) {
   markPreviewLineEl(vid);
-  // 工作頁台詞列（Arona_home）：沒有大廳語音索引／clip 排程 → 走 wpPlayClip（folder/name/speaker 取自該列；
-  // KR 缺檔退 JP 在 wpPlayClip 內）。一般大廳列維持原鏈（playVoice）。
-  const wpLn = wpInfoLineFor(currentLobby, vid);
-  let done, audio = null;
-  if (wpLn) {
-    const before = new Set(wpAudios);
-    done = previewPlayWpLine(p, wpLn);
-    for (const a of wpAudios) if (!before.has(a)) audio = a;   // 進度條／stopPreview 的 pause 對象
-  } else {
-    done = playVoice(vid);
-    audio = lastVoiceAudio;
-  }
-  p.audio = audio;
   p.barEl = p.lineEl?.querySelector('.prog i') || null;
-  if (audio) {
+  p.audio = null;
+  // 進度條／stopPreview 的 pause 對象＝p.audio；timeupdate 只認「目前這段」的 audio
+  // （工作頁多語音列逐段換 audio：previewPlayWpLine 每段開播時經 onAudio 重新綁定，否則進度條只追第 1 段）。
+  const bindBar = (audio) => {
+    p.audio = audio;
     audio.addEventListener('timeupdate', () => {
       if (preview !== p || p.audio !== audio) return;
       const d = audio.duration;
@@ -9942,6 +9935,16 @@ function previewFireLine(p, vid) {
         const pi = document.getElementById('pbProgI'); if (pi) pi.style.width = w;
       }
     });
+  };
+  // 工作頁台詞列（Arona_home）：沒有大廳語音索引／clip 排程 → 走 wpPlayClip（folder/name/speaker 取自該列；
+  // KR 缺檔退 JP 在 wpPlayClip 內）。一般大廳列維持原鏈（playVoice）。
+  const wpLn = wpInfoLineFor(currentLobby, vid);
+  let done;
+  if (wpLn) {
+    done = previewPlayWpLine(p, wpLn, (a) => { if (preview === p) bindBar(a); });
+  } else {
+    done = playVoice(vid);
+    if (lastVoiceAudio) bindBar(lastVoiceAudio);
   }
   return done;
 }
@@ -10081,11 +10084,13 @@ function playPreviewLine(voiceId, lineEl) {
   // 試播會接手畫面，先把殘餘手勢 block 清掉以免卡住（stopPreview 只清 preview）。
   for (const k of ['pinch', 'touch', 'handfollow', 'look', 'pat']) blockInteraction(k, false);
   blockInteraction('preview', true);
+  const wpLine = !!wpInfoLineFor(currentLobby, voiceId);
+  if (wpLine) wpCancelDialogForPreview();   // 工作頁列：先結束進行中的工作頁對話（共用 wpAudios，不停會兩路重疊）
   dialogActive = true;   // 氣泡整組常駐、逐句換字（CoDialog 式），收尾才關
   preview = { groupKey: g.key, lobby: currentLobby, lines: g.lines, idx: -1,
               audio: null, lineEl: null, barEl: null,
               clip: (g.clip && has(g.clip)) ? g.clip : null, timers: [],
-              wpLine: !!wpInfoLineFor(currentLobby, voiceId) };
+              wpLine };
   enterPreviewStage();
   scheduleGroupVoices();
 }
@@ -20527,16 +20532,32 @@ function wpInfoLineFor(lobbyKey, id) {
   return wpInfoLines(lobbyKey).find(l => l.id === id) || null;
 }
 // 工作頁列試播：依該列 voices 逐段走 wpPlayClip（KR 缺檔退 JP 在 wpPlayClip 內）；無語音列直接結束。
-function previewPlayWpLine(p, ln) {
+// onAudio(audio)：每段開播時收到該段的 audio（wpPlayClip 在 Promise executor 內同步把新 audio 放進 wpAudios，
+// 呼叫後立刻差集即得），呼叫端據以更新 preview.audio／進度條。
+function previewPlayWpLine(p, ln, onAudio) {
   return (async () => {
     const vs = (Array.isArray(ln.voices) && ln.voices.length)
       ? ln.voices
       : (ln.folder && ln.name ? [{ folder: ln.folder, name: ln.name }] : []);
     for (const v of vs) {
       if (preview !== p) return;
-      await wpPlayClip(v.folder, v.name, wpTok, ln.speaker);
+      const before = new Set(wpAudios);
+      const pr = wpPlayClip(v.folder, v.name, wpTok, ln.speaker);
+      for (const a of wpAudios) if (!before.has(a)) onAudio?.(a);
+      await pr;
     }
   })();
+}
+// 面板試播開始時結束進行中的工作頁對話：兩路 wpPlayClip 共用 wpAudios，不停掉會兩路重疊，而試播結束的
+// stopPreview→wpStopAudio 又會把對話音掐成無聲（對話 coroutine 繼續跑氣泡）。作廢語意同 wpNavEnd
+// （++wpDialogSeq 讓 wpPlayDialog 在下一個 live() 檢查退出），停音同 wpPlayDialog 開頭。
+function wpCancelDialogForPreview() {
+  if (!wpDialogBusy) return;
+  ++wpDialogSeq;
+  wpStopAudio();
+  wpWakeAll();
+  wpDialogBusy = false;
+  try { hideChat(); } catch {}
 }
 // 面板小標籤文字：speaker 優先取既有資料（arona_workpage.json 的 speakers：jp/tw/en/kr；cn 退 tw），
 // 取不到才用 ui_i18n 的 info.speakerArona／info.speakerPlana。

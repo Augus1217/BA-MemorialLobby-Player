@@ -266,7 +266,7 @@ check(hanako.length === 5 && hanako[0].id === 'hanako_memoriallobby_1_1'
 // ── 4. 試播路由：工作頁列 → wpPlayClip（folder/name/speaker 取自該列）；一般廳列 → playVoice ──
 const fireSrc = need(APP, 'previewFireLine');
 const wpLineSrc = need(APP, 'previewPlayWpLine');
-check(/previewPlayWpLine\(p, wpLn\)/.test(fireSrc) && /playVoice\(vid\)/.test(fireSrc)
+check(/previewPlayWpLine\(p, wpLn[,)]/.test(fireSrc) && /playVoice\(vid\)/.test(fireSrc)
   && /wpInfoLineFor\(currentLobby, vid\)/.test(fireSrc),
   '源碼守衛：previewFireLine 有工作頁分支（previewPlayWpLine）＋一般廳分支（playVoice(vid)）');
 check(/wpPlayClip\(v\.folder, v\.name, wpTok, ln\.speaker\)/.test(wpLineSrc) && !/playVoice\(/.test(wpLineSrc),
@@ -278,8 +278,9 @@ const stopSrc = need(APP, 'stopPreview');
 check(/if \(p\.wpLine\) \{ try \{ wpStopAudio\(\); \} catch \{\} \}/.test(stopSrc),
   '源碼守衛：stopPreview 對工作頁試播呼叫 wpStopAudio（中斷 wpPlayClip 的 audio／promise）');
 const playSrc = need(APP, 'playPreviewLine');
-check(/wpLine: !!wpInfoLineFor\(currentLobby, voiceId\)/.test(playSrc),
-  '源碼守衛：playPreviewLine 的 preview 物件帶 wpLine 旗標');
+check(/const wpLine = !!wpInfoLineFor\(currentLobby, voiceId\);/.test(playSrc)
+  && /if \(wpLine\) wpCancelDialogForPreview\(\);/.test(playSrc) && /timers: \[\],\s*\n\s*wpLine \};/.test(playSrc),
+  '源碼守衛：playPreviewLine 的 preview 物件帶 wpLine 旗標，工作頁列先 wpCancelDialogForPreview()');
 
 function runPreviewFire(src, { lobby, row }) {
   const log = [];
@@ -477,12 +478,256 @@ check(guardCounts(rows), '守衛基線：102 列（日 64／夜 38）');
 }
 {
   const fire = need(APP, 'previewFireLine');
-  assert.ok(fire.includes('done = previewPlayWpLine(p, wpLn);'), '突變字樣沒命中：previewFireLine 工作頁分支');
-  const mutFire = fire.replace('done = previewPlayWpLine(p, wpLn);', 'done = playVoice(vid);');
+  const needleFire = 'done = previewPlayWpLine(p, wpLn, (a) => { if (preview === p) bindBar(a); });';
+  assert.ok(fire.includes(needleFire), '突變字樣沒命中：previewFireLine 工作頁分支');
+  const mutFire = fire.replace(needleFire, 'done = playVoice(vid);');
   const mut = APP.replace(fire, mutFire);
   const m = await routingChecks(mut);
   check(!(m.okMulti && m.okSingle && m.okVoid && m.okGeneral),
     `突變：工作頁列試播改回 playVoice(vid) → 路由守衛紅（多語音列：${m.dMulti}）`);
+}
+
+// ── 7. 複核發現的三個缺口（2027-01-01 主線審查）：多語音列進度條／KR→JP fallback 沒被釘住／試播與對話重疊 ──
+const extractAsyncFn = (src, name) => {
+  const m = src.match(new RegExp(`async function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`));
+  return m ? m[0] : null;
+};
+
+// 7a. 多語音列：每段 audio 都綁到 preview.audio／進度條（舊版 p.audio 只抓到第 1 段，第 2 段進度條不動）
+function buildFire(src, handlers, lookup, lobby = 'Arona_home') {
+  return new Function('__handlers', '__lookup', '__lobby', `
+    const currentLobby = __lobby;
+    const document = { getElementById: () => null };
+    const wpAudios = new Set();
+    const wpTok = 5;
+    let lastVoiceAudio = null;
+    let preview = null;
+    function markPreviewLineEl(vid) {}
+    function wpInfoLineFor(lobbyKey, vid) { return __lookup(lobbyKey, vid); }
+    function wpPlayClip(folder, name, tok, speaker) {
+      const a = { folder, name, duration: 4, currentTime: 0,
+        addEventListener(t, f) { if (t === 'timeupdate') __handlers.set(this, f); } };
+      wpAudios.add(a);
+      return new Promise((res) => { a.__end = res; });
+    }
+    function playVoice(vid) {
+      lastVoiceAudio = { vid, duration: 10, currentTime: 0, addEventListener(t, f) { if (t === 'timeupdate') __handlers.set(this, f); } };
+      return Promise.resolve();
+    }
+    ${need(src, 'previewFireLine')}
+    ${need(src, 'previewPlayWpLine')}
+    return { fire: previewFireLine, setPreview: (p) => { preview = p; }, audios: wpAudios, lastVoice: () => lastVoiceAudio };
+  `)(handlers, lookup, lobby);
+}
+{
+  const multi = rows.find((r) => r.voices.length === 2);
+  const handlers = new Map();
+  const api = buildFire(APP, handlers, (l, id) => (id === multi.id ? multi : null));
+  const barEl = { style: {} };
+  const p = { lineEl: { querySelector: () => barEl }, audio: 'unset', barEl: null };
+  api.setPreview(p);
+  const done = api.fire(p, multi.id);
+  const [seg1] = api.audios;
+  check(api.audios.size === 1 && p.audio === seg1 && handlers.has(seg1),
+    `多語音列第 1 段：preview.audio＝第 1 段（${seg1.folder}/${seg1.name}）、timeupdate 已綁`);
+  seg1.currentTime = 4; handlers.get(seg1)();
+  seg1.__end();
+  await new Promise((r) => setTimeout(r, 0));
+  const seg2 = [...api.audios].find((a) => a !== seg1);
+  check(!!seg2 && p.audio === seg2 && handlers.has(seg2) && barEl.style.width === '100%',
+    `多語音列第 2 段：preview.audio 換成第 2 段並重綁 timeupdate（${seg2 ? `${seg2.folder}/${seg2.name}` : '無'}）`);
+  seg2.currentTime = 1; handlers.get(seg2)();
+  check(barEl.style.width === '25%', `第 2 段 timeupdate → 進度條 25%（實得 ${barEl.style.width}；舊版停在第 1 段的 100%）`);
+  seg1.currentTime = 3; handlers.get(seg1)();
+  check(barEl.style.width === '25%', '第 1 段的殘留 timeupdate 不回寫（p.audio !== audio 守衛）');
+  seg2.__end();
+  await done;
+  check(true, '多語音列兩段都播完 → done resolve');
+  // 一般廳列：仍綁 playVoice 的 lastVoiceAudio（行為不變）
+  const h2 = new Map();
+  const g = buildFire(APP, h2, () => null, 'Hanako_home');
+  const p2 = { lineEl: null, audio: 'unset', barEl: null };
+  g.setPreview(p2);
+  const d2 = g.fire(p2, 'hanako_memoriallobby_1_1');
+  check(p2.audio === g.lastVoice() && h2.has(p2.audio), '一般廳列：preview.audio＝playVoice 的 lastVoiceAudio、timeupdate 已綁（行為不變）');
+  await d2;
+  // 突變：拿掉 onAudio 通知（回到只綁第 1 段）→ 第 2 段守衛紅
+  const needle = 'for (const a of wpAudios) if (!before.has(a)) onAudio?.(a);';
+  assert.ok(APP.includes(needle), '突變字樣沒命中：previewPlayWpLine 的 onAudio 通知');
+  const m = buildFire(APP.replace(needle, ''), new Map(), (l, id) => (id === multi.id ? multi : null));
+  const p3 = { lineEl: { querySelector: () => ({ style: {} }) }, audio: 'unset', barEl: null };
+  m.setPreview(p3);
+  const d3 = m.fire(p3, multi.id);
+  const [s1] = m.audios;
+  s1.__end();
+  await new Promise((r) => setTimeout(r, 0));
+  check(m.audios.size === 2 && p3.audio !== [...m.audios][1],
+    '突變（拿掉 onAudio）：第 2 段開播後 preview.audio 不是第 2 段 → 上面的「第 2 段」守衛會紅');
+  for (const a of m.audios) a.__end();
+  await d3;
+}
+
+// 7b. wpPlayClip 的 KR→JP fallback（KR 缺 4 個 arona_work_watering_* 檔；舊探針刪掉 fallback 仍全綠）
+{
+  const clipSrc = need(APP, 'wpPlayClip');
+  const mkClip = (voiceLang, src = clipSrc) => {
+    const made = [];
+    const wpAudios = new Set(), wpClipFins = new Set();
+    const api = new Function('voiceLang', 'wpTok', 'wpAudios', 'wpClipFins', 'graphAudio', 'assetUrl', 'audioExt', 'volGain', 'WP_LIPSYNC', 'made',
+      `const armAudioFallback = () => {}; const wpLipStop = () => {}; const wpNote = () => {}; const wpLipStart = () => {};\n${src}\nreturn wpPlayClip;`)(
+      voiceLang, 7, wpAudios, wpClipFins,
+      (u) => { const a = { src: u, dataset: {}, currentTime: 0, paused: true, plays: 0,
+        addEventListener() {}, play() { this.plays++; this.paused = false; return Promise.resolve(); }, pause() {} };
+        made.push(a); return a; },
+      (pth) => pth, 'ogg', () => 1, null, made);
+    return { api, made, wpAudios };
+  };
+  const kr = mkClip('kr');
+  let resolved = false;
+  const pr = kr.api('JP_Arona', 'arona_work_watering_in_1', 7, 'Arona').then(() => { resolved = true; });
+  const a = kr.made[0];
+  check(a.src === 'assets/voice/KR_Arona/arona_work_watering_in_1.ogg' && a.plays === 1 && kr.wpAudios.has(a),
+    `voiceLang=kr：首播 ${a.src}`);
+  a.onerror();
+  check(a.src === 'assets/voice/JP_Arona/arona_work_watering_in_1.ogg' && a.plays === 2 && a.dataset.jpFallback === '1'
+    && !resolved && kr.wpAudios.has(a),
+    `KR 缺檔（onerror）→ 同一 audio 退回 ${a.src} 再播、promise 仍待命`);
+  a.onerror();
+  await pr;
+  check(resolved && !kr.wpAudios.has(a), 'JP 也失敗（onerror 再來）→ fin：promise 完成、移出 wpAudios');
+  const kr2 = mkClip('kr');
+  const pr2 = kr2.api('JP_Arona', 'arona_work_in_2', 7, 'Arona');
+  kr2.made[0].onended();
+  await pr2;
+  check(kr2.made[0].src === 'assets/voice/KR_Arona/arona_work_in_2.ogg' && kr2.made[0].plays === 1, 'KR 有檔：直接播完，不 fallback');
+  const jp = mkClip('jp');
+  const pr3 = jp.api('JP_Arona', 'arona_work_watering_in_1', 7, 'Arona');
+  jp.made[0].onended();
+  await pr3;
+  check(jp.made[0].src === 'assets/voice/JP_Arona/arona_work_watering_in_1.ogg', 'voiceLang=jp：直接 JP_');
+  const mutClip = clipSrc.replace("if (voiceLang === 'kr' && !audio.dataset.jpFallback) {", 'if (false) {');
+  check(mutClip !== clipSrc && (() => {
+    const mm = mkClip('kr', mutClip);
+    let fin = false;
+    const q = mm.api('JP_Arona', 'arona_work_watering_in_1', 7, 'Arona').then(() => { fin = true; });
+    mm.made[0].onerror();
+    const okFallback = mm.made[0].plays === 2 && mm.made[0].dataset.jpFallback === '1';
+    q.then(() => {});
+    return !okFallback;
+  })(), '突變：拿掉 KR→JP fallback 分支 → 「退回 JP 再播」守衛會紅');
+}
+
+// 7c. 試播與工作頁對話不重疊：試播開始先結束進行中的對話（作廢 coroutine）；試播中 wpPlayDialog 不插播
+function buildDialogSim(src, { dialogSrc, cancelSrc } = {}) {
+  const d = dialogSrc || extractAsyncFn(src, 'wpPlayDialog');
+  const c = cancelSrc || need(src, 'wpCancelDialogForPreview');
+  return new Function(`
+    let wpTok = 1, wpDialogSeq = 0, wpDialogBusy = false, wpState = null, preview = null;
+    const log = [];
+    const wpClipFins = new Set(), wpWaiters = new Set();
+    const wpPickLines = () => [{ jp: 'a', voices: [{ folder: 'JP_Arona', name: 'x' }, { folder: 'JP_Arona', name: 'y' }] },
+      { jp: 'b', voices: [{ folder: 'JP_Arona', name: 'z' }] }];
+    const wpNote = () => {};
+    const wpShowBubble = (l) => log.push('bubble:' + l.jp);
+    const wpStopAudio = () => { log.push('stopAudio'); for (const f of [...wpClipFins]) f(); };
+    const wpWakeAll = () => { for (const f of [...wpWaiters]) f(); };
+    const hideChat = () => log.push('hideChat');
+    const wpPlayClip = (folder, name, tok, speaker) => { log.push('clip:' + name); return new Promise((res) => wpClipFins.add(res)); };
+    const wpSleep = (ms, tok) => new Promise((res) => { if (tok !== wpTok) return res(); wpWaiters.add(res); });
+    ${extractAsyncFn(src, 'wpRunLine')}
+    ${d}
+    ${c}
+    return { wpPlayDialog, wpCancelDialogForPreview, log,
+      get: () => ({ wpDialogBusy, wpDialogSeq }), setPreview: (v) => { preview = v; } };
+  `)();
+}
+{
+  const sim = buildDialogSim(APP);
+  sim.wpCancelDialogForPreview();
+  check(sim.log.length === 0 && sim.get().wpDialogBusy === false && sim.get().wpDialogSeq === 0,
+    '沒有對話在播：wpCancelDialogForPreview 不動任何狀態');
+  const d = sim.wpPlayDialog(1, 1);     // 對話開播：第 1 句的第 1 段懸置中（開頭的 stopAudio＝新對話打斷舊對話）
+  const s0 = sim.get();
+  check(s0.wpDialogBusy === true && s0.wpDialogSeq === 1 && sim.log.join(',') === 'stopAudio,bubble:a,clip:x',
+    `對話播放中：${sim.log.join(',')}（busy=${s0.wpDialogBusy}）`);
+  sim.wpCancelDialogForPreview();
+  await d;
+  await new Promise((r) => setTimeout(r, 0));
+  const s1 = sim.get();
+  check(sim.log.join(',') === 'stopAudio,bubble:a,clip:x,stopAudio,hideChat' && s1.wpDialogBusy === false && s1.wpDialogSeq === 2,
+    `試播開始 → 結束對話：++wpDialogSeq、停音、關氣泡；coroutine 就此退出（不播第 2 段／第 2 句）→ ${sim.log.join(',')}`);
+  sim.setPreview({});                    // 試播中：任何來源（idle 計時／觸碰／狀態 Enter）都不插播
+  const d2 = sim.wpPlayDialog(1, 1);
+  await d2;
+  await new Promise((r) => setTimeout(r, 0));
+  check(sim.log.length === 5 && sim.get().wpDialogBusy === false, '試播中：wpPlayDialog 直接返回（不 wpStopAudio 掐掉試播音、不重疊）');
+  // 突變一：拿掉 wpPlayDialog 的 preview 守衛 → 試播中會插播（上一條守衛紅）
+  const dialogSrc = extractAsyncFn(APP, 'wpPlayDialog');
+  const guard = 'if (tok !== wpTok || preview) return;';
+  check(dialogSrc.includes(guard) && (() => {
+    const m1 = buildDialogSim(APP, { dialogSrc: dialogSrc.replace(guard, 'if (tok !== wpTok) return;') });
+    m1.setPreview({});
+    m1.wpPlayDialog(1, 1);
+    return m1.log.includes('clip:x');
+  })(), '突變（拿掉 wpPlayDialog 的 preview 守衛）→ 試播中仍插播 → 上一條守衛會紅');
+  // 突變二：拿掉 ++wpDialogSeq → 停音後 coroutine 續播第 2 段（不 await：突變下對話永不結束）
+  const cancelSrc = need(APP, 'wpCancelDialogForPreview');
+  const m2 = buildDialogSim(APP, { cancelSrc: cancelSrc.replace('  ++wpDialogSeq;\n', '') });
+  check(cancelSrc.includes('  ++wpDialogSeq;\n') && (() => {
+    m2.wpPlayDialog(1, 1);
+    m2.wpCancelDialogForPreview();
+    return true;
+  })() && await new Promise((r) => setTimeout(() => r(m2.log.includes('clip:y')), 0)),
+    `突變（拿掉 ++wpDialogSeq）→ 停音後對話 coroutine 續播第 2 段（${m2.log.join(',')}）→ 守衛會紅`);
+}
+
+// 7d. renderInfoPanel DOM：102 列都有播放鈕、按鈕指向自己的列（複核 F1：id 撞號時 seenGroups 去重 → 19 列無鈕）
+{
+  class El {
+    constructor(tag) { this.tagName = tag; this.children = []; this.className = ''; this.dataset = {}; this.style = {}; this.attrs = {}; this._text = ''; this.listeners = {}; }
+    appendChild(c) { this.children.push(c); return c; }
+    setAttribute(k, v) { this.attrs[k] = String(v); }
+    addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); }
+    set textContent(v) { this._text = String(v); this.children = []; }
+    get textContent() { return this.children.length ? this.children.map((c) => c.textContent).join('') : this._text; }
+    set innerHTML(v) {} get innerHTML() { return ''; }
+    all() { const out = []; const walk = (e) => { for (const c of e.children) { if (c instanceof El) { out.push(c); walk(c); } } }; walk(this); return out; }
+    has(c) { return this.className.split(/\s+/).includes(c); }
+  }
+  const t = (k) => 'T:' + k;
+  const tags = new Function('WP_DATA', 'langMode', 't', `${need(APP, 'infoSpeakerLabel')}\n${need(APP, 'infoWorkpageTags')}\nreturn { infoWorkpageTags };`)(WP, 'tw', t);
+  const renderInto = (lines) => {
+    const infoLines = new El('div');
+    const clicks = [];
+    new Function('infoPanel', 'currentLobby', 'infoScrollLobby', 'studentForLobby', 'studentDisplay', 'lobbyDisplayLabel',
+      'infoName', 'lobbyIconFile', 'assetUrl', 'infoIcon', 'profileForLobby', 'infoProfileLang', 'formatProfileStatus', 'langMode', 'infoStatus',
+      'infoMeta', 't', 'infoIntro', 'infoLines', 'lobbyLinesFor', 'previewGroupFor', 'preview', 'infoWorkpageTags', 'SVG_PLAY', 'playPreviewLine',
+      'markPreviewLine', 'markTalkLine', 'refreshPreviewButtons', 'infoBody', 'document',
+      `${need(APP, 'renderInfoPanel')}\nrenderInfoPanel();`)(
+      {}, 'Arona_home', null, () => null, () => '彩奈', () => 'x', new El('div'), () => null, (s) => s, new El('img'),
+      () => null, () => null, () => '', 'tw', new El('div'), new El('div'), t, new El('div'), infoLines, () => lines,
+      (id) => ({ key: 'k:' + id }), null, tags.infoWorkpageTags, '<svg/>', (id, el) => clicks.push({ id, el }),
+      () => {}, () => {}, () => {}, new El('div'), { createElement: (tg) => new El(tg), createTextNode: (s) => ({ textContent: String(s) }) });
+    return { infoLines, clicks };
+  };
+  const { infoLines, clicks } = renderInto(rows);
+  const lineEls = infoLines.all().filter((e) => e.has('line'));
+  const playEls = infoLines.all().filter((e) => e.has('play'));
+  const tagEls = infoLines.all().filter((e) => e.has('info-tag'));
+  check(lineEls.length === 102 && playEls.length === 102 && tagEls.length === 306,
+    `renderInfoPanel(Arona_home)：.line ${lineEls.length}／.play ${playEls.length}／.info-tag ${tagEls.length}（每列都有播放鈕＋3 標籤）`);
+  check(lineEls.every((e, i) => e.dataset.vid === rows[i].id) && new Set(lineEls.map((e) => e.dataset.vid)).size === 102,
+    '每列 data-vid＝該列 id、102 個 data-vid 全相異');
+  check(lineEls.every((e) => e.children.filter((c) => c.has('play')).length === 1), '102 列各自內含恰一顆 .play（id 撞號時只有 83 列有鈕）');
+  const dupIdx = rows.findIndex((r) => /@2$/.test(r.id));
+  const dupEl = lineEls[dupIdx];
+  dupEl.children.find((c) => c.has('play')).listeners.click[0]({ stopPropagation() {} });
+  check(clicks.length === 1 && clicks[0].id === rows[dupIdx].id && clicks[0].el === dupEl,
+    `按「${rows[dupIdx].id}」那列的鈕 → playPreviewLine(該列 id, 該列元素)`);
+  // 突變：id 回到裸 clip 路徑（拿掉 @n）→ 撞號列被 seenGroups 當成同組 → 播放鈕掉到 83
+  const mut = renderInto(rows.map((r) => ({ ...r, id: bareId(r) })));
+  check(mut.infoLines.all().filter((e) => e.has('play')).length === 83,
+    '突變（id 拿掉 @n）→ 播放鈕 83 顆、19 列無鈕 → 上面的「每列都有播放鈕」守衛會紅');
 }
 
 console.log(`arona_info_lines_test: ${pass} pass / ${fail} fail`);
