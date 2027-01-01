@@ -52,8 +52,8 @@ for (const k of Object.keys(truthSPlus)) {
 ok(maxErr < 1.0, `FS 四角對 libunity 0xac1f3c e2e emu S+ 真值最大誤差 ${maxErr.toFixed(3)} px < 1px`);
 const ysUnity = Object.values(truthSPlus).map((c) => c[1]);
 ok(Math.min(...ysUnity) > 468, `S+ 四角 y 範圍 [${Math.min(...ysUnity)}, ${Math.max(...ysUnity)}] 全在地平線以下（> 468）`);
-// Player 螢幕座標（kP=0.676923）下的 y 範圍：466..1000，不碰海面帶 261..395
-const kP = (1920 / 3000) * (1 + 0.15 * ((2.1666667 - 1920 / 1040) / (2.1666667 - 1.3333333)));
+// Player 螢幕座標（工作頁 charScale＝vh/activeHeight＝1040/1603 @1920×1040，2027-01-01 轉預設）下的 y 範圍：≈469..980，不碰海面帶 261..395
+const kP = 1040 / Math.round(2960 / (1920 / 1040));
 const spinePos = [960, 520 + 962 * kP];
 const ysP = Object.values(got).map((c) => spinePos[1] + kP * c[1]);
 ok(Math.min(...ysP) > 460 && Math.max(...ysP) < 1010,

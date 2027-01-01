@@ -596,16 +596,17 @@ console.log('[P10] 工作頁 3D 逐頂點透視 8×8 網格（機制 B；夜 Flo
     maxErrU = Math.max(maxErrU, Math.abs(got[0] - exp[0]), Math.abs(got[1] - exp[1]));
   }
   ok(maxErrU < 1.0, `P10f 四角對 Unity 黃框（notes_fs_edge_sim_rot §2.2 S+）最大誤差 ${maxErrU.toFixed(3)} px < 1px`);
-  // Player 螢幕座標：charScale＝vw/3000 × aspectScaleFor（@1920×1040：1+0.15·t＝1.05769）、spine=(960, vh/2+962·charScale)
-  const kP = (1920 / 3000) * (1 + 0.15 * ((2.1666667 - 1920 / 1040) / (2.1666667 - 1.3333333)));
+  // Player 螢幕座標：工作頁 charScale＝vh/activeHeight（遊戲工作頁無 aspect 層；2027-01-01 轉預設，見 wpKprojScale）
+  // @1920×1040：1040/1603＝0.648784、spine=(960, 520+962·charScale)；一般廳仍是 vw/3000 × aspectScaleFor
+  const kP = 1040 / Math.round(2960 / (1920 / 1040));
   const spinePosP = [960, 520 + 962 * kP];
-  ok(Math.abs(kP - 0.676923) < 1e-5 && Math.abs(spinePosP[1] - 1171.2) < 0.05,
-    `P10g Player 世界縮放 charScale=${kP.toFixed(6)}、spine=(${spinePosP[0]}, ${spinePosP[1].toFixed(1)})`);
+  ok(Math.abs(kP - 0.648784) < 1e-5 && Math.abs(spinePosP[1] - 1144.13) < 0.05,
+    `P10g Player 工作頁縮放 charScale=${kP.toFixed(6)}、spine=(${spinePosP[0]}, ${spinePosP[1].toFixed(1)})`);
   const toPlayerScreen = ([px, py]) => [spinePosP[0] + kP * px, spinePosP[1] + kP * py];
   const ps = { '0,0': toPlayerScreen(cornerAt(0, 0)), '1,0': toPlayerScreen(cornerAt(8, 0)), '1,1': toPlayerScreen(cornerAt(8, 8)), '0,1': toPlayerScreen(cornerAt(0, 8)) };
   const ysP = Object.values(ps).map((c) => c[1]);
   const yMinP = Math.min(...ysP), yMaxP = Math.max(...ysP);
-  ok(yMinP >= 460 && yMaxP <= 1010, `P10h Player 螢幕四角 y 範圍 [${yMinP.toFixed(1)}, ${yMaxP.toFixed(1)}]（S+ 全在地平線以下 y≈466..1000，不碰海面帶 y 261..395）`);
+  ok(yMinP >= 460 && yMaxP <= 1010, `P10h Player 螢幕四角 y 範圍 [${yMinP.toFixed(1)}, ${yMaxP.toFixed(1)}]（S+ 全在地平線以下 y≈469..980，不碰海面帶 y 261..395）`);
   const segYAtX = (A, B, x) => A[1] + ((x - A[0]) / (B[0] - A[0])) * (B[1] - A[1]);
   // x=1200 縱切：u=0 邊（(0,0)→(0,1)）與 v=1 邊（(0,1)→(1,1)）之間
   const yLow = segYAtX(ps['0,0'], ps['0,1'], 1200);

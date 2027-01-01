@@ -19,12 +19,13 @@ const dsfxMod = await import('../renderer/dsfx.js');
 let pass = 0;
 function ok(cond, msg) { assert.ok(cond, msg); pass++; }
 
-// ── Player 螢幕座標換算（主線親算參考值同一套）──
+// ── 面積換算用的固定參考框（spine=(960,1171.2)、kP=0.676923＝轉預設前的工作頁 charScale）──
+// 裁切幾何在 layer（骨架）空間運算、與 runtime charScale 無關；面積期望值是在這個框下親算的固定值。
 const WP_LC = 801.5;                                  // 1920×1040：UIRoot activeHeight/2
 const WP_UI_ROOT_Z = 11.43, WP_CAM_NEAR = 9;
 const wpZc = WP_UI_ROOT_Z * WP_LC;
 const Zmin = (WP_CAM_NEAR - WP_UI_ROOT_Z) * (wpZc / WP_UI_ROOT_Z);   // −1947.645
-const kP = (1920 / 3000) * (1 + 0.15 * ((2.1666667 - 1920 / 1040) / (2.1666667 - 1.3333333)));  // 0.676923
+const kP = (1920 / 3000) * (1 + 0.15 * ((2.1666667 - 1920 / 1040) / (2.1666667 - 1.3333333)));  // 0.676923（僅換算框）
 const bx0R = -734.3337, by0R = -1041.1270;            // 主線參考（container.position）
 
 // ── 1. updateWpPersp3dLayer 擷取（同 floor_shadow_rot_sign_test 的 slice 契約）──
