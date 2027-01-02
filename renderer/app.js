@@ -5069,7 +5069,7 @@ async function wpSetVariant(next, { persist = true, force = false } = {}) {
     fixAdditiveSlots(spine);
     try { await prepareHdrLights(spine, atlasUrl); } catch (e) { log('[wp-time] hdr prepare 失敗: ' + (e?.message || e)); }
     if (!alive()) return false;
-    const layerRoot = (baPostOn && postWrap && postWrap.parent === app.stage) ? postWrap : app.stage;
+    const layerRoot = (postOnFor(currentLobby) && postWrap && postWrap.parent === app.stage) ? postWrap : app.stage;
     layerRoot.addChild(spine);
     loadIdleClip(null, 'Arona_home');
     idleClip = resolveIdleClip();
@@ -5376,7 +5376,7 @@ function whiteFlashExpGain(t) {
 }
 // 曝光增益是否走真正的線性路徑（uIntroExp）。
 function flashExpGainPath() {
-  return !!(baPostOn && baPostFilter && !HDR_POST.on && currentLobby && baPostCfgFor(currentLobby));
+  return !!(postOnFor(currentLobby) && baPostFilter && !HDR_POST.on && currentLobby && baPostCfgFor(currentLobby));
 }
 // 疊層淨 alpha：post 路徑可用 → 只畫 sprite（exposure 已是真增益）；
 // 否則退回舊近似 max(sprite, exposure)。
@@ -5714,7 +5714,7 @@ function syncFlashFilters() {
   if (!postWrap) return;
   const fs = [];
   if (flashBlurOn && flashBlur) fs.push(flashBlur);
-  if (baPostOn && baPostFilter) fs.push(baPostFilter);
+  if (postOnFor(currentLobby) && baPostFilter) fs.push(baPostFilter);   // 停用濾鏡的大廳（彩奈大廳）不掛，避免殘留 uniforms
   postWrap.filters = fs;
   syncBgBlur();
 }
@@ -6354,10 +6354,10 @@ window.ba_debug = {
     return out;
   },
   post: {
-    on: () => { baPostOn = true; try { localStorage.setItem('ba_post', '1'); } catch {} applyPostGrade(currentLobby); { const ck = document.getElementById('setPostCk'); if (ck) ck.checked = true; } return baPostOn; },
-    off: () => { baPostOn = false; try { localStorage.setItem('ba_post', '0'); } catch {} syncFlashFilters(); { const ck = document.getElementById('setPostCk'); if (ck) ck.checked = false; } return baPostOn; },
+    on: () => { baPostOn = true; try { localStorage.setItem('ba_post', '1'); } catch {} applyPostGrade(currentLobby); syncPostToggleUI(); return baPostOn; },
+    off: () => { baPostOn = false; try { localStorage.setItem('ba_post', '0'); } catch {} syncFlashFilters(); syncPostToggleUI(); return baPostOn; },
     mode: (m) => { if (m === 'faithful' || m === 'mild') { POST_MODE = m; try { localStorage.setItem('ba_post_mode', m); } catch {} applyPostGrade(currentLobby); } return POST_MODE; },
-    get status() { return { on: baPostOn, mode: POST_MODE, cfg: baPostCfgFor(currentLobby), filter: !!baPostFilter, stageF: app?.stage?.filters?.length ?? 0, onStage: !!(baPostFilter && app?.stage?.filters?.some(f => f === baPostFilter)) }; },
+    get status() { return { on: baPostOn, effective: postOnFor(currentLobby), disabled: postDisabledFor(currentLobby), mode: POST_MODE, cfg: baPostCfgFor(currentLobby), filter: !!baPostFilter, stageF: app?.stage?.filters?.length ?? 0, onStage: !!(baPostFilter && app?.stage?.filters?.some(f => f === baPostFilter)) }; },
     apply: (lobby) => applyPostGrade(lobby || currentLobby),
     cpu: (rgb, lobby) => baPostCpu(rgb, effectivePostCfg(lobby || currentLobby, baPostCfgFor(lobby || currentLobby))),
     test: (rgb, lobby) => {
@@ -7891,7 +7891,7 @@ function resolveClickFxStyle() {
 function syncSettingsEffectCks() {
   if (setCursorCk) setCursorCk.checked = settingsPref('ba_cursor', true);
   if (setClickFxCk) setClickFxCk.checked = settingsPref('ba_clickfx', true);
-  if (setPostCk) setPostCk.checked = baPostOn;   // 2026-12-23：濾鏡效果移入設定→視覺效果
+  syncPostToggleUI();   // 2027-01-02：濾鏡勾選改依大廳判定（彩奈的大廳停用並附提示；見 syncPostToggleUI）
   if (setClickFxStyle) setClickFxStyle.value = resolveClickFxStyle();
   if (setJpOnlyCk) setJpOnlyCk.checked = settingsPref('ba_jpOnly', true);
   if (setStatsCk) setStatsCk.checked = statsEnabled();
@@ -10801,6 +10801,28 @@ try { if (localStorage.getItem('ba_post') === '0') baPostOn = false; } catch {}
 // 2026-12-22（使用者裁決）：濾鏡全部套用遊戲值，只留點擊開關——移除 UI 2.5m 的
 // 使用者倍率（POST_USER／ba_post_user）與滑桿草稿預覽；舊設定殘留不再生效。
 try { localStorage.removeItem('ba_post_user'); } catch {}
+// 2027-01-02（使用者裁示）：彩奈的大廳（首頁工作頁 Arona_home，含夜間變體）不要、也不可以開濾鏡。
+// 後製資料表（lobby_post_config／lobby_post_components）本來就沒有這廳，baPostCfgFor 回 null；
+// 但全域開關為開時，syncFlashFilters 仍會把上一個大廳留下的 baPostFilter（uOn=1、殘留的
+// 色散／panini／LGG uniforms）掛上舞臺——工作頁因此被套到別廳的後製。這裡把「是否套用」
+// 改成依大廳判定：這廳一律不套用（postWrap 包裹、ticker ensurePostWrap、白閃曝光路徑、
+// ?POST=1／__filter.on 都無效），設定頁的勾選在這廳停用；其他大廳行為不變。
+const POST_DISABLED_LOBBIES = new Set(['arona_home', 'arona_home_night']);
+function postDisabledFor(lobby) { return POST_DISABLED_LOBBIES.has(String(lobby || '').toLowerCase()); }
+function postOnFor(lobby) { return baPostOn && !postDisabledFor(lobby); }
+// 設定頁「濾鏡效果」勾選：在停用濾鏡的大廳顯示為未勾選並停用、附提示；全域偏好 baPostOn
+// 本身不動（換到其他大廳仍照偏好生效）。
+function syncPostToggleUI() {
+  const ck = setPostCk || document.getElementById('setPostCk');
+  if (!ck) return;
+  const blocked = postDisabledFor(currentLobby);
+  ck.disabled = blocked;
+  ck.checked = baPostOn && !blocked;
+  const hint = document.getElementById('setPostCkHint');
+  if (hint) hint.hidden = !blocked;
+  const label = ck.closest('label');
+  if (label) label.classList.toggle('ck-disabled', blocked);
+}
 // mild 模式跳過 exposure（官方 5.5EV 是補償遊戲內更暗的客製 shader；我們的
 // unlit 重現直接套會爆白）。panini/chroma/LGG 兩種模式都套。
 let POST_MODE = 'mild';
@@ -11078,9 +11100,11 @@ function postPaniniParams(cfg) {
 }
 function applyPostGrade(lobby) {
   if (!ensurePostFilter()) return null;
-  const onNow = baPostOn;
+  const onNow = postOnFor(lobby);   // 停用濾鏡的大廳（彩奈大廳）：全域開關為開也不套用
   const cfg = onNow ? effectivePostCfg(lobby, baPostCfgFor(lobby)) : null;
-  const w = ensurePostWrap();
+  // 停用濾鏡的大廳連 postWrap 都不建、不搬（既有物件留在 stage；空的 wrapper 雖無作用，
+  // 但會讓之後 app.stage.setChildIndex 的層序判斷失準）。
+  const w = postDisabledFor(lobby) ? postWrap : ensurePostWrap();
   // chain=1：逐像素分級移入 encode（線性域、URP 順序），baPostFilter 只留
   // 空間效果（panini/CA，分級參數中和＝srgb2lin/lin2srgb 往返恆等）。
   if (HDR_POST.on) hdrPostCfgPending = cfg ?? false;   // encode 未建時暫存（首次 render 才建）
@@ -11787,11 +11811,11 @@ async function loadLobby(name) {
     : !!(entry.bg) || !!(entry.scene && entry.scene.skel && entry.scene.skel !== entry.skel);
   // 圖層順序：bg 最底 → spine（本體）中 → scene（特寫）最頂（前景）。其餘 UI/對話在互動時
   // 才 addChild，自然位於最上層。
-  // 注意：baPostOn 時 ticker 的 ensurePostWrap 會把 stage children 搬進 postWrap——
+  // 注意：濾鏡生效（postOnFor）時 ticker 的 ensurePostWrap 會把 stage children 搬進 postWrap——
   // loadScene 的 await 期間必定發生（Hoshino 等有場景的大廳），bg/spine/scene 可能散在
   // 兩個容器，直接 app.stage.setChildIndex 會拋「The supplied Container must be a child
   // of the caller」。統一收進當前圖層根（postWrap 或 stage）再排序。
-  const layerRoot = (baPostOn && postWrap && postWrap.parent === app.stage) ? postWrap : app.stage;
+  const layerRoot = (postOnFor(currentLobby) && postWrap && postWrap.parent === app.stage) ? postWrap : app.stage;
   for (const c of [bg, spine, scene]) {
     if (c && c.parent !== layerRoot) layerRoot.addChild(c);   // addChild 自動脫離舊 parent
   }
@@ -11843,6 +11867,7 @@ async function loadLobby(name) {
   try { await loadPostConfig(); } catch (e) {}
   if (!alive()) return;
   applyPostGrade(name);
+  syncPostToggleUI();   // 換廳後設定頁的濾鏡勾選／提示跟著大廳走（彩奈的大廳停用）
   log(`${name} 載入完成 — ${prettyName(name)}`);
   // UI 2.6（S01-F3）：首次匿名統計同意框改在淡出黑場、大廳真正顯示之後才問（原本 await 在 Now Loading 黑場上）。
   // 提示 toast（S01-F2 首次切廳入口、S08-F3 分享連結蓋過記住的大廳）排在同意框之後，避免疊在模態底下或互相搶位。
@@ -13859,7 +13884,7 @@ async function init() {
 
   // camera smoothing
   app.ticker.add(() => {
-    if (baPostOn) ensurePostWrap();
+    if (postOnFor(currentLobby)) ensurePostWrap();
     // 逐幀背景模糊（blurPerFrame=1）：在主 render（hdrTwoPass, LOW）之前以 NORMAL 優先序
     // 重算金字塔並刷新疊層 alpha。HDG/bloom 兩段式 render 也吃同一個 bg→RT 抓取。
     // apply 是非同步模組的同步方法，內部只做 renderer.render + shader 指派，不掛自己的 ticker。
@@ -14031,9 +14056,11 @@ async function init() {
   // 2026-12-22（使用者裁決）：濾鏡全部套用遊戲值，只留點擊按鈕開關（不再開彈窗／滑桿倍率）。
   // 2026-12-23（使用者裁決）：濾鏡效果移入「設定→視覺效果」勾選項（#setPostCk），左側 HUD 不再有按鈕。
   const syncPostUI = () => {
-    if (setPostCk) setPostCk.checked = baPostOn;
+    syncPostToggleUI();
   };
   const applyPostToggle = (on) => {
+    // 停用濾鏡的大廳（彩奈的大廳）：勾選不可用，也不改全域偏好——直接還原 UI。
+    if (postDisabledFor(currentLobby)) { syncPostUI(); return; }
     baPostOn = !!on;
     try { localStorage.setItem('ba_post', baPostOn ? '1' : '0'); } catch {}
     if (baPostOn) applyPostGrade(currentLobby); else syncFlashFilters();

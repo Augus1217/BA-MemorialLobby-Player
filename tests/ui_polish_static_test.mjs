@@ -81,7 +81,13 @@ const i18nJson = JSON.parse(fs.readFileSync(path.join(root, 'assets/ui/ui_i18n.j
 check(Object.values(i18nJson).every((lang) => typeof lang['set.postfx'] === 'string' && lang['set.postfx'].length > 0), 'ui_i18n.json 五語都有 set.postfx');
 check(appjs.includes("setPostCk?.addEventListener('change', () => applyPostToggle(setPostCk.checked));"), 'setPostCk change 直接切換濾鏡');
 check(appjs.includes("localStorage.setItem('ba_post', baPostOn ? '1' : '0')"), '濾鏡開關仍持久化 ba_post');
-check(appjs.includes('if (setPostCk) setPostCk.checked = baPostOn;'), 'syncSettingsEffectCks 會同步 setPostCk 勾選狀態');
+// 2027-01-02：勾選改走 syncPostToggleUI（彩奈的大廳停用＋提示）；syncSettingsEffectCks 仍要呼叫它
+const syncEffectRe = /function syncSettingsEffectCks\(\) \{[\s\S]{0,800}?syncPostToggleUI\(\)/;
+check(appjs.includes('function syncPostToggleUI()') && syncEffectRe.test(appjs), 'syncSettingsEffectCks 經 syncPostToggleUI 同步 setPostCk（彩奈的大廳停用）');
+{
+  const m = appjs.replace('syncPostToggleUI();   // 2027-01-02：濾鏡勾選改依大廳判定（彩奈的大廳停用並附提示；見 syncPostToggleUI）', 'if (setPostCk) setPostCk.checked = baPostOn;');
+  check(m !== appjs && !syncEffectRe.test(m), '突變：syncSettingsEffectCks 拿掉 syncPostToggleUI → 必須被抓到');
+}
 check(!appjs.includes('btnCtlPost') && !appjs.includes('togglePostFilter'), 'app.js 已移除 btnCtlPost／togglePostFilter');
 {
   const m = appjs.replace("setPostCk?.addEventListener('change', () => applyPostToggle(setPostCk.checked));", "setPostCk?.addEventListener('change', () => togglePostPanel());");

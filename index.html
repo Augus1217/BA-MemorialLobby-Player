@@ -318,6 +318,7 @@
     .ck { font-size: 14px; color: #cfd6ff; display: flex; align-items: center; gap: 6px; cursor: var(--cur-img) var(--cur-hx) var(--cur-hy), pointer; }
     .ck input { accent-color: #4c8dff; }
     .ck.dis { opacity: .35; pointer-events: none; }
+    .ck.ck-disabled { opacity: .45; cursor: default; }
     .panel-btns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
     .btnTxt {
       background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #e8ecff;
@@ -4462,6 +4463,7 @@
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setCursorCk"> <span data-i18n="set.cursor">BA 遊標</span></label>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setClickFxCk"> <span data-i18n="set.clickfx">點擊特效 (Click FX)</span></label>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setPostCk"> <span data-i18n="set.postfx">濾鏡效果</span></label>
+      <div id="setPostCkHint" hidden style="margin:-2px 0 8px 45px; font-size:15px; color:var(--u20-ink2);" data-i18n="set.postfxOff">彩奈的大廳不套用濾鏡</div>
       <label class="ck" style="margin:6px 0;"><input type="checkbox" id="setUiSoundCk" checked> <span data-i18n="set.uisound">UI 音效</span></label>
       <div style="margin:2px 0 8px 45px; display:flex; align-items:center; gap:8px;">
         <span style="font-size:17px; color:var(--u20-ink2);" data-i18n="set.clickfxStyle">樣式</span>
